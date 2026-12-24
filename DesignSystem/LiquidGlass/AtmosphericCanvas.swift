@@ -22,6 +22,7 @@ public struct AtmosphericCanvas: View {
             }
             .frame(width: size.width, height: size.height)
             .clipped()
+            .drawingGroup(opaque: true)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

@@ -15,6 +15,17 @@ public enum ThermalPreviewContent: Sendable {
         footer: String
     )
     case template(ReceiptTemplateDocument)
+    case drawing(image: UIImage?, title: String)
+    case banner(document: BannerDocument, bitmapImage: UIImage?)
+    case puzzle(puzzle: GeneratedPuzzle, includeSolution: Bool)
+    case calendarFun(lines: [String], title: String, subtitle: String)
+    case importedFile(
+        fileName: String,
+        isPDF: Bool,
+        previewImage: UIImage?,
+        textContent: String,
+        pageSummary: String
+    )
 }
 
 public struct ThermalPaperPreview: View {
@@ -28,6 +39,69 @@ public struct ThermalPaperPreview: View {
         self.content = content
     }
 
+    // MARK: - Cached Static Assets
+
+    @MainActor
+    private static let timestampFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
+    }()
+
+    @MainActor
+    private static let paperGrainTile: UIImage = {
+        let size = 64
+        let bytesPerRow = size * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * size)
+        var seed: UInt64 = 0x51A7_9E3D_42C1_B8F5
+
+        for index in 0..<(size * size) {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let bucket = (seed >> 56) & 0xFF
+            let offset = index * 4
+            if bucket < 26 {
+                // Subtle dark paper fiber (~10% coverage, ~2.7% opacity).
+                pixels[offset] = 0
+                pixels[offset + 1] = 0
+                pixels[offset + 2] = 0
+                pixels[offset + 3] = 7
+            } else if bucket > 229 {
+                // Subtle warm highlight speck (~10% coverage, ~35% opacity premultiplied).
+                pixels[offset] = 90
+                pixels[offset + 1] = 90
+                pixels[offset + 2] = 90
+                pixels[offset + 3] = 90
+            }
+        }
+
+        let cgImage: CGImage? = pixels.withUnsafeMutableBytes { rawBuffer in
+            guard let baseAddress = rawBuffer.baseAddress,
+                  let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(
+                      data: baseAddress,
+                      width: size,
+                      height: size,
+                      bitsPerComponent: 8,
+                      bytesPerRow: bytesPerRow,
+                      space: colorSpace,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+                  ) else {
+                return nil
+            }
+            return context.makeImage()
+        }
+
+        guard let cgImage else {
+            return UIImage()
+        }
+        return UIImage(cgImage: cgImage, scale: 1.0, orientation: .up)
+    }()
+
+    // MARK: - Paper Metrics & Palette
+
     private var idealPaperWidth: CGFloat {
         paperWidth == .mm80 ? 332 : 242
     }
@@ -36,13 +110,16 @@ public struct ThermalPaperPreview: View {
         paperWidth == .mm80 ? 18 : 13
     }
 
+    private var printableWidth: CGFloat {
+        idealPaperWidth - (horizontalPadding * 2)
+    }
+
     private var columns: Int {
         paperWidth.charactersPerLineFontA
     }
 
     private var baseFontSize: CGFloat {
-        let printableWidth = idealPaperWidth - (horizontalPadding * 2)
-        return max(8.6, min(10.6, printableWidth / (CGFloat(columns) * 0.605)))
+        max(8.6, min(10.6, printableWidth / (CGFloat(columns) * 0.605)))
     }
 
     private var thermalInk: Color {
@@ -53,7 +130,13 @@ public struct ThermalPaperPreview: View {
         Color(red: 0.28, green: 0.30, blue: 0.33)
     }
 
+    private var paperLightInk: Color {
+        Color(red: 0.99, green: 0.985, blue: 0.97)
+    }
+
     private let toothHeight: CGFloat = 5.5
+
+    // MARK: - Body
 
     public var body: some View {
         VStack(spacing: 10) {
@@ -117,42 +200,22 @@ public struct ThermalPaperPreview: View {
                     )
                 }
         }
+        .compositingGroup()
         .shadow(
-            color: .black.opacity(colorScheme == .dark ? 0.48 : 0.16),
-            radius: colorScheme == .dark ? 26 : 20,
+            color: .black.opacity(colorScheme == .dark ? 0.44 : 0.16),
+            radius: colorScheme == .dark ? 18 : 13,
             x: 0,
-            y: 12
-        )
-        .shadow(
-            color: .black.opacity(colorScheme == .dark ? 0.25 : 0.07),
-            radius: 4,
-            x: 0,
-            y: 2
+            y: 8
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Thermal receipt preview, \(paperWidth.millimeterWidth) millimeter paper")
     }
 
     private var paperGrainOverlay: some View {
-        Canvas { context, size in
-            guard size.width > 0, size.height > 0 else { return }
-            var seed: UInt64 = 0x51A7_9E3D_42C1_B8F5
-            let count = Int(min(420, (size.width * size.height) / 220))
-            for _ in 0..<count {
-                seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                let x = CGFloat((seed >> 33) % UInt64(max(1, Int(size.width))))
-                seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                let y = CGFloat((seed >> 33) % UInt64(max(1, Int(size.height))))
-                let isDark = (seed & 1) == 0
-                let rect = CGRect(x: x, y: y, width: 1.0, height: 1.0)
-                context.fill(
-                    Path(rect),
-                    with: .color(isDark ? .black.opacity(0.025) : .white.opacity(0.35))
-                )
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        Image(uiImage: Self.paperGrainTile)
+            .resizable(resizingMode: .tile)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -173,6 +236,22 @@ public struct ThermalPaperPreview: View {
             )
         case let .template(document):
             templatePreview(document: document)
+        case let .drawing(image, title):
+            drawingPreview(image: image, title: title)
+        case let .banner(document, bitmapImage):
+            bannerPreview(document: document, bitmapImage: bitmapImage)
+        case let .puzzle(puzzle, includeSolution):
+            puzzlePreview(puzzle: puzzle, includeSolution: includeSolution)
+        case let .calendarFun(lines, title, subtitle):
+            calendarFunPreview(lines: lines, title: title, subtitle: subtitle)
+        case let .importedFile(fileName, isPDF, previewImage, textContent, pageSummary):
+            importedFilePreview(
+                fileName: fileName,
+                isPDF: isPDF,
+                previewImage: previewImage,
+                textContent: textContent,
+                pageSummary: pageSummary
+            )
         }
     }
 
@@ -193,10 +272,7 @@ public struct ThermalPaperPreview: View {
             }
 
             if includeTimestamp {
-                Text(formattedTimestamp())
-                    .font(.system(size: baseFontSize - 0.5, design: .monospaced))
-                    .foregroundStyle(secondaryInk)
-                    .frame(maxWidth: .infinity)
+                timestampLine
                     .padding(.bottom, 2)
             }
 
@@ -287,26 +363,11 @@ public struct ThermalPaperPreview: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("Dithered thermal image preview")
             } else {
-                VStack(spacing: 8) {
-                    Image(systemName: "photo.on.rectangle.angled")
-                        .font(.title2)
-                        .foregroundStyle(secondaryInk)
-                    Text("SELECT A PHOTO")
-                        .font(.system(size: baseFontSize + 0.5, weight: .bold, design: .monospaced))
-                    Text("1-bit dithered preview\nrenders here at \(paperWidth.dotWidth) dots.")
-                        .font(.system(size: baseFontSize - 0.5, design: .monospaced))
-                        .foregroundStyle(secondaryInk)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 34)
-                .overlay {
-                    Rectangle()
-                        .strokeBorder(
-                            thermalInk.opacity(0.45),
-                            style: StrokeStyle(lineWidth: 1, dash: [5, 4])
-                        )
-                }
+                dashedPlaceholder(
+                    systemImage: "photo.on.rectangle.angled",
+                    title: "SELECT A PHOTO",
+                    subtitle: "1-bit dithered preview\nrenders here at \(paperWidth.dotWidth) dots."
+                )
             }
 
             if !trimmedCaption.isEmpty {
@@ -315,6 +376,375 @@ public struct ThermalPaperPreview: View {
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    // MARK: - Drawing Preview
+
+    @ViewBuilder
+    private func drawingPreview(image: UIImage?, title: String) -> some View {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        VStack(spacing: 8) {
+            if !trimmedTitle.isEmpty {
+                Text(trimmedTitle.uppercased())
+                    .font(.system(size: baseFontSize + 4.5, weight: .bold, design: .monospaced))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                ruleText()
+            }
+
+            if let image {
+                Image(uiImage: image)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .blendMode(.multiply)
+                    .overlay {
+                        Rectangle()
+                            .strokeBorder(thermalInk.opacity(0.16), lineWidth: 0.8)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Freehand drawing thermal preview")
+            } else {
+                dashedPlaceholder(
+                    systemImage: "scribble.variable",
+                    title: "DRAW SOMETHING",
+                    subtitle: "Freehand ink renders crisp\nat \(paperWidth.dotWidth) dots."
+                )
+            }
+        }
+    }
+
+    // MARK: - Banner Preview
+
+    @ViewBuilder
+    private func bannerPreview(document: BannerDocument, bitmapImage: UIImage?) -> some View {
+        let trimmedText = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayText = trimmedText.isEmpty ? "BANNER" : trimmedText.uppercased()
+        let trimmedSubtitle = document.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if document.orientation == .sideways, let bitmapImage {
+            VStack(spacing: 8) {
+                Image(uiImage: bitmapImage)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .blendMode(.multiply)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Sideways thermal banner preview for \(displayText)")
+
+                ruleText()
+
+                let flags = document.invertColors ? " · INVERTED" : ""
+                Text("SIDEWAYS · \(document.decoration.displayName.uppercased())\(flags)")
+                    .font(.system(size: baseFontSize - 1.5, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+        } else {
+            let fg = document.invertColors ? paperLightInk : thermalInk
+            let subFg = document.invertColors ? paperLightInk.opacity(0.85) : secondaryInk
+            let bg = document.invertColors ? thermalInk : Color.clear
+            let stackedLines = bannerStackedLines(from: displayText)
+
+            VStack(spacing: 8) {
+                bannerDecorationBand(document.decoration, color: fg)
+
+                VStack(spacing: 2) {
+                    ForEach(Array(stackedLines.enumerated()), id: \.offset) { _, word in
+                        Text(word)
+                            .font(.system(size: baseFontSize + 19, weight: .black, design: .monospaced))
+                            .foregroundStyle(fg)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.35)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.vertical, 8)
+
+                if !trimmedSubtitle.isEmpty {
+                    Text(trimmedSubtitle.uppercased())
+                        .font(.system(size: baseFontSize, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(subFg)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+
+                bannerDecorationBand(document.decoration, color: fg)
+
+                if document.orientation == .sideways {
+                    Text("RENDERING SIDEWAYS STRIP…")
+                        .font(.system(size: baseFontSize - 1.8, design: .monospaced))
+                        .foregroundStyle(subFg)
+                        .padding(.top, 2)
+                }
+            }
+            .padding(.horizontal, document.invertColors ? 10 : 0)
+            .padding(.vertical, document.invertColors ? 12 : 4)
+            .frame(maxWidth: .infinity)
+            .background(bg)
+            .accessibilityLabel("\(document.orientation.displayName) banner preview for \(displayText)")
+        }
+    }
+
+    private func bannerStackedLines(from text: String) -> [String] {
+        let explicit = text
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        if explicit.count > 1 {
+            return explicit
+        }
+        let words = text
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+        return words.isEmpty ? ["BANNER"] : words
+    }
+
+    @ViewBuilder
+    private func bannerDecorationBand(_ decoration: BannerDecoration, color: Color) -> some View {
+        switch decoration {
+        case .clean:
+            Rectangle()
+                .fill(color.opacity(0.28))
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        case .stars:
+            Text(repeatingPattern("* ", targetLength: max(8, columns - 4)))
+                .font(.system(size: baseFontSize + 1, weight: .bold, design: .monospaced))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+        case .stripes:
+            VStack(spacing: 3) {
+                Rectangle().fill(color).frame(height: 3)
+                Rectangle().fill(color).frame(height: 1.5)
+                Rectangle().fill(color).frame(height: 3)
+            }
+            .accessibilityHidden(true)
+        case .checkered:
+            CheckeredBandShape(squareSize: 6)
+                .fill(color)
+                .frame(height: 12)
+                .accessibilityHidden(true)
+        case .arrows:
+            Text(repeatingPattern(">>> ", targetLength: max(8, columns - 4)))
+                .font(.system(size: baseFontSize + 1, weight: .bold, design: .monospaced))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: - Puzzle Preview
+
+    @ViewBuilder
+    private func puzzlePreview(puzzle: GeneratedPuzzle, includeSolution: Bool) -> some View {
+        let gridFontSize = fittedMonospacedFontSize(
+            for: puzzle.puzzleLines,
+            maxSize: baseFontSize,
+            minSize: 6.2
+        )
+
+        VStack(alignment: .leading, spacing: 6) {
+            Text(puzzle.title.uppercased())
+                .font(.system(size: baseFontSize + 4.5, weight: .bold, design: .monospaced))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+
+            if !puzzle.subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(puzzle.subtitle)
+                    .font(.system(size: baseFontSize - 0.4, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+
+            ruleText(character: "=")
+
+            Text(puzzle.puzzleLines.joined(separator: "\n"))
+                .font(.system(size: gridFontSize, weight: .medium, design: .monospaced))
+                .lineSpacing(1.5)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("\(puzzle.title) puzzle grid")
+
+            if !puzzle.hintLines.isEmpty {
+                ruleText()
+                Text(puzzle.hintLines.joined(separator: "\n"))
+                    .font(.system(size: max(7.0, baseFontSize - 0.6), design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .lineSpacing(1.5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if includeSolution && !puzzle.solutionLines.isEmpty {
+                let solutionFontSize = fittedMonospacedFontSize(
+                    for: puzzle.solutionLines,
+                    maxSize: max(6.8, baseFontSize - 1.2),
+                    minSize: 5.6
+                )
+
+                ruleText(character: "-")
+                    .padding(.top, 4)
+
+                Text("CUT · ANSWER KEY (UPSIDE DOWN)")
+                    .font(.system(size: baseFontSize - 2, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                Text(puzzle.solutionLines.joined(separator: "\n"))
+                    .font(.system(size: solutionFontSize, design: .monospaced))
+                    .foregroundStyle(thermalInk.opacity(0.88))
+                    .lineSpacing(1.2)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .rotationEffect(.degrees(180))
+                    .padding(.vertical, 4)
+                    .accessibilityLabel("Answer key, rotated upside down")
+            }
+        }
+    }
+
+    // MARK: - Calendar & Fun Preview
+
+    @ViewBuilder
+    private func calendarFunPreview(lines: [String], title: String, subtitle: String) -> some View {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSubtitle = subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bodyFontSize = fittedMonospacedFontSize(for: lines, maxSize: baseFontSize, minSize: 6.4)
+
+        VStack(alignment: .leading, spacing: 6) {
+            if !trimmedTitle.isEmpty {
+                Text(trimmedTitle.uppercased())
+                    .font(.system(size: baseFontSize + 4.5, weight: .bold, design: .monospaced))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+
+            if !trimmedSubtitle.isEmpty {
+                Text(trimmedSubtitle)
+                    .font(.system(size: baseFontSize - 0.4, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+
+            if !trimmedTitle.isEmpty || !trimmedSubtitle.isEmpty {
+                ruleText(character: "=")
+            }
+
+            if lines.isEmpty {
+                Text("Nothing to preview yet.")
+                    .font(.system(size: baseFontSize, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 16)
+            } else {
+                Text(lines.joined(separator: "\n"))
+                    .font(.system(size: bodyFontSize, design: .monospaced))
+                    .lineSpacing(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: - Imported File Preview
+
+    @ViewBuilder
+    private func importedFilePreview(
+        fileName: String,
+        isPDF: Bool,
+        previewImage: UIImage?,
+        textContent: String,
+        pageSummary: String
+    ) -> some View {
+        let trimmedName = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSummary = pageSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 3) {
+                HStack(spacing: 5) {
+                    Image(systemName: isPDF ? "doc.richtext" : "doc.plaintext")
+                        .font(.system(size: baseFontSize + 1, weight: .semibold))
+                    Text(trimmedName.isEmpty ? (isPDF ? "PDF DOCUMENT" : "TEXT DOCUMENT") : trimmedName)
+                        .font(.system(size: baseFontSize + 1.2, weight: .bold, design: .monospaced))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+
+                if !trimmedSummary.isEmpty {
+                    Text(trimmedSummary)
+                        .font(.system(size: baseFontSize - 0.8, design: .monospaced))
+                        .foregroundStyle(secondaryInk)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            ruleText(character: "=")
+
+            if isPDF {
+                if let previewImage {
+                    Image(uiImage: previewImage)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .blendMode(.multiply)
+                        .overlay {
+                            Rectangle()
+                                .strokeBorder(thermalInk.opacity(0.24), lineWidth: 1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("Dithered PDF preview for \(trimmedName)")
+                } else {
+                    dashedPlaceholder(
+                        systemImage: "doc.richtext",
+                        title: trimmedName.isEmpty ? "SELECT A PDF" : "PDF READY",
+                        subtitle: trimmedName.isEmpty
+                            ? "Import a PDF to preview\ndithered thermal pages."
+                            : "Dithered page preview\nwill render at \(paperWidth.dotWidth) dots."
+                    )
+                }
+            } else {
+                let trimmedText = textContent.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmedText.isEmpty {
+                    dashedPlaceholder(
+                        systemImage: "doc.plaintext",
+                        title: "SELECT A TEXT FILE",
+                        subtitle: "TXT, RTF, JSON, and CSV files\nwrap to \(columns) columns."
+                    )
+                } else {
+                    let previewCharCap = 2400
+                    let previewLineCap = 48
+                    let wasCharTruncated = trimmedText.count > previewCharCap
+                    let excerpt = wasCharTruncated ? String(trimmedText.prefix(previewCharCap)) : trimmedText
+                    let wrapped = TextLayoutEngine.wrap(excerpt, maxColumns: columns)
+                    let wasLineTruncated = wrapped.count > previewLineCap
+                    let visibleLines = wasLineTruncated ? Array(wrapped.prefix(previewLineCap)) : wrapped
+
+                    Text(visibleLines.joined(separator: "\n"))
+                        .font(.system(size: baseFontSize, design: .monospaced))
+                        .lineSpacing(1.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if wasCharTruncated || wasLineTruncated {
+                        ruleText()
+                        Text("Excerpt shown · full file prints")
+                            .font(.system(size: baseFontSize - 1.5, design: .monospaced))
+                            .foregroundStyle(secondaryInk)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                }
             }
         }
     }
@@ -383,7 +813,7 @@ public struct ThermalPaperPreview: View {
         }
     }
 
-    // MARK: - Template Preview
+    // MARK: - Template Preview (All 10 BuiltInTemplateKind Cases)
 
     @ViewBuilder
     private func templatePreview(document: ReceiptTemplateDocument) -> some View {
@@ -396,6 +826,18 @@ public struct ThermalPaperPreview: View {
             wifiGuestCardPreview(document)
         case .blankReceipt:
             blankReceiptPreview(document)
+        case .boardingPass:
+            boardingPassPreview(document)
+        case .pomodoroSprint:
+            pomodoroSprintPreview(document)
+        case .recipeCard:
+            recipeCardPreview(document)
+        case .packingList:
+            packingListPreview(document)
+        case .shippingLabel:
+            shippingLabelPreview(document)
+        case .habitTracker:
+            habitTrackerPreview(document)
         }
     }
 
@@ -405,10 +847,7 @@ public struct ThermalPaperPreview: View {
             templateHeader(title: document.title, subtitle: document.subtitle, inverted: false)
 
             if document.includeTimestamp {
-                Text(formattedTimestamp())
-                    .font(.system(size: baseFontSize - 0.5, design: .monospaced))
-                    .foregroundStyle(secondaryInk)
-                    .frame(maxWidth: .infinity)
+                timestampLine
             }
 
             ruleText()
@@ -448,10 +887,7 @@ public struct ThermalPaperPreview: View {
             templateHeader(title: document.title, subtitle: document.subtitle, inverted: true)
 
             if document.includeTimestamp {
-                Text(formattedTimestamp())
-                    .font(.system(size: baseFontSize - 0.5, design: .monospaced))
-                    .foregroundStyle(secondaryInk)
-                    .frame(maxWidth: .infinity)
+                timestampLine
             }
 
             ruleText(character: "=")
@@ -549,7 +985,7 @@ public struct ThermalPaperPreview: View {
                     .foregroundStyle(secondaryInk)
             }
 
-            templateFooter(document)
+            templateFooter(document, suppressesQRCode: true)
         }
     }
 
@@ -559,10 +995,7 @@ public struct ThermalPaperPreview: View {
             templateHeader(title: document.title, subtitle: document.subtitle, inverted: false)
 
             if document.includeTimestamp {
-                Text(formattedTimestamp())
-                    .font(.system(size: baseFontSize - 0.5, design: .monospaced))
-                    .foregroundStyle(secondaryInk)
-                    .frame(maxWidth: .infinity)
+                timestampLine
             }
 
             if !document.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -601,7 +1034,450 @@ public struct ThermalPaperPreview: View {
         }
     }
 
-    // MARK: - Shared Template Fragments
+    @ViewBuilder
+    private func boardingPassPreview(_ document: ReceiptTemplateDocument) -> some View {
+        let trimmedTitle = document.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSubtitle = document.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedQR = document.qrPayload.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        VStack(alignment: .leading, spacing: 7) {
+            VStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "airplane")
+                        .font(.system(size: baseFontSize + 3, weight: .bold))
+                    Text((trimmedTitle.isEmpty ? "BOARDING PASS" : trimmedTitle).uppercased())
+                        .font(.system(size: baseFontSize + 3.5, weight: .black, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(paperLightInk)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 6)
+                .background(thermalInk)
+
+                if !trimmedSubtitle.isEmpty {
+                    Text(trimmedSubtitle.uppercased())
+                        .font(.system(size: baseFontSize + 1.5, weight: .bold, design: .monospaced))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+
+                if document.includeTimestamp {
+                    timestampLine
+                }
+            }
+
+            ruleText(character: "=")
+
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(document.items) { item in
+                    let trimmedValue = item.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmedValue.isEmpty {
+                        Text(item.label.uppercased())
+                            .font(.system(size: baseFontSize, weight: .bold, design: .monospaced))
+                    } else {
+                        Text(
+                            TextLayoutEngine.formatColumns(
+                                left: item.label.uppercased(),
+                                right: trimmedValue,
+                                totalColumns: columns
+                            )
+                        )
+                        .font(.system(size: baseFontSize, weight: .semibold, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                    }
+                }
+            }
+
+            if document.includeQRCode && !trimmedQR.isEmpty {
+                ruleText(character: "-")
+                    .padding(.top, 2)
+
+                if isShortPrintableASCII(trimmedQR, maxLength: 24) {
+                    barcodeBlock(payload: trimmedQR, symbology: .code128)
+                } else {
+                    qrCodeBlock(payload: trimmedQR, size: paperWidth == .mm80 ? 120 : 100)
+                }
+            }
+
+            templateFooter(document, suppressesQRCode: true)
+        }
+    }
+
+    @ViewBuilder
+    private func pomodoroSprintPreview(_ document: ReceiptTemplateDocument) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "timer")
+                    .font(.system(size: baseFontSize + 2, weight: .bold))
+                Text((document.title.isEmpty ? "POMODORO SPRINT" : document.title).uppercased())
+                    .font(.system(size: baseFontSize + 3, weight: .bold, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .frame(maxWidth: .infinity)
+
+            if !document.subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(document.subtitle)
+                    .font(.system(size: baseFontSize - 0.3, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+
+            if document.includeTimestamp {
+                timestampLine
+            }
+
+            ruleText(character: "=")
+
+            if document.items.isEmpty {
+                Text("No sprint blocks configured.")
+                    .font(.system(size: baseFontSize, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            } else {
+                ForEach(Array(document.items.enumerated()), id: \.element.id) { index, item in
+                    let trimmedValue = item.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    HStack(alignment: .top, spacing: 5) {
+                        Text(item.isChecked ? "[X]" : "[ ]")
+                            .font(.system(size: baseFontSize, weight: .semibold, design: .monospaced))
+                        Text(item.label)
+                            .font(.system(size: baseFontSize, weight: .medium, design: .monospaced))
+                            .strikethrough(item.isChecked, color: thermalInk.opacity(0.65))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !trimmedValue.isEmpty {
+                            Text(trimmedValue)
+                                .font(.system(size: baseFontSize - 0.3, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .overlay {
+                                    Rectangle()
+                                        .strokeBorder(thermalInk.opacity(0.6), lineWidth: 0.8)
+                                }
+                        }
+                    }
+
+                    if index < document.items.count - 1 {
+                        Rectangle()
+                            .fill(thermalInk.opacity(0.14))
+                            .frame(height: 0.6)
+                    }
+                }
+            }
+
+            templateFooter(document)
+        }
+    }
+
+    @ViewBuilder
+    private func recipeCardPreview(_ document: ReceiptTemplateDocument) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ruleText(character: "=")
+            templateHeader(title: document.title, subtitle: document.subtitle, inverted: false)
+            if document.includeTimestamp {
+                timestampLine
+            }
+            ruleText(character: "=")
+
+            if document.items.isEmpty {
+                Text("Add ingredients or steps.")
+                    .font(.system(size: baseFontSize, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            } else {
+                ForEach(document.items) { item in
+                    let trimmedValue = item.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if item.isChecked {
+                        HStack(alignment: .top, spacing: 5) {
+                            Text("[X]")
+                                .font(.system(size: baseFontSize, weight: .semibold, design: .monospaced))
+                            Text(item.label)
+                                .font(.system(size: baseFontSize, design: .monospaced))
+                                .strikethrough(true, color: thermalInk.opacity(0.65))
+                        }
+                    } else if !trimmedValue.isEmpty {
+                        Text(
+                            TextLayoutEngine.formatColumns(
+                                left: item.label,
+                                right: trimmedValue,
+                                totalColumns: columns,
+                                fillChar: "."
+                            )
+                        )
+                        .font(.system(size: baseFontSize, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                    } else {
+                        Text(item.label)
+                            .font(.system(size: baseFontSize, design: .monospaced))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            templateFooter(document)
+        }
+    }
+
+    @ViewBuilder
+    private func packingListPreview(_ document: ReceiptTemplateDocument) -> some View {
+        let checkedCount = document.items.filter(\.isChecked).count
+
+        VStack(alignment: .leading, spacing: 6) {
+            templateHeader(title: document.title, subtitle: document.subtitle, inverted: false)
+
+            if document.includeTimestamp {
+                timestampLine
+            }
+
+            ruleText(character: "=")
+
+            if document.items.isEmpty {
+                Text("No packing items yet.")
+                    .font(.system(size: baseFontSize, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            } else {
+                ForEach(document.items) { item in
+                    let trimmedValue = item.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    HStack(alignment: .top, spacing: 5) {
+                        Text(item.isChecked ? "[X]" : "[ ]")
+                            .font(.system(size: baseFontSize, weight: .semibold, design: .monospaced))
+                        Text(item.label)
+                            .font(.system(size: baseFontSize, design: .monospaced))
+                            .strikethrough(item.isChecked, color: thermalInk.opacity(0.65))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !trimmedValue.isEmpty {
+                            Text(trimmedValue)
+                                .font(.system(size: baseFontSize - 0.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(secondaryInk)
+                        }
+                    }
+                }
+
+                ruleText()
+                Text(
+                    TextLayoutEngine.formatColumns(
+                        left: "PACKED",
+                        right: "\(checkedCount)/\(document.items.count)",
+                        totalColumns: columns
+                    )
+                )
+                .font(.system(size: baseFontSize - 0.3, weight: .bold, design: .monospaced))
+                .lineLimit(1)
+            }
+
+            templateFooter(document)
+        }
+    }
+
+    @ViewBuilder
+    private func shippingLabelPreview(_ document: ReceiptTemplateDocument) -> some View {
+        let trimmedTitle = document.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSubtitle = document.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedQR = document.qrPayload.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedFooter = document.footerNote.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 2) {
+                Text((trimmedTitle.isEmpty ? "SHIPPING LABEL" : trimmedTitle).uppercased())
+                    .font(.system(size: baseFontSize + 4, weight: .black, design: .monospaced))
+                    .foregroundStyle(paperLightInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                if !trimmedSubtitle.isEmpty {
+                    Text(trimmedSubtitle.uppercased())
+                        .font(.system(size: baseFontSize - 0.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(paperLightInk.opacity(0.9))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.vertical, 7)
+            .padding(.horizontal, 6)
+            .background(thermalInk)
+
+            Rectangle()
+                .fill(thermalInk)
+                .frame(height: 2)
+
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(document.items.enumerated()), id: \.element.id) { index, item in
+                    let trimmedValue = item.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    VStack(alignment: .leading, spacing: 1) {
+                        if trimmedValue.isEmpty {
+                            Text(item.label)
+                                .font(.system(size: baseFontSize + 0.6, weight: .bold, design: .monospaced))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text(item.label.uppercased())
+                                .font(.system(size: baseFontSize - 1.6, weight: .bold, design: .monospaced))
+                                .foregroundStyle(secondaryInk)
+                            Text(trimmedValue)
+                                .font(.system(size: baseFontSize + 0.6, weight: .bold, design: .monospaced))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    if index < document.items.count - 1 {
+                        Rectangle()
+                            .fill(thermalInk.opacity(0.35))
+                            .frame(height: 0.8)
+                    }
+                }
+            }
+            .padding(8)
+
+            if document.includeQRCode && !trimmedQR.isEmpty {
+                Rectangle()
+                    .fill(thermalInk)
+                    .frame(height: 2)
+
+                Group {
+                    if isShortPrintableASCII(trimmedQR, maxLength: 24) {
+                        barcodeBlock(payload: trimmedQR, symbology: .code128)
+                    } else {
+                        qrCodeBlock(payload: trimmedQR, size: paperWidth == .mm80 ? 116 : 96)
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 6)
+            }
+
+            if !trimmedFooter.isEmpty {
+                Rectangle()
+                    .fill(thermalInk.opacity(0.6))
+                    .frame(height: 1)
+                Text(trimmedFooter)
+                    .font(.system(size: baseFontSize - 0.8, weight: .medium, design: .monospaced))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5)
+                    .padding(.horizontal, 6)
+            }
+        }
+        .overlay {
+            Rectangle()
+                .strokeBorder(thermalInk, lineWidth: 2.5)
+        }
+    }
+
+    @ViewBuilder
+    private func habitTrackerPreview(_ document: ReceiptTemplateDocument) -> some View {
+        let dayLabels = ["M", "T", "W", "T", "F", "S", "S"]
+        let boxSize: CGFloat = paperWidth == .mm80 ? 12 : 9.5
+        let boxSpacing: CGFloat = paperWidth == .mm80 ? 4 : 2.5
+
+        VStack(alignment: .leading, spacing: 6) {
+            templateHeader(title: document.title, subtitle: document.subtitle, inverted: false)
+
+            if document.includeTimestamp {
+                timestampLine
+            }
+
+            ruleText(character: "=")
+
+            if document.items.isEmpty {
+                Text("No habits added yet.")
+                    .font(.system(size: baseFontSize, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            } else {
+                HStack(spacing: 4) {
+                    Text("HABIT")
+                        .font(.system(size: baseFontSize - 1, weight: .bold, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack(spacing: boxSpacing) {
+                        ForEach(Array(dayLabels.enumerated()), id: \.offset) { _, day in
+                            Text(day)
+                                .font(.system(size: baseFontSize - 1.2, weight: .bold, design: .monospaced))
+                                .frame(width: boxSize)
+                        }
+                    }
+                }
+
+                ruleText()
+
+                ForEach(document.items) { item in
+                    let trimmedValue = item.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .center, spacing: 4) {
+                            Text(item.label)
+                                .font(.system(size: baseFontSize - 0.2, design: .monospaced))
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            HStack(spacing: boxSpacing) {
+                                ForEach(0..<7, id: \.self) { dayIndex in
+                                    let marked = item.isChecked && dayIndex == 0
+                                    ZStack {
+                                        Rectangle()
+                                            .strokeBorder(thermalInk, lineWidth: 1)
+                                            .frame(width: boxSize, height: boxSize)
+                                        if marked {
+                                            Rectangle()
+                                                .fill(thermalInk)
+                                                .frame(width: boxSize - 4, height: boxSize - 4)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if !trimmedValue.isEmpty {
+                            Text(trimmedValue)
+                                .font(.system(size: baseFontSize - 1.4, design: .monospaced))
+                                .foregroundStyle(secondaryInk)
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+            }
+
+            templateFooter(document)
+        }
+    }
+
+    // MARK: - Shared Fragments
+
+    private var timestampLine: some View {
+        Text(Self.timestampFormatter.string(from: Date()))
+            .font(.system(size: baseFontSize - 0.5, design: .monospaced))
+            .foregroundStyle(secondaryInk)
+            .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func dashedPlaceholder(systemImage: String, title: String, subtitle: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.title2)
+                .foregroundStyle(secondaryInk)
+            Text(title)
+                .font(.system(size: baseFontSize + 0.5, weight: .bold, design: .monospaced))
+            Text(subtitle)
+                .font(.system(size: baseFontSize - 0.5, design: .monospaced))
+                .foregroundStyle(secondaryInk)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+        .overlay {
+            Rectangle()
+                .strokeBorder(
+                    thermalInk.opacity(0.45),
+                    style: StrokeStyle(lineWidth: 1, dash: [5, 4])
+                )
+        }
+    }
 
     @ViewBuilder
     private func templateHeader(title: String, subtitle: String, inverted: Bool) -> some View {
@@ -613,7 +1489,7 @@ public struct ThermalPaperPreview: View {
                 if inverted {
                     Text(trimmedTitle.uppercased())
                         .font(.system(size: baseFontSize + 4.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color(red: 0.99, green: 0.985, blue: 0.97))
+                        .foregroundStyle(paperLightInk)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -638,11 +1514,11 @@ public struct ThermalPaperPreview: View {
     }
 
     @ViewBuilder
-    private func templateFooter(_ document: ReceiptTemplateDocument) -> some View {
+    private func templateFooter(_ document: ReceiptTemplateDocument, suppressesQRCode: Bool = false) -> some View {
         let trimmedQR = document.qrPayload.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedFooter = document.footerNote.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if document.kind != .wifiGuestCard && document.includeQRCode && !trimmedQR.isEmpty {
+        if !suppressesQRCode && document.includeQRCode && !trimmedQR.isEmpty {
             ruleText()
                 .padding(.top, 2)
             qrCodeBlock(payload: trimmedQR, size: paperWidth == .mm80 ? 124 : 104)
@@ -683,7 +1559,7 @@ public struct ThermalPaperPreview: View {
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: idealPaperWidth - (horizontalPadding * 2) - 8, maxHeight: 72)
+                    .frame(maxWidth: printableWidth - 8, maxHeight: 72)
                     .blendMode(.multiply)
                     .accessibilityLabel("\(symbology.displayName) barcode for \(payload)")
             } else {
@@ -715,10 +1591,22 @@ public struct ThermalPaperPreview: View {
             .accessibilityHidden(true)
     }
 
-    private func formattedTimestamp() -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return formatter.string(from: Date())
+    private func fittedMonospacedFontSize(for lines: [String], maxSize: CGFloat, minSize: CGFloat) -> CGFloat {
+        let maxChars = max(1, lines.map(\.count).max() ?? columns)
+        return min(maxSize, max(minSize, printableWidth / (CGFloat(maxChars) * 0.615)))
+    }
+
+    private func repeatingPattern(_ unit: String, targetLength: Int) -> String {
+        guard !unit.isEmpty, targetLength > 0 else { return "" }
+        let repeats = max(1, (targetLength + unit.count - 1) / unit.count)
+        return String(String(repeating: unit, count: repeats).prefix(targetLength))
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    private func isShortPrintableASCII(_ value: String, maxLength: Int) -> Bool {
+        !value.isEmpty
+            && value.count <= maxLength
+            && value.utf8.allSatisfy { $0 >= 0x20 && $0 <= 0x7E }
     }
 }
 
@@ -760,12 +1648,52 @@ private struct TearOffPaperShape: Shape {
     }
 }
 
+private struct CheckeredBandShape: Shape {
+    let squareSize: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard squareSize > 0, rect.width > 0, rect.height > 0 else {
+            return path
+        }
+        let cols = Int(ceil(rect.width / squareSize))
+        let rows = max(1, Int(ceil(rect.height / squareSize)))
+        for row in 0..<rows {
+            let y = rect.minY + CGFloat(row) * squareSize
+            let h = min(squareSize, rect.maxY - y)
+            for col in 0..<cols where (row + col).isMultiple(of: 2) {
+                let x = rect.minX + CGFloat(col) * squareSize
+                let w = min(squareSize, rect.maxX - x)
+                path.addRect(CGRect(x: x, y: y, width: w, height: h))
+            }
+        }
+        return path
+    }
+}
+
 @MainActor
 private enum ThermalCodeGenerator {
     private static let context = CIContext()
 
+    private static let qrCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 64
+        return cache
+    }()
+
+    private static let barcodeCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 64
+        return cache
+    }()
+
     static func makeQRCode(from payload: String) -> UIImage? {
-        guard !payload.isEmpty, let data = payload.data(using: .utf8) else {
+        guard !payload.isEmpty else { return nil }
+        let key = payload as NSString
+        if let cached = qrCache.object(forKey: key) {
+            return cached
+        }
+        guard let data = payload.data(using: .utf8) else {
             return nil
         }
 
@@ -778,13 +1706,18 @@ private enum ThermalCodeGenerator {
         guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else {
             return nil
         }
-        return UIImage(cgImage: cgImage, scale: 1.0, orientation: .up)
+        let image = UIImage(cgImage: cgImage, scale: 1.0, orientation: .up)
+        qrCache.setObject(image, forKey: key)
+        return image
     }
 
     static func makeCode128Barcode(from payload: String) -> UIImage? {
-        guard !payload.isEmpty,
-              let asciiData = payload.data(using: .ascii)
-        else {
+        guard !payload.isEmpty else { return nil }
+        let key = payload as NSString
+        if let cached = barcodeCache.object(forKey: key) {
+            return cached
+        }
+        guard let asciiData = payload.data(using: .ascii) else {
             return nil
         }
 
@@ -799,6 +1732,8 @@ private enum ThermalCodeGenerator {
         guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else {
             return nil
         }
-        return UIImage(cgImage: cgImage, scale: 1.0, orientation: .up)
+        let image = UIImage(cgImage: cgImage, scale: 1.0, orientation: .up)
+        barcodeCache.setObject(image, forKey: key)
+        return image
     }
 }

@@ -27,6 +27,23 @@ public struct ESCPOSBuilder: Sendable {
         return builder.build()
     }
 
+    /// Repeats `configure` `copies` times (clamped to `1...10`) into a single ESC/POS payload.
+    /// Each copy runs on a fresh builder so styling/code page state never leaks across copies.
+    public static func buildCopies(
+        copies: Int,
+        paperWidth: PaperWidth = .mm80,
+        _ configure: (inout ESCPOSBuilder) throws -> Void
+    ) rethrows -> Data {
+        let clampedCopies = min(max(copies, 1), 10)
+        var combined = Data()
+        for _ in 0..<clampedCopies {
+            var builder = ESCPOSBuilder(paperWidth: paperWidth)
+            try configure(&builder)
+            combined.append(builder.build())
+        }
+        return combined
+    }
+
     // MARK: - Printer State & Formatting
 
     /// Initializes the printer and clears line buffer settings (`ESC @`).

@@ -59,6 +59,7 @@ public struct GlassStatusPill: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .frame(minHeight: 44)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .adaptiveGlassEffect(.regular, in: Capsule(), interactive: true)
@@ -161,7 +162,7 @@ public struct GlassStatusPill: View {
     }
 
     private var shouldAnimatePulse: Bool {
-        !reduceMotion && !isConnecting && health.badge.severity != .neutral
+        !reduceMotion && !isConnecting && (health.badge.severity == .warning || health.badge.severity == .critical)
     }
 
     private func updatePulseAnimation() {

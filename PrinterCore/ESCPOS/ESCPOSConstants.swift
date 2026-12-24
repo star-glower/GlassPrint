@@ -136,6 +136,8 @@ public enum CashDrawerPin: UInt8, Codable, CaseIterable, Sendable, Identifiable 
 public enum DitheringAlgorithm: String, Codable, CaseIterable, Sendable, Identifiable {
     case atkinson
     case floydSteinberg
+    case bayer4x4
+    case sierraLite
     case threshold
 
     public var id: String { rawValue }
@@ -144,7 +146,37 @@ public enum DitheringAlgorithm: String, Codable, CaseIterable, Sendable, Identif
         switch self {
         case .atkinson: return "Atkinson"
         case .floydSteinberg: return "Floyd-Steinberg"
+        case .bayer4x4: return "Bayer 4×4"
+        case .sierraLite: return "Sierra Lite"
         case .threshold: return "Threshold"
+        }
+    }
+}
+
+/// Gamma-based darkness preset for thermal raster output.
+public enum PrintDarkness: String, Codable, CaseIterable, Sendable, Identifiable {
+    case light
+    case normal
+    case dark
+    case extraCrisp
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .light: return "Light"
+        case .normal: return "Normal"
+        case .dark: return "Dark"
+        case .extraCrisp: return "Extra Crisp"
+        }
+    }
+
+    public var gammaValue: Double {
+        switch self {
+        case .light: return 0.80
+        case .normal: return 1.0
+        case .dark: return 1.25
+        case .extraCrisp: return 1.55
         }
     }
 }

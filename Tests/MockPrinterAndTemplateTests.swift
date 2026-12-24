@@ -108,9 +108,14 @@ final class MockPrinterAndTemplateTests: XCTestCase {
     }
 
     func testAllBuiltInTemplatesRespectAutoCutAndPaperWidth() {
+        XCTAssertEqual(BuiltInTemplateKind.allCases.count, 10)
         for kind in BuiltInTemplateKind.allCases {
             let document = ReceiptTemplateDocument.preset(kind)
             XCTAssertEqual(document.kind, kind)
+            XCTAssertFalse(kind.category.isEmpty)
+            XCTAssertFalse(kind.title.isEmpty)
+            XCTAssertFalse(kind.subtitle.isEmpty)
+            XCTAssertFalse(kind.icon.isEmpty)
 
             for width in PaperWidth.allCases {
                 let cutBytes = Array(ReceiptTemplateEngine.buildESCPOS(
@@ -239,6 +244,95 @@ final class MockPrinterAndTemplateTests: XCTestCase {
             assertContainsSequence(bytes, Array("Studio TM-m30".utf8))
             assertContainsSequence(bytes, Array("192.168.1.50:9100".utf8))
             XCTAssertEqual(Array(bytes.suffix(4)), [0x1D, 0x56, 0x42, 0x00])
+        }
+    }
+
+    func testPrinterSettingsBackwardsCompatibleDecoding() throws {
+        let legacyJSON = Data(#"""
+        {
+            "paperWidth": "mm58",
+            "autoCut": false,
+            "cutMode": "full",
+            "extraFeedLinesBeforeCut": 2,
+            "defaultDithering": "floydSteinberg",
+            "cashDrawerEnabled": true,
+            "cashDrawerPin": 1,
+            "useSimulatorMock": true,
+            "codePage": 19,
+            "printDensityHint": 85
+        }
+        """#.utf8)
+        let decoded = try JSONDecoder().decode(PrinterSettings.self, from: legacyJSON)
+        XCTAssertEqual(decoded.paperWidth, .mm58)
+        XCTAssertFalse(decoded.autoCut)
+        XCTAssertEqual(decoded.cutMode, .full)
+        XCTAssertEqual(decoded.extraFeedLinesBeforeCut, 2)
+        XCTAssertEqual(decoded.defaultDithering, .floydSteinberg)
+        XCTAssertTrue(decoded.cashDrawerEnabled)
+        XCTAssertEqual(decoded.cashDrawerPin, .pin5)
+        XCTAssertTrue(decoded.useSimulatorMock)
+        XCTAssertEqual(decoded.codePage, .cp858)
+        XCTAssertEqual(decoded.printDensityHint, 85)
+        XCTAssertEqual(decoded.printDarkness, .normal)
+
+        var updated = decoded
+        updated.printDarkness = .extraCrisp
+        let roundTripped = try JSONDecoder().decode(PrinterSettings.self, from: JSONEncoder().encode(updated))
+        XCTAssertEqual(roundTripped.printDarkness, .extraCrisp)
+    }
+
+    func testBuildDrawingESCPOSFor80mmAnd58mm() {
+        for width in PaperWidth.allCases {
+            let img = GrayscaleImage(
+                width: width.dotWidth,
+                height: 24,
+                pixels: Array(repeating: 64, count: width.dotWidth * 24)
+            )
+            let bitmap = DitheringEngine.dither(img, algorithm: .atkinson)
+
+            let cutBytes = Array(ReceiptTemplateEngine.buildDrawingESCPOS(
+                bitmap: bitmap,
+                title: "Desk Sketch",
+                settings: makeSettings(paperWidth: width, autoCut: true)
+            ))
+            XCTAssertEqual(Array(cutBytes.prefix(2)), [0x1B, 0x40])
+            assertContainsSequence(cutBytes, Array("Desk Sketch".utf8))
+            assertContainsSequence(cutBytes, [0x1D, 0x76, 0x30, 0x00])
+            XCTAssertEqual(Array(cutBytes.suffix(4)), [0x1D, 0x56, 0x42, 0x00])
+
+            let noCutBytes = Array(ReceiptTemplateEngine.buildDrawingESCPOS(
+                bitmap: bitmap,
+                title: "Desk Sketch",
+                settings: makeSettings(paperWidth: width, autoCut: false)
+            ))
+            XCTAssertNotEqual(Array(noCutBytes.suffix(4)), [0x1D, 0x56, 0x42, 0x00])
+            XCTAssertNotEqual(Array(noCutBytes.suffix(4)), [0x1D, 0x56, 0x41, 0x00])
+        }
+    }
+
+    func testBuildPhotoboothESCPOSFor80mmAnd58mm() {
+        for width in PaperWidth.allCases {
+            let img = GrayscaleImage(
+                width: width.dotWidth,
+                height: 32,
+                pixels: Array(repeating: 120, count: width.dotWidth * 32)
+            )
+            let bitmap = DitheringEngine.dither(img, algorithm: .sierraLite)
+
+            let cutBytes = Array(ReceiptTemplateEngine.buildPhotoboothESCPOS(
+                bitmap: bitmap,
+                settings: makeSettings(paperWidth: width, autoCut: true)
+            ))
+            XCTAssertEqual(Array(cutBytes.prefix(2)), [0x1B, 0x40])
+            assertContainsSequence(cutBytes, [0x1D, 0x76, 0x30, 0x00])
+            XCTAssertEqual(Array(cutBytes.suffix(4)), [0x1D, 0x56, 0x42, 0x00])
+
+            let noCutBytes = Array(ReceiptTemplateEngine.buildPhotoboothESCPOS(
+                bitmap: bitmap,
+                settings: makeSettings(paperWidth: width, autoCut: false)
+            ))
+            XCTAssertNotEqual(Array(noCutBytes.suffix(4)), [0x1D, 0x56, 0x42, 0x00])
+            XCTAssertNotEqual(Array(noCutBytes.suffix(4)), [0x1D, 0x56, 0x41, 0x00])
         }
     }
 }

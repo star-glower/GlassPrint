@@ -11,19 +11,23 @@ Designed for **iOS 26 Liquid Glass** with graceful `#available(iOS 26.0, *)` fal
 ```text
 GlassPrint/
 ├── Package.swift                 # Cross-platform SwiftPM package (GlassPrintCore + tests)
-├── project.yml                   # XcodeGen specification (App, Share Extension, Tests)
+├── project.yml                   # XcodeGen specification (App, Share & Action Extensions, Tests)
+├── SIDELOADING.md                # Unsigned IPA & 3rd-party signer guide (ESign, Feather, Sideloadly, TrollStore)
 ├── GlassPrint.xcodeproj/         # Generated Xcode project
 ├── PrinterCore/
 │   ├── ESCPOS/                   # Pure Foundation ESC/POS engine (Linux + iOS)
-│   │   ├── ESCPOSConstants.swift
-│   │   ├── DitheringEngine.swift       # Atkinson, Floyd-Steinberg, Threshold
+│   │   ├── ESCPOSConstants.swift       # Paper widths, 5 dithering modes, PrintDarkness gamma
+│   │   ├── DitheringEngine.swift       # Atkinson, Floyd-Steinberg, Bayer 4×4, Sierra Lite, Threshold + gamma/rotate
 │   │   ├── RasterEncoder.swift         # Band-sliced GS v 0 raster output
-│   │   ├── UIImageRasterBridge.swift   # UIKit / PDFKit / ImageRenderer bridge (#if canImport(UIKit))
-│   │   ├── QRAndBarcodeBuilder.swift   # Native GS ( k QR & GS k barcodes (Code128 {B, EAN-13, UPC-A, Code39)
+│   │   ├── UIImageRasterBridge.swift   # UIKit / PDFKit / Photobooth / ImageRenderer bridge (#if canImport(UIKit))
+│   │   ├── QRAndBarcodeBuilder.swift   # GS ( k QR (Wi-Fi, URL, Text, vCard 3.0) & GS k barcodes
 │   │   ├── TextLayoutEngine.swift      # Wrapping, columns, Markdown-lite, CP437/WPC1252/CP858/UTF-8
-│   │   ├── ESCPOSBuilder.swift
+│   │   ├── ESCPOSBuilder.swift         # Single & multi-copy ESC/POS builder (1...10 copies)
 │   │   ├── ESCPOSStatusParser.swift    # Real-time DLE EOT 1..4 parser (fixed-bit validation)
-│   │   └── ReceiptTemplateEngine.swift # To-Do, Kitchen Ticket, Wi-Fi Guest Card, Blank Receipt
+│   │   ├── ReceiptTemplateEngine.swift # 10 built-in receipt templates + drawing/photobooth/test slips
+│   │   ├── ThermalPuzzleEngine.swift   # Sudoku, Word Search & Maze generator
+│   │   ├── ThermalCalendarEngine.swift # Monthly calendar, weekly planner, bill split & fortune slips
+│   │   └── ThermalBannerEngine.swift   # Rotated oversized thermal banners
 │   └── Transport/
 │       ├── PrinterModels.swift
 │       ├── PrinterTransportProtocol.swift
@@ -36,10 +40,12 @@ GlassPrint/
 ├── DesignSystem/LiquidGlass/     # Adaptive iOS 26 Liquid Glass + iOS 18 material fallbacks
 ├── Features/
 │   ├── Onboarding/               # Guided 4-step Setup Flow (auto-detects connected TM-m30)
-│   ├── Studio/                   # Print Studio, Note/Photo/QR/Template editors
+│   ├── Studio/                   # Print Studio, Note/Photo/QR/Template editors & Quick Hardware Macros
+│   ├── Creative/                 # Creative Suite: Draw, Banner, Puzzles, Calendar & Files import
+│   ├── History/                  # Print History sheet (last 25 jobs, search & one-tap reprint)
 │   ├── Discovery/                # Morphing Quick Connect popover, Discovery & Troubleshooter sheets
-│   └── Settings/                 # Paper width, cut mode, dithering, code page, cash drawer
-├── App/                          # GlassPrintApp, AppState, SharedAppGroupStore, HapticEngine, Assets
+│   └── Settings/                 # Paper width, cut mode, dithering, Print Darkness, code page, cash drawer
+├── App/                          # GlassPrintApp, AppState, PrintHistoryStore, ClipboardPrintHelper, SharedAppGroupStore, HapticEngine, Assets
 ├── ShareExtension/               # Direct-print Share Sheet extension & SharedItemExtractor
 ├── ActionExtension/              # "Print with GlassPrint" Share Sheet Action menu (PDF & text files)
 └── Tests/                        # Deterministic XCTest suite (runs on Linux SwiftPM and Xcode)
@@ -82,20 +88,34 @@ GlassPrint ships both a **Share Extension** (`com.apple.share-services`) and an 
 2. Scroll down the actions list and select **Print with GlassPrint** *(tip: tap **Edit Actions… → + Print with GlassPrint** to pin it to your favorites)*.
 3. GlassPrint auto-detects your connected TM-m30 (Bluetooth MFi first, then last saved / favorite LAN printer, then Simulator Mock), lets you pick PDF page range/dithering or text filename header/timestamp & 80mm/58mm width, and prints immediately or hands off to **GlassPrint Studio**.
 
+### What's New in GlassPrint v2
+- **Creative Suite (`Creative` tab):**
+  - **Draw** — Freehand doodle canvas exported directly as a crisp thermal bitmap.
+  - **Banner** — Oversized sideways thermal banners rotated cleanly onto the paper roll.
+  - **Puzzles** — Printable Sudoku, Word Search, and Maze slips with optional solution sections.
+  - **Calendar & Fun** — Monthly calendar, weekly planner, bill split calculator, and fortune slips.
+  - **Files** — In-app PDF & text/RTF file importer (`.pdf`, `.txt`, `.md`, `.csv`, `.json`, `.rtf`, etc.) with page range and dithering controls — great even when sideloading the extension-free IPA.
+- **10 Built-In Receipt Templates** — Ready-to-print presets for todos, tickets, Wi-Fi cards, receipts, and more.
+- **5 Dithering Algorithms & Print Darkness** — `Atkinson`, `Floyd-Steinberg`, `Bayer 4×4`, `Sierra Lite`, and `Threshold`, plus `PrintDarkness` gamma presets (`Light`, `Normal`, `Dark`, `Extra Crisp`) for photos, PDFs, and drawings.
+- **Photo & QR Upgrades** — Photobooth strip mode with optional sprocket borders and **vCard 3.0 Contact QR** codes.
+- **Print History** — Automatically stores the last 25 jobs in Application Support with search, metadata, swipe-to-delete, and one-tap **Reprint** (works even without App Group entitlements).
+- **Quick Hardware Macros** — One-tap feed 3/6 lines, partial/full cut, feed & cut, width calibration ruler, test page, cash drawer kick, quick darkness selector, and multi-copy printing (`1×–10×`).
+- **Clipboard Paste** — Quickly import copied images, URLs, or text directly into Studio via **Paste from Clipboard**.
+
 ### Simulator Testing
 Enable **Simulator Mock Printer** in **All Printers** to test all flows and simulate `Online`, `Paper Near End`, `Paper Out`, `Cover Open`, `Error`, and `Offline` badges without hardware attached.
 
 ---
 
-## Building & Sideloading the IPA via GitHub Actions
+## Building & Sideloading Unsigned IPAs via GitHub Actions
 
-Because producing an Apple-signed `.ipa` requires a paid Apple Developer Program license (\$99/yr), the workflow [`.github/workflows/build-ipa.yml`](.github/workflows/build-ipa.yml) automatically builds **unsigned `.ipa` packages** on `macos-26` (Xcode 26) and publishes them to the **`latest` GitHub Release** (and as workflow artifacts for 30 days):
+The workflow [`.github/workflows/build-ipa.yml`](.github/workflows/build-ipa.yml) builds **unsigned `.ipa` packages** on `macos-26` (Xcode 26) and publishes them to the **`latest` GitHub Release** (and as workflow artifacts for 30 days) — ready for your preferred 3rd-party iOS signer:
 
-- **`GlassPrint-Unsigned.ipa`** — Full app + Share Extension + **Print with GlassPrint** PDF/Text Share Sheet Action Extension (**3 App IDs**; best for **Sideloadly**, **TrollStore**, **LiveContainer**, or paid signing).
-- **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**; best for free Apple ID sideloaders wanting the PDF/text share menu entry while saving an App ID).
-- **`GlassPrint-SideloadLite-Unsigned.ipa`** — Standalone app without extensions (**1 App ID**; guaranteed to install with a free Apple ID via **AltStore** or **SideStore**).
+- **`GlassPrint-Unsigned.ipa`** — Full app + Share Extension + **Print with GlassPrint** PDF/Text Share Sheet Action Extension (**3 App IDs**; best for **TrollStore**, **LiveContainer**, or signers supporting extensions).
+- **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**; saves 1 App ID while keeping the PDF/text share menu entry).
+- **`GlassPrint-SideloadLite-Unsigned.ipa`** — Standalone app without extensions (**1 App ID**; best for free Apple IDs or signers that strip extensions — use **Creative → Files** for PDF/text printing).
 
-If you ever add Apple Developer signing secrets (`BUILD_CERTIFICATE_BASE64`, `BUILD_PROVISION_PROFILE_BASE64`, `EXPORT_OPTIONS_PLIST_BASE64`, and optional `P12_PASSWORD`), the same workflow will also build and upload `GlassPrint-Signed.ipa`.
+For detailed **ESign, Feather, KSign, Scarlet, Sideloadly, SideStore, AltStore, and TrollStore** tips (including keeping Bluetooth MFi `com.epson.escpos` working after re-signing), read [**`SIDELOADING.md`**](SIDELOADING.md).
 
 ---
 

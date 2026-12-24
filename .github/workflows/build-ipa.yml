@@ -102,72 +102,6 @@ jobs:
           echo "Packaged IPAs:"
           ls -lh build/ipa/
 
-      - name: Check optional signing secrets
-        id: check_signing
-        env:
-          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
-          EXPORT_OPTIONS_PLIST_BASE64: ${{ secrets.EXPORT_OPTIONS_PLIST_BASE64 }}
-        run: |
-          if [ -n "$BUILD_CERTIFICATE_BASE64" ] && [ -n "$BUILD_PROVISION_PROFILE_BASE64" ] && [ -n "$EXPORT_OPTIONS_PLIST_BASE64" ]; then
-            echo "has_signing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_signing=false" >> "$GITHUB_OUTPUT"
-            echo "No Apple Developer signing secrets configured; publishing unsigned IPAs for free sideloading (Sideloadly / SideStore / AltStore / TrollStore)."
-          fi
-
-      - name: Build signed IPA (optional, when Apple Developer secrets are configured)
-        if: steps.check_signing.outputs.has_signing == 'true'
-        env:
-          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
-          EXPORT_OPTIONS_PLIST_BASE64: ${{ secrets.EXPORT_OPTIONS_PLIST_BASE64 }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD || 'glassprint-temp-keychain' }}
-        run: |
-          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
-          CERTIFICATE_PATH="$RUNNER_TEMP/build_certificate.p12"
-          PROFILE_PATH="$RUNNER_TEMP/build_profile.mobileprovision"
-          EXPORT_OPTIONS_PATH="$RUNNER_TEMP/ExportOptions.plist"
-
-          printf '%s' "$BUILD_CERTIFICATE_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
-          printf '%s' "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
-          printf '%s' "$EXPORT_OPTIONS_PLIST_BASE64" | base64 --decode > "$EXPORT_OPTIONS_PATH"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERTIFICATE_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/"
-
-          xcodebuild archive \
-            -project GlassPrint.xcodeproj \
-            -scheme GlassPrint \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -archivePath build/GlassPrint.xcarchive \
-            CODE_SIGN_STYLE=Manual
-
-          xcodebuild -exportArchive \
-            -archivePath build/GlassPrint.xcarchive \
-            -exportOptionsPlist "$EXPORT_OPTIONS_PATH" \
-            -exportPath build/signed_export
-
-          SIGNED_IPA=$(find build/signed_export -maxdepth 1 -name "*.ipa" | head -n 1)
-          if [ -n "$SIGNED_IPA" ]; then
-            cp "$SIGNED_IPA" build/ipa/GlassPrint-Signed.ipa
-          fi
-
-      - name: Clean up temporary signing keychain
-        if: always() && steps.check_signing.outputs.has_signing == 'true'
-        run: |
-          rm -f "$RUNNER_TEMP/build_certificate.p12" "$RUNNER_TEMP/build_profile.mobileprovision" "$RUNNER_TEMP/ExportOptions.plist"
-          security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
-
       - name: Upload IPA workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -192,14 +126,14 @@ jobs:
           cat > build/release_notes.md <<'NOTES'
           Automated **GlassPrint** iOS build from GitHub Actions (`macos-26` / Xcode 26).
 
-          ### Which `.ipa` should I download?
-          Because no paid Apple Developer Program license is configured, these builds are **unsigned `.ipa` packages** ready for free sideloading with a personal Apple ID (or TrollStore):
+          ### Which unsigned `.ipa` should I download?
+          GlassPrint publishes **unsigned `.ipa` packages** ready for 3rd-party iOS signers (ESign, Feather, KSign, Scarlet, Sideloadly, SideStore, AltStore, or TrollStore):
 
-          - **`GlassPrint-Unsigned.ipa`** — Full app + Share Extension + **Print with GlassPrint** PDF/Text Share Sheet Action Extension (uses **3 App IDs**). Best for **Sideloadly**, **TrollStore**, **LiveContainer**, or paid signing.
-          - **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (uses **2 App IDs**). Best for free Apple ID sideloaders who want the PDF/text share menu entry while saving 1 App ID.
-          - **`GlassPrint-SideloadLite-Unsigned.ipa`** — Standalone app with no extensions (uses **1 App ID**). Guaranteed to install with a free Apple ID on **AltStore** or **SideStore** even if other App IDs are already used.
+          - **`GlassPrint-Unsigned.ipa`** — Full app + Share Extension + **Print with GlassPrint** PDF/Text Share Sheet Action Extension (**3 App IDs**). Best for **TrollStore**, **LiveContainer**, or signers supporting extensions.
+          - **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**). Best when you want the PDF/text share menu entry while saving 1 App ID.
+          - **`GlassPrint-SideloadLite-Unsigned.ipa`** — Standalone app with no extensions (**1 App ID**). Best for free Apple ID sideloading or signers that strip extensions — includes in-app **Creative → Files** PDF/text import!
 
-          *(If Apple Developer signing secrets are added to repository settings later, this workflow will automatically also upload `GlassPrint-Signed.ipa`.)*
+          See [`SIDELOADING.md`](https://github.com/star-glower/GlassPrint/blob/main/SIDELOADING.md) for signer-specific instructions (including keeping Bluetooth MFi `com.epson.escpos` intact after re-signing).
           NOTES
 
           if gh release view latest >/dev/null 2>&1; then

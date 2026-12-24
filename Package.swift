@@ -34,6 +34,9 @@ let package = Package(
                 "ESCPOS/ESCPOSBuilder.swift",
                 "ESCPOS/ESCPOSStatusParser.swift",
                 "ESCPOS/ReceiptTemplateEngine.swift",
+                "ESCPOS/ThermalPuzzleEngine.swift",
+                "ESCPOS/ThermalCalendarEngine.swift",
+                "ESCPOS/ThermalBannerEngine.swift",
                 "Transport/PrinterModels.swift",
                 "Transport/PrinterTransportProtocol.swift",
                 "Transport/MockPrinterTransport.swift"

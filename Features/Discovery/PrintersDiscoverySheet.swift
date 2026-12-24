@@ -395,8 +395,8 @@ public struct PrintersDiscoverySheet: View {
             } label: {
                 Image(systemName: isFav ? "star.fill" : "star")
                     .foregroundStyle(isFav ? .yellow : .secondary)
-                    .padding(.vertical, 4)
-                    .padding(.leading, 4)
+                    .frame(minWidth: 36, minHeight: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(isFav ? "Remove \(printer.name) from Favorites" : "Save \(printer.name) to Favorites")

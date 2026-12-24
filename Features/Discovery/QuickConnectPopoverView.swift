@@ -238,9 +238,10 @@ public struct QuickConnectPopoverView: View {
                     Label("All Printers", systemImage: "list.bullet.rectangle")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 8)
                 }
-                .adaptiveGlassButton(prominent: false)
+                .buttonStyle(PopoverCapsuleButtonStyle(prominent: false))
 
                 Button {
                     HapticEngine.impactLight()
@@ -251,9 +252,10 @@ public struct QuickConnectPopoverView: View {
                     Label("Troubleshoot", systemImage: "wrench.and.screwdriver")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 8)
                 }
-                .adaptiveGlassButton(prominent: false)
+                .buttonStyle(PopoverCapsuleButtonStyle(prominent: false))
             }
 
             HStack(spacing: 8) {
@@ -266,9 +268,10 @@ public struct QuickConnectPopoverView: View {
                     Label("Settings", systemImage: "gearshape")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 8)
                 }
-                .adaptiveGlassButton(prominent: false)
+                .buttonStyle(PopoverCapsuleButtonStyle(prominent: false))
 
                 Button {
                     HapticEngine.impactLight()
@@ -279,9 +282,10 @@ public struct QuickConnectPopoverView: View {
                     Label("Setup Flow", systemImage: "sparkles")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 8)
                 }
-                .adaptiveGlassButton(prominent: false)
+                .buttonStyle(PopoverCapsuleButtonStyle(prominent: false))
             }
 
             Button {
@@ -294,11 +298,14 @@ public struct QuickConnectPopoverView: View {
                 )
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
+                .padding(.vertical, 11)
+                .padding(.horizontal, 12)
             }
-            .adaptiveGlassButton(
-                prominent: !isConnectedOrConnecting,
-                tint: isConnectedOrConnecting ? .red : .blue
+            .buttonStyle(
+                PopoverCapsuleButtonStyle(
+                    prominent: !isConnectedOrConnecting,
+                    tint: isConnectedOrConnecting ? .red : .blue
+                )
             )
         }
     }
@@ -428,5 +435,29 @@ public struct QuickConnectPopoverView: View {
                 appState.showPrintersSheet = true
             }
         }
+    }
+}
+
+private struct PopoverCapsuleButtonStyle: ButtonStyle {
+    var prominent: Bool = false
+    var tint: Color = .blue
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isDestructive = !prominent && tint == .red
+        let foreground: Color = prominent ? .white : (isDestructive ? .red : .primary)
+        let fillColor: Color = prominent
+            ? tint.opacity(configuration.isPressed ? 0.78 : 0.94)
+            : (isDestructive ? Color.red : Color.primary).opacity(configuration.isPressed ? 0.20 : 0.10)
+        let borderColor: Color = prominent
+            ? Color.white.opacity(0.24)
+            : (isDestructive ? Color.red.opacity(0.28) : Color.primary.opacity(0.14))
+
+        return configuration.label
+            .foregroundStyle(foreground)
+            .background(Capsule().fill(fillColor))
+            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 0.75))
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

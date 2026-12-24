@@ -237,4 +237,80 @@ final class DitheringAndRasterTests: XCTestCase {
         let clamped = Array(RasterEncoder.encodeGSv0(bitmap: singleByteBmp, maxBandHeight: 0))
         XCTAssertEqual(clamped.count, 2 * (8 + 1))
     }
+
+    func testBayer4x4AndSierraLiteMidGrayMixedDots() {
+        let width = 32
+        let height = 32
+        let midGray = GrayscaleImage(width: width, height: height, pixels: Array(repeating: 127, count: width * height))
+        let total = width * height
+
+        for algorithm in [DitheringAlgorithm.bayer4x4, DitheringAlgorithm.sierraLite] {
+            let bitmap = DitheringEngine.dither(midGray, algorithm: algorithm)
+            var blackCount = 0
+            var transitions = 0
+            for y in 0..<height {
+                for x in 0..<width {
+                    let isBlack = bitmap.isDotBlack(x: x, y: y)
+                    if isBlack { blackCount += 1 }
+                    if x > 0 && isBlack != bitmap.isDotBlack(x: x - 1, y: y) {
+                        transitions += 1
+                    }
+                }
+            }
+            XCTAssertGreaterThan(blackCount, 0, "\(algorithm) produced all-white on mid-gray")
+            XCTAssertLessThan(blackCount, total, "\(algorithm) produced all-black on mid-gray")
+            XCTAssertGreaterThan(transitions, total / 4, "\(algorithm) did not mix dots across mid-gray")
+        }
+    }
+
+    func testImageAdjustmentOptionsGammaBackwardsCompatibleDecoding() throws {
+        let legacyJSON = Data(#"{"brightness":0.1,"contrast":1.2,"threshold":140,"invert":true}"#.utf8)
+        let decodedLegacy = try JSONDecoder().decode(ImageAdjustmentOptions.self, from: legacyJSON)
+        XCTAssertEqual(decodedLegacy.brightness, 0.1, accuracy: 0.0001)
+        XCTAssertEqual(decodedLegacy.contrast, 1.2, accuracy: 0.0001)
+        XCTAssertEqual(decodedLegacy.threshold, 140)
+        XCTAssertTrue(decodedLegacy.invert)
+        XCTAssertEqual(decodedLegacy.gamma, 1.0, accuracy: 0.0001)
+
+        let explicit = ImageAdjustmentOptions(brightness: 0.0, contrast: 1.0, threshold: 128, invert: false, gamma: 1.5)
+        let roundTripped = try JSONDecoder().decode(ImageAdjustmentOptions.self, from: JSONEncoder().encode(explicit))
+        XCTAssertEqual(roundTripped, explicit)
+    }
+
+    func testGammaCurveDarkensMidtonesAt1_5() {
+        let input = GrayscaleImage(width: 3, height: 1, pixels: [0, 128, 255])
+        let darkened = DitheringEngine.adjust(input, options: ImageAdjustmentOptions(gamma: 1.5))
+        XCTAssertEqual(darkened.pixels[0], 0)
+        XCTAssertLessThan(darkened.pixels[1], 128)
+        XCTAssertTrue((89...93).contains(darkened.pixels[1]), "Expected ~91 at gamma 1.5 for midtone 128, got \(darkened.pixels[1])")
+        XCTAssertEqual(darkened.pixels[2], 255)
+
+        let lightened = DitheringEngine.adjust(input, options: ImageAdjustmentOptions(gamma: 0.5))
+        XCTAssertGreaterThan(lightened.pixels[1], 128)
+    }
+
+    func testRotate90ClockwiseExactPixelMapping() {
+        // 3x2:
+        // row 0: 10, 20, 30
+        // row 1: 40, 50, 60
+        let input = GrayscaleImage(width: 3, height: 2, pixels: [10, 20, 30, 40, 50, 60])
+        let rotated = DitheringEngine.rotate90Clockwise(input)
+        // Expected 2x3:
+        // row 0: 40, 10
+        // row 1: 50, 20
+        // row 2: 60, 30
+        XCTAssertEqual(rotated.width, 2)
+        XCTAssertEqual(rotated.height, 3)
+        XCTAssertEqual(rotated.pixels, [40, 10, 50, 20, 60, 30])
+
+        let fullTurn = DitheringEngine.rotate90Clockwise(
+            DitheringEngine.rotate90Clockwise(
+                DitheringEngine.rotate90Clockwise(rotated)
+            )
+        )
+        XCTAssertEqual(fullTurn, input)
+
+        let empty = GrayscaleImage(width: 0, height: 0, pixels: [])
+        XCTAssertEqual(DitheringEngine.rotate90Clockwise(empty), empty)
+    }
 }

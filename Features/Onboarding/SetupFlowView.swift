@@ -129,10 +129,10 @@ public struct SetupFlowView: View {
                 } label: {
                     Label("Back", systemImage: "chevron.left")
                         .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
                 }
-                .adaptiveGlassButton(prominent: false)
+                .buttonStyle(SetupBarCapsuleButtonStyle(prominent: false))
                 .transition(.opacity.combined(with: .move(edge: .leading)))
             }
 
@@ -146,9 +146,10 @@ public struct SetupFlowView: View {
                     Label("Start Printing", systemImage: "printer.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 11)
+                        .padding(.horizontal, 16)
                 }
-                .adaptiveGlassButton(prominent: true, tint: .green)
+                .buttonStyle(SetupBarCapsuleButtonStyle(prominent: true, tint: .green))
             } else {
                 Button {
                     HapticEngine.impactMedium()
@@ -160,14 +161,14 @@ public struct SetupFlowView: View {
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.bold))
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
                 }
-                .adaptiveGlassButton(prominent: true, tint: .blue)
+                .buttonStyle(SetupBarCapsuleButtonStyle(prominent: true, tint: .blue))
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .adaptiveGlassEffect(.regular, in: Capsule(), interactive: false)
         .adaptiveGlassID("setupBottomBar", in: setupNamespace)
     }
@@ -852,15 +853,18 @@ public struct SetupFlowView: View {
                 Divider()
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Default Dithering")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    Picker("Default Dithering", selection: settings.defaultDithering) {
-                        ForEach(DitheringAlgorithm.allCases) { algorithm in
-                            Text(algorithm.displayName).tag(algorithm)
+                    HStack {
+                        Text("Default Dithering")
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Picker("Default Dithering", selection: settings.defaultDithering) {
+                            ForEach(DitheringAlgorithm.allCases) { algorithm in
+                                Text(algorithm.displayName).tag(algorithm)
+                            }
                         }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
                     }
-                    .pickerStyle(.segmented)
 
                     Text(ditheringSummary(settings.wrappedValue.defaultDithering))
                         .font(.caption)
@@ -1267,9 +1271,36 @@ public struct SetupFlowView: View {
             return "Crisp high-contrast detail ideal for thermal receipts and photos."
         case .floydSteinberg:
             return "Smooth tonal gradients across mid-tones."
+        case .bayer4x4:
+            return "Ordered retro halftone grid ideal for stylized art and shading."
+        case .sierraLite:
+            return "Fast, clean error diffusion balancing detail and contrast."
         case .threshold:
             return "Sharp black-and-white output ideal for PDFs, logos, and text."
         }
+    }
+}
+
+private struct SetupBarCapsuleButtonStyle: ButtonStyle {
+    var prominent: Bool = false
+    var tint: Color = .blue
+
+    func makeBody(configuration: Configuration) -> some View {
+        let foreground: Color = prominent ? .white : .primary
+        let fillColor: Color = prominent
+            ? tint.opacity(configuration.isPressed ? 0.78 : 0.94)
+            : Color.primary.opacity(configuration.isPressed ? 0.20 : 0.10)
+        let borderColor: Color = prominent
+            ? Color.white.opacity(0.24)
+            : Color.primary.opacity(0.14)
+
+        return configuration.label
+            .foregroundStyle(foreground)
+            .background(Capsule().fill(fillColor))
+            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 0.75))
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

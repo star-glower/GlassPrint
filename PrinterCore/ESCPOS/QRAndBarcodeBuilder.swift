@@ -121,6 +121,55 @@ public enum QRAndBarcodeBuilder {
         return payload
     }
 
+    /// Generates a vCard 3.0 QR code payload string with escaped `\`, `;`, `,`, and newlines.
+    public static func vCardPayload(
+        fullName: String,
+        organization: String = "",
+        phone: String = "",
+        email: String = "",
+        website: String = ""
+    ) -> String {
+        var lines: [String] = [
+            "BEGIN:VCARD",
+            "VERSION:3.0"
+        ]
+
+        let trimmedName = fullName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedName.isEmpty {
+            let parts = trimmedName.split(whereSeparator: { $0.isWhitespace })
+            if parts.count >= 2, let last = parts.last {
+                let first = parts.dropLast().joined(separator: " ")
+                lines.append("N:\(escapeVCardValue(String(last)));\(escapeVCardValue(first));;;")
+            } else {
+                lines.append("N:\(escapeVCardValue(trimmedName));;;;")
+            }
+            lines.append("FN:\(escapeVCardValue(trimmedName))")
+        }
+
+        let trimmedOrg = organization.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedOrg.isEmpty {
+            lines.append("ORG:\(escapeVCardValue(trimmedOrg))")
+        }
+
+        let trimmedPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedPhone.isEmpty {
+            lines.append("TEL:\(escapeVCardValue(trimmedPhone))")
+        }
+
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedEmail.isEmpty {
+            lines.append("EMAIL:\(escapeVCardValue(trimmedEmail))")
+        }
+
+        let trimmedWebsite = website.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedWebsite.isEmpty {
+            lines.append("URL:\(escapeVCardValue(trimmedWebsite))")
+        }
+
+        lines.append("END:VCARD")
+        return lines.joined(separator: "\n")
+    }
+
     /// Encodes a complete ESC/POS QR code print sequence using `GS ( k` functions
     /// 165 (model), 167 (module size), 169 (error correction), 180 (store data), and 181 (print).
     public static func qrCodeCommands(
@@ -256,6 +305,30 @@ public enum QRAndBarcodeBuilder {
             case "\\", ";", ",", "\"", ":":
                 escaped.append("\\")
                 escaped.append(char)
+            default:
+                escaped.append(char)
+            }
+        }
+        return escaped
+    }
+
+    private static func escapeVCardValue(_ value: String) -> String {
+        let normalized = value
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+
+        var escaped = ""
+        escaped.reserveCapacity(normalized.count)
+        for char in normalized {
+            switch char {
+            case "\\":
+                escaped.append("\\\\")
+            case ";":
+                escaped.append("\\;")
+            case ",":
+                escaped.append("\\,")
+            case "\n":
+                escaped.append("\\n")
             default:
                 escaped.append(char)
             }

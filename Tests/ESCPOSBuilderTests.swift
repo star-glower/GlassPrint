@@ -226,4 +226,64 @@ final class ESCPOSBuilderTests: XCTestCase {
         XCTAssertEqual(Array(bytes.prefix(2)), [0x1B, 0x40])
         XCTAssertTrue(bytes.contains(0x0A))
     }
+
+    func testPrintDarknessGammaValues() {
+        XCTAssertEqual(PrintDarkness.allCases.count, 4)
+        XCTAssertEqual(PrintDarkness.light.gammaValue, 0.80, accuracy: 0.0001)
+        XCTAssertEqual(PrintDarkness.normal.gammaValue, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(PrintDarkness.dark.gammaValue, 1.25, accuracy: 0.0001)
+        XCTAssertEqual(PrintDarkness.extraCrisp.gammaValue, 1.55, accuracy: 0.0001)
+        for level in PrintDarkness.allCases {
+            XCTAssertEqual(level.id, level.rawValue)
+            XCTAssertFalse(level.displayName.isEmpty)
+        }
+    }
+
+    func testDitheringAlgorithmHasFiveCases() {
+        XCTAssertEqual(
+            DitheringAlgorithm.allCases,
+            [.atkinson, .floydSteinberg, .bayer4x4, .sierraLite, .threshold]
+        )
+        for algorithm in DitheringAlgorithm.allCases {
+            XCTAssertFalse(algorithm.displayName.isEmpty)
+        }
+    }
+
+    func testBuildCopiesAndClamping() {
+        let single = Array(ESCPOSBuilder.build(paperWidth: .mm58) { b in
+            b.initialize()
+            b.horizontalRule(character: "-")
+            b.cut(mode: .partial)
+        })
+        XCTAssertTrue(single.count > 35)
+
+        let threeCopies = Array(ESCPOSBuilder.buildCopies(copies: 3, paperWidth: .mm58) { b in
+            b.initialize()
+            b.horizontalRule(character: "-")
+            b.cut(mode: .partial)
+        })
+        XCTAssertEqual(threeCopies, single + single + single)
+
+        let clampedZero = Array(ESCPOSBuilder.buildCopies(copies: 0, paperWidth: .mm58) { b in
+            b.initialize()
+            b.horizontalRule(character: "-")
+            b.cut(mode: .partial)
+        })
+        XCTAssertEqual(clampedZero, single)
+
+        let clampedNegative = Array(ESCPOSBuilder.buildCopies(copies: -4, paperWidth: .mm58) { b in
+            b.initialize()
+            b.horizontalRule(character: "-")
+            b.cut(mode: .partial)
+        })
+        XCTAssertEqual(clampedNegative, single)
+
+        let clampedHigh = Array(ESCPOSBuilder.buildCopies(copies: 15, paperWidth: .mm58) { b in
+            b.initialize()
+            b.horizontalRule(character: "-")
+            b.cut(mode: .partial)
+        })
+        XCTAssertEqual(clampedHigh.count, single.count * 10)
+        XCTAssertEqual(clampedHigh, Array(repeating: single, count: 10).flatMap { $0 })
+    }
 }

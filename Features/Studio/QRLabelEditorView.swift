@@ -20,6 +20,8 @@ public struct QRLabelEditorView: View {
                 urlSectionCard
             case .text:
                 textSectionCard
+            case .vcard:
+                vcardSectionCard
             case .barcode:
                 barcodeSectionCard
             }
@@ -31,18 +33,51 @@ public struct QRLabelEditorView: View {
     // MARK: - Kind Picker
 
     private var kindSelectorBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Label Type")
                 .font(.subheadline.weight(.semibold))
 
-            Picker("Label Type", selection: $model.kind) {
-                ForEach(QRLabelModel.LabelKind.allCases) { kind in
-                    Text(kind.title).tag(kind)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(QRLabelModel.LabelKind.allCases) { kind in
+                        let isSelected = model.kind == kind
+                        Button {
+                            guard model.kind != kind else { return }
+                            HapticEngine.impactLight()
+                            withAnimation(.snappy(duration: 0.2)) {
+                                model.kind = kind
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: kind.systemImage)
+                                    .font(.caption.weight(.semibold))
+                                Text(kind.title)
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            .foregroundStyle(isSelected ? Color.accentColor : .primary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 36)
+                            .background(
+                                Capsule()
+                                    .fill(isSelected ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(
+                                        isSelected ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.06),
+                                        lineWidth: 1
+                                    )
+                            )
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
                 }
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: model.kind) { _, _ in
-                HapticEngine.impactLight()
+                .padding(.vertical, 1)
             }
         }
         .padding(14)
@@ -214,6 +249,120 @@ public struct QRLabelEditorView: View {
         }
         .padding(14)
         .background(cardSurface)
+    }
+
+    // MARK: - Contact (vCard) Section
+
+    private var vcardSectionCard: some View {
+        let hasContactData = ![
+            model.vcardName,
+            model.vcardPhone,
+            model.vcardEmail
+        ].allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("Contact Card (vCard)", systemImage: "person.crop.square")
+                .font(.subheadline.weight(.semibold))
+
+            vcardTextField(
+                label: "Full Name",
+                placeholder: "e.g. Alex Rivera",
+                text: $model.vcardName,
+                contentType: .name,
+                autocapitalization: .words
+            )
+
+            vcardTextField(
+                label: "Organization",
+                placeholder: "Company or studio (optional)",
+                text: $model.vcardOrg,
+                contentType: .organizationName,
+                autocapitalization: .words
+            )
+
+            vcardTextField(
+                label: "Phone",
+                placeholder: "+1 555-0199",
+                text: $model.vcardPhone,
+                keyboard: .phonePad,
+                contentType: .telephoneNumber,
+                autocapitalization: .never,
+                disableAutocorrection: true
+            )
+
+            vcardTextField(
+                label: "Email",
+                placeholder: "alex@example.com",
+                text: $model.vcardEmail,
+                keyboard: .emailAddress,
+                contentType: .emailAddress,
+                autocapitalization: .never,
+                disableAutocorrection: true
+            )
+
+            vcardTextField(
+                label: "Website",
+                placeholder: "https://example.com",
+                text: $model.vcardWebsite,
+                keyboard: .URL,
+                contentType: .URL,
+                autocapitalization: .never,
+                disableAutocorrection: true
+            )
+
+            if hasContactData {
+                let payload = QRAndBarcodeBuilder.vCardPayload(
+                    fullName: model.vcardName,
+                    organization: model.vcardOrg,
+                    phone: model.vcardPhone,
+                    email: model.vcardEmail,
+                    website: model.vcardWebsite
+                )
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("vCard Preview")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text(payload)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(8)
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color(.tertiarySystemFill))
+                        )
+                }
+            } else {
+                Text("Enter at least a name, phone number, or email to generate a scannable contact QR code.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .background(cardSurface)
+    }
+
+    private func vcardTextField(
+        label: String,
+        placeholder: String,
+        text: Binding<String>,
+        keyboard: UIKeyboardType = .default,
+        contentType: UITextContentType? = nil,
+        autocapitalization: TextInputAutocapitalization = .sentences,
+        disableAutocorrection: Bool = false
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+            TextField(placeholder, text: text)
+                .textFieldStyle(.roundedBorder)
+                .keyboardType(keyboard)
+                .textContentType(contentType)
+                .textInputAutocapitalization(autocapitalization)
+                .autocorrectionDisabled(disableAutocorrection)
+        }
     }
 
     // MARK: - Barcode Section

@@ -48,6 +48,17 @@ public final class AppState {
     public var photoModel: PhotoPrintModel = PhotoPrintModel()
     public var qrLabelModel: QRLabelModel = QRLabelModel()
     public var templateDocument: ReceiptTemplateDocument = .preset(.dailyTodo)
+    public var selectedCreativeTool: CreativeTool = .draw
+    public var drawingModel: DrawingPrintModel = DrawingPrintModel()
+    public var bannerDocument: BannerDocument = BannerDocument()
+    #if canImport(UIKit)
+    public var bannerBitmapPreview: UIImage?
+    #endif
+    public var puzzleModel: PuzzleEditorModel = PuzzleEditorModel()
+    public var calendarFunModel: CalendarFunEditorModel = CalendarFunEditorModel()
+    public var importedFileModel: ImportedFileModel = ImportedFileModel()
+    public var printCopies: Int = 1
+    public var printHistory: [PrintHistoryEntry] = []
 
     // MARK: - Discovery & Diagnostics
 
@@ -67,6 +78,8 @@ public final class AppState {
     public var showTroubleshooterSheet: Bool = false
     public var showSettingsSheet: Bool = false
     public var showQuickConnectPopover: Bool = false
+    public var showHistorySheet: Bool = false
+    public var showMacrosSheet: Bool = false
 
     // MARK: - Core Services
 
@@ -81,6 +94,7 @@ public final class AppState {
         self.settings = loadedSettings
         self.hasCompletedSetup = setupCompleted
         self.showSetupFlow = !setupCompleted
+        self.printHistory = PrintHistoryStore.loadEntries()
         self.connectionManager = PrinterConnectionManager(settings: loadedSettings)
         self.discoveryService = PrinterDiscoveryService(userDefaultsSuiteName: SharedAppGroupStore.appGroupID)
         self.diagnosticsService = PrinterDiagnosticsService()
@@ -206,49 +220,97 @@ public final class AppState {
         }
 
         do {
+            let currentSettings = settings
+            let copies = min(max(printCopies, 1), 10)
             let jobName: String
-            let payload: Data
+            let modeLabel: String
+            let iconName: String
+            let previewSnippet: String
+            let singlePayload: Data
 
             switch selectedMode {
             case .note:
                 jobName = quickNote.title.isEmpty ? "Quick Note" : quickNote.title
-                payload = ReceiptTemplateEngine.buildQuickNoteESCPOS(
+                modeLabel = "Note"
+                iconName = "note.text"
+                previewSnippet = String(quickNote.body.prefix(80))
+                singlePayload = ReceiptTemplateEngine.buildQuickNoteESCPOS(
                     title: quickNote.title,
                     body: quickNote.body,
                     includeTimestamp: quickNote.includeTimestamp,
-                    settings: settings
+                    settings: currentSettings
                 )
 
             case .photo:
                 #if canImport(UIKit)
-                guard let sourceImage = photoModel.sourceImage else {
-                    lastErrorMessage = "Choose a photo or load the sample graphic before printing."
-                    HapticEngine.warning()
-                    return
-                }
-                jobName = photoModel.caption.isEmpty ? "Photo Print" : photoModel.caption
-                let paperWidth = settings.paperWidth
+                let paperWidth = currentSettings.paperWidth
                 let algorithm = photoModel.ditheringAlgorithm
-                let adjustments = photoModel.adjustments
-                let bitmap = await Task.detached(priority: .userInitiated) {
-                    UIImageRasterBridge.makeDitheredBitmap(
-                        from: sourceImage,
-                        paperWidth: paperWidth,
-                        algorithm: algorithm,
-                        options: adjustments
+                let adjustments = effectiveImageAdjustments(photoModel.adjustments)
+
+                if photoModel.isPhotoboothMode {
+                    guard !photoModel.photoboothImages.isEmpty else {
+                        lastErrorMessage = "Add 1 to 4 photos to build a photobooth strip before printing."
+                        HapticEngine.warning()
+                        return
+                    }
+                    let stripImages = Array(photoModel.photoboothImages.prefix(4))
+                    let stripTitle = photoModel.caption
+                    let showSprockets = photoModel.showSprockets
+                    let dateText = Date().formatted(date: .abbreviated, time: .omitted)
+                    jobName = stripTitle.isEmpty ? "Photobooth Strip" : stripTitle
+                    modeLabel = "Photobooth"
+                    iconName = "film"
+                    previewSnippet = "\(stripImages.count) frame\(stripImages.count == 1 ? "" : "s") • \(algorithm.displayName)"
+                    let stripBitmap = await Task.detached(priority: .userInitiated) {
+                        UIImageRasterBridge.renderPhotoboothStrip(
+                            images: stripImages,
+                            title: stripTitle,
+                            dateText: dateText,
+                            showSprockets: showSprockets,
+                            paperWidth: paperWidth,
+                            algorithm: algorithm,
+                            options: adjustments
+                        )
+                    }.value
+                    guard let stripBitmap else {
+                        lastErrorMessage = "Unable to render the photobooth strip."
+                        HapticEngine.error()
+                        return
+                    }
+                    singlePayload = ReceiptTemplateEngine.buildPhotoboothESCPOS(
+                        bitmap: stripBitmap,
+                        settings: currentSettings
                     )
-                }.value
-                guard let bitmap else {
-                    lastErrorMessage = "Unable to rasterize the selected image."
-                    HapticEngine.error()
-                    return
+                } else {
+                    guard let sourceImage = photoModel.sourceImage else {
+                        lastErrorMessage = "Choose a photo or load the sample graphic before printing."
+                        HapticEngine.warning()
+                        return
+                    }
+                    jobName = photoModel.caption.isEmpty ? "Photo Print" : photoModel.caption
+                    modeLabel = "Photo"
+                    iconName = "photo"
+                    previewSnippet = photoModel.caption.isEmpty ? algorithm.displayName : photoModel.caption
+                    let bitmap = await Task.detached(priority: .userInitiated) {
+                        UIImageRasterBridge.makeDitheredBitmap(
+                            from: sourceImage,
+                            paperWidth: paperWidth,
+                            algorithm: algorithm,
+                            options: adjustments
+                        )
+                    }.value
+                    guard let bitmap else {
+                        lastErrorMessage = "Unable to rasterize the selected image."
+                        HapticEngine.error()
+                        return
+                    }
+                    singlePayload = ReceiptTemplateEngine.buildPhotoESCPOS(
+                        bitmap: bitmap,
+                        caption: photoModel.caption,
+                        showBorderFrame: photoModel.showBorderFrame,
+                        settings: currentSettings
+                    )
                 }
-                payload = ReceiptTemplateEngine.buildPhotoESCPOS(
-                    bitmap: bitmap,
-                    caption: photoModel.caption,
-                    showBorderFrame: photoModel.showBorderFrame,
-                    settings: settings
-                )
                 #else
                 lastErrorMessage = "Photo rasterization requires UIKit."
                 return
@@ -256,25 +318,209 @@ public final class AppState {
 
             case .qrLabel:
                 jobName = qrLabelModel.headline.isEmpty ? "QR & Label" : qrLabelModel.headline
-                payload = try ReceiptTemplateEngine.buildQRLabelESCPOS(
+                modeLabel = "QR/Label"
+                iconName = "qrcode"
+                previewSnippet = qrLabelModel.resolvedQRPayload ?? qrLabelModel.resolvedBarcodePayload ?? qrLabelModel.subtitle
+                singlePayload = try ReceiptTemplateEngine.buildQRLabelESCPOS(
                     headline: qrLabelModel.headline,
                     subtitle: qrLabelModel.subtitle,
                     qrPayload: qrLabelModel.resolvedQRPayload,
                     barcodePayload: qrLabelModel.resolvedBarcodePayload,
                     barcodeSymbology: qrLabelModel.barcodeSymbology,
                     footer: qrLabelModel.footer,
-                    settings: settings
+                    settings: currentSettings
                 )
 
             case .templates:
                 jobName = templateDocument.title.isEmpty ? templateDocument.kind.title : templateDocument.title
-                payload = ReceiptTemplateEngine.buildESCPOS(
+                modeLabel = templateDocument.kind.title
+                iconName = templateDocument.kind.icon
+                previewSnippet = templateDocument.subtitle.isEmpty ? templateDocument.kind.subtitle : templateDocument.subtitle
+                singlePayload = ReceiptTemplateEngine.buildESCPOS(
                     document: templateDocument,
-                    settings: settings
+                    settings: currentSettings
                 )
+
+            case .creative:
+                switch selectedCreativeTool {
+                case .draw:
+                    guard let bitmap = drawingModel.renderedBitmap else {
+                        lastErrorMessage = "Draw a doodle or add a stamp before printing."
+                        HapticEngine.warning()
+                        return
+                    }
+                    jobName = drawingModel.title.isEmpty ? "Quick Doodle" : drawingModel.title
+                    modeLabel = "Draw"
+                    iconName = "scribble.variable"
+                    previewSnippet = "\(bitmap.width)×\(bitmap.height) px doodle"
+                    singlePayload = ReceiptTemplateEngine.buildDrawingESCPOS(
+                        bitmap: bitmap,
+                        title: drawingModel.title,
+                        settings: currentSettings
+                    )
+
+                case .banner:
+                    jobName = bannerDocument.text.isEmpty ? "Thermal Banner" : bannerDocument.text
+                    modeLabel = "Banner"
+                    iconName = "textformat.size"
+                    previewSnippet = "\(bannerDocument.orientation.displayName) • \(bannerDocument.decoration.displayName)"
+                    let doc = bannerDocument
+                    singlePayload = await Task.detached(priority: .userInitiated) {
+                        ThermalBannerEngine.buildESCPOS(document: doc, settings: currentSettings)
+                    }.value
+
+                case .puzzle:
+                    let puzzle = puzzleModel.currentPuzzle
+                    jobName = puzzle.title
+                    modeLabel = "Puzzle"
+                    iconName = puzzle.kind.systemImage
+                    previewSnippet = "\(puzzle.subtitle) • Seed #\(puzzle.seed)"
+                    singlePayload = ThermalPuzzleEngine.buildESCPOS(
+                        puzzle: puzzle,
+                        includeSolution: puzzleModel.includeSolution,
+                        settings: currentSettings
+                    )
+
+                case .calendarFun:
+                    switch calendarFunModel.kind {
+                    case .monthCalendar:
+                        jobName = calendarFunModel.calendarTitle.isEmpty ? "Month Calendar" : calendarFunModel.calendarTitle
+                        modeLabel = "Calendar"
+                        iconName = "calendar"
+                        previewSnippet = "\(calendarFunModel.year)-\(String(format: "%02d", calendarFunModel.month))"
+                        singlePayload = ThermalCalendarEngine.buildMonthCalendarESCPOS(
+                            year: calendarFunModel.year,
+                            month: calendarFunModel.month,
+                            highlightDay: nil,
+                            title: calendarFunModel.calendarTitle,
+                            notesPrompt: calendarFunModel.includeNotesLines,
+                            settings: currentSettings
+                        )
+                    case .weeklyPlanner:
+                        jobName = calendarFunModel.weekTitle.isEmpty ? "Weekly Planner" : calendarFunModel.weekTitle
+                        modeLabel = "Planner"
+                        iconName = "checklist"
+                        previewSnippet = "Mon–Sun checklist"
+                        singlePayload = ThermalCalendarEngine.buildWeeklyPlannerESCPOS(
+                            weekTitle: calendarFunModel.weekTitle,
+                            settings: currentSettings
+                        )
+                    case .billSplitter:
+                        let input = calendarFunModel.billSplit
+                        let breakdown = ThermalCalendarEngine.computeBillSplit(input)
+                        jobName = input.title.isEmpty ? "Bill Split" : input.title
+                        modeLabel = "Bill Split"
+                        iconName = "divide.circle"
+                        previewSnippet = String(format: "$%.2f each (%d people)", breakdown.perPerson, max(1, input.peopleCount))
+                        singlePayload = ThermalCalendarEngine.buildBillSplitESCPOS(
+                            input: input,
+                            settings: currentSettings
+                        )
+                    case .fortuneSlip:
+                        let fortune = calendarFunModel.currentFortune
+                        jobName = "Fortune Slip"
+                        modeLabel = "Fortune"
+                        iconName = "sparkles"
+                        previewSnippet = String(fortune.quote.prefix(80))
+                        singlePayload = ThermalCalendarEngine.buildFortuneESCPOS(
+                            fortune: fortune,
+                            settings: currentSettings
+                        )
+                    }
+
+                case .fileImport:
+                    switch importedFileModel.kind {
+                    case .pdf:
+                        #if canImport(UIKit)
+                        guard let pdfData = importedFileModel.pdfData else {
+                            lastErrorMessage = "Choose a PDF file before printing."
+                            HapticEngine.warning()
+                            return
+                        }
+                        let cap = max(1, min(importedFileModel.pdfPageCount, 20))
+                        let lower = max(1, min(importedFileModel.startPage, cap))
+                        let upper = max(lower, min(importedFileModel.endPage, cap))
+                        let paperWidth = currentSettings.paperWidth
+                        let dithering = importedFileModel.dithering
+                        let pdfAdjustments = effectiveImageAdjustments(.init())
+                        jobName = importedFileModel.fileName.isEmpty ? "Imported PDF" : importedFileModel.fileName
+                        modeLabel = "PDF"
+                        iconName = "doc.richtext"
+                        previewSnippet = lower == upper ? "Page \(lower)" : "Pages \(lower)–\(upper)"
+
+                        let bitmaps = await Task.detached(priority: .userInitiated) { () -> [MonochromeBitmap] in
+                            let renderedPages = UIImageRasterBridge.renderPDFPages(
+                                from: pdfData,
+                                paperWidth: paperWidth,
+                                maxPages: upper
+                            )
+                            guard renderedPages.count >= lower else { return [] }
+                            return renderedPages[(lower - 1)...].map { page in
+                                DitheringEngine.dither(page, algorithm: dithering, options: pdfAdjustments)
+                            }
+                        }.value
+                        guard !bitmaps.isEmpty else {
+                            lastErrorMessage = "Unable to rasterize the selected PDF pages."
+                            HapticEngine.error()
+                            return
+                        }
+                        singlePayload = ESCPOSBuilder.build(paperWidth: currentSettings.paperWidth) { builder in
+                            builder.initialize()
+                            builder.codePage(currentSettings.codePage)
+                            for (index, bitmap) in bitmaps.enumerated() {
+                                builder.rasterImage(bitmap, mode: .normal, maxBandHeight: 256)
+                                if index < bitmaps.count - 1 {
+                                    builder.feed(lines: 2)
+                                }
+                            }
+                            builder.feed(lines: currentSettings.extraFeedLinesBeforeCut)
+                            if currentSettings.autoCut {
+                                builder.cut(mode: currentSettings.cutMode, feedMotionUnits: 0)
+                            }
+                        }
+                        #else
+                        lastErrorMessage = "PDF rasterization requires UIKit."
+                        return
+                        #endif
+
+                    case .text:
+                        jobName = importedFileModel.fileName.isEmpty ? "Imported Text" : importedFileModel.fileName
+                        modeLabel = "Text File"
+                        iconName = "doc.text"
+                        previewSnippet = String(importedFileModel.textContent.prefix(80))
+                        singlePayload = ReceiptTemplateEngine.buildQuickNoteESCPOS(
+                            title: importedFileModel.includeHeader ? importedFileModel.fileName : "",
+                            body: importedFileModel.textContent,
+                            includeTimestamp: importedFileModel.includeTimestamp,
+                            settings: currentSettings
+                        )
+
+                    case nil:
+                        lastErrorMessage = "Choose a PDF or text file before printing."
+                        HapticEngine.warning()
+                        return
+                    }
+                }
             }
 
-            await executePrintJob(name: jobName, data: payload)
+            let finalPayload: Data
+            if copies > 1 {
+                finalPayload = ESCPOSBuilder.buildCopies(copies: copies, paperWidth: currentSettings.paperWidth) { builder in
+                    builder.raw(singlePayload)
+                }
+            } else {
+                finalPayload = singlePayload
+            }
+            let displayName = copies > 1 ? "\(jobName) (\(copies)×)" : jobName
+
+            await executePrintJob(
+                name: displayName,
+                data: finalPayload,
+                modeLabel: modeLabel,
+                iconName: iconName,
+                previewSnippet: previewSnippet,
+                recordInHistory: true
+            )
         } catch {
             lastErrorMessage = error.localizedDescription
             HapticEngine.error()
@@ -320,7 +566,14 @@ public final class AppState {
             endpointSummary: summary,
             settings: settings
         )
-        await executePrintJob(name: "TM-m30 Test Page", data: data)
+        await executePrintJob(
+            name: "TM-m30 Test Page",
+            data: data,
+            modeLabel: "Test Page",
+            iconName: "doc.plaintext",
+            previewSnippet: summary,
+            recordInHistory: true
+        )
     }
 
     public func kickCashDrawer() async {
@@ -336,6 +589,89 @@ public final class AppState {
             builder.openCashDrawer(pin: currentSettings.cashDrawerPin)
         }
         await executePrintJob(name: "Cash Drawer Kick", data: data)
+    }
+
+    public func sendRawHardwareMacro(name: String, data: Data) async {
+        guard !isPrinting else { return }
+        lastErrorMessage = nil
+        if !(await ensureConnectedForPrinting()) {
+            return
+        }
+        await executePrintJob(name: name, data: data, recordInHistory: false)
+    }
+
+    // MARK: - Print History
+
+    public func reprintHistoryEntry(_ entry: PrintHistoryEntry) async {
+        guard !isPrinting else { return }
+        lastErrorMessage = nil
+        guard let data = PrintHistoryStore.loadPayloadData(for: entry) else {
+            lastErrorMessage = "Saved print data for \"\(entry.title)\" is no longer available."
+            HapticEngine.error()
+            return
+        }
+        if !(await ensureConnectedForPrinting()) {
+            return
+        }
+        await executePrintJob(name: entry.title, data: data, recordInHistory: false)
+    }
+
+    public func deleteHistoryEntry(_ entry: PrintHistoryEntry) {
+        PrintHistoryStore.delete(id: entry.id)
+        printHistory = PrintHistoryStore.loadEntries()
+        HapticEngine.impactLight()
+    }
+
+    public func clearPrintHistory() {
+        PrintHistoryStore.clearAll()
+        printHistory = []
+        showToast("Print history cleared")
+        HapticEngine.impactLight()
+    }
+
+    // MARK: - Clipboard Import
+
+    @discardableResult
+    public func importFromClipboard() -> String {
+        switch ClipboardPrintHelper.inspectClipboard() {
+        #if canImport(UIKit)
+        case .image(let image):
+            photoModel.sourceImage = image
+            photoModel.isPhotoboothMode = false
+            photoModel.previewImage = nil
+            photoModel.caption = "Clipboard Photo"
+            selectedMode = .photo
+            let message = "Imported photo from clipboard"
+            showToast(message)
+            HapticEngine.success()
+            return message
+        #endif
+
+        case .url(let url):
+            qrLabelModel.kind = .url
+            qrLabelModel.headline = url.host ?? "Clipboard Link"
+            qrLabelModel.textOrURL = url.absoluteString
+            selectedMode = .qrLabel
+            let message = "Imported URL as QR label"
+            showToast(message)
+            HapticEngine.success()
+            return message
+
+        case .text(let text):
+            quickNote.title = "Clipboard Note"
+            quickNote.body = text
+            selectedMode = .note
+            let message = "Imported note from clipboard"
+            showToast(message)
+            HapticEngine.success()
+            return message
+
+        case .empty:
+            let message = "Clipboard is empty"
+            showToast(message)
+            HapticEngine.warning()
+            return message
+        }
     }
 
     private func ensureConnectedForPrinting() async -> Bool {
@@ -362,7 +698,14 @@ public final class AppState {
         return false
     }
 
-    private func executePrintJob(name: String, data: Data) async {
+    private func executePrintJob(
+        name: String,
+        data: Data,
+        modeLabel: String = "Print",
+        iconName: String = "printer",
+        previewSnippet: String = "",
+        recordInHistory: Bool = false
+    ) async {
         isPrinting = true
         activeJobProgress = PrintJobProgress(jobName: name, bytesSent: 0, totalBytes: data.count)
         HapticEngine.impactMedium()
@@ -375,6 +718,17 @@ public final class AppState {
             }
             isPrinting = false
             activeJobProgress = nil
+            if recordInHistory {
+                PrintHistoryStore.recordJob(
+                    title: name,
+                    modeLabel: modeLabel,
+                    iconName: iconName,
+                    paperWidth: settings.paperWidth,
+                    previewSnippet: previewSnippet,
+                    data: data
+                )
+                printHistory = PrintHistoryStore.loadEntries()
+            }
             showToast("Printed \"\(name)\"")
             HapticEngine.success()
         } catch {
@@ -544,7 +898,7 @@ public final class AppState {
             photoModel.caption = payload.title
             let paperWidth = settings.paperWidth
             let algorithm = photoModel.ditheringAlgorithm
-            let adjustments = photoModel.adjustments
+            let adjustments = effectiveImageAdjustments(photoModel.adjustments)
             let preview = await Task.detached(priority: .userInitiated) { () -> UIImage? in
                 guard let bitmap = UIImageRasterBridge.makeDitheredBitmap(
                     from: image,
@@ -571,6 +925,7 @@ public final class AppState {
             }
             let paperWidth = settings.paperWidth
             let algorithm = settings.defaultDithering
+            let pdfAdjustments = effectiveImageAdjustments(.init())
             let rendered = await Task.detached(priority: .userInitiated) { () -> (UIImage?, Int) in
                 #if canImport(PDFKit)
                 let totalCount = PDFDocument(data: data)?.pageCount ?? 1
@@ -585,7 +940,7 @@ public final class AppState {
                 guard let firstPage = pages.first else {
                     return (nil, totalCount)
                 }
-                let bitmap = DitheringEngine.dither(firstPage, algorithm: algorithm)
+                let bitmap = DitheringEngine.dither(firstPage, algorithm: algorithm, options: pdfAdjustments)
                 let preview = UIImageRasterBridge.makePreviewImage(from: bitmap)
                 return (preview, totalCount)
             }.value
@@ -614,6 +969,12 @@ public final class AppState {
     }
 
     // MARK: - Helpers
+
+    private func effectiveImageAdjustments(_ base: ImageAdjustmentOptions) -> ImageAdjustmentOptions {
+        var adjusted = base
+        adjusted.gamma = base.gamma * settings.printDarkness.gammaValue
+        return adjusted
+    }
 
     private func mergeEndpoints(
         existing: [PrinterEndpoint],

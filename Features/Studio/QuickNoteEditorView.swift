@@ -6,6 +6,7 @@ import UIKit
 public struct QuickNoteEditorView: View {
     @Binding var note: QuickNoteModel
     @FocusState private var focusedField: Field?
+    @State private var clipboardHint: String?
 
     private enum Field: Hashable {
         case title
@@ -66,6 +67,28 @@ public struct QuickNoteEditorView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
+                        Button {
+                            pasteFromClipboard()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "doc.on.clipboard")
+                                    .font(.caption2.weight(.semibold))
+                                Text("Paste")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7)
+                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 0.75)
+                            )
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Paste from clipboard")
+
                         ForEach(Self.quickChips) { chip in
                             Button {
                                 insertSnippet(chip.snippet)
@@ -84,12 +107,19 @@ public struct QuickNoteEditorView: View {
                                     Capsule()
                                         .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
                                 )
+                                .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Insert \(chip.label)")
                         }
                     }
                     .padding(.vertical, 2)
+                }
+
+                if let clipboardHint {
+                    Text(clipboardHint)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -176,6 +206,7 @@ public struct QuickNoteEditorView: View {
 
     private func insertSnippet(_ snippet: String) {
         HapticEngine.impactLight()
+        clipboardHint = nil
         if note.body.isEmpty {
             note.body = snippet
         } else if note.body.hasSuffix("\n") {
@@ -184,5 +215,22 @@ public struct QuickNoteEditorView: View {
             note.body.append("\n\(snippet)")
         }
         focusedField = .body
+    }
+
+    private func pasteFromClipboard() {
+        switch ClipboardPrintHelper.inspectClipboard() {
+        case .text(let text):
+            insertSnippet(text)
+        case .url(let url):
+            insertSnippet(url.absoluteString)
+        #if canImport(UIKit)
+        case .image:
+            HapticEngine.warning()
+            clipboardHint = "Clipboard contains an image. Switch to Photo mode to paste it."
+        #endif
+        case .empty:
+            HapticEngine.warning()
+            clipboardHint = "Clipboard is empty."
+        }
     }
 }

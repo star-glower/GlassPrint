@@ -128,6 +128,18 @@ public struct PrinterSettingsSheet: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+            Picker("Print Darkness", selection: settings.printDarkness) {
+                ForEach(PrintDarkness.allCases) { darkness in
+                    Text(darkness.displayName)
+                        .tag(darkness)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Text("Adjusts thermal gamma (\(String(format: "%.2f", settings.wrappedValue.printDarkness.gammaValue))) for photos, PDFs, and drawings.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             Picker("Code Page", selection: settings.codePage) {
                 ForEach(ESCPOSCodePage.allCases) { page in
                     Text(page.displayName)
@@ -215,6 +227,30 @@ public struct PrinterSettingsSheet: View {
                 dismiss()
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(250))
+                    appState.showMacrosSheet = true
+                }
+            } label: {
+                Label("Quick Hardware Macros", systemImage: "slider.horizontal.3")
+            }
+
+            Button {
+                HapticEngine.impactLight()
+                appState.showSettingsSheet = false
+                dismiss()
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    appState.showHistorySheet = true
+                }
+            } label: {
+                Label("Print History", systemImage: "clock.arrow.circlepath")
+            }
+
+            Button {
+                HapticEngine.impactLight()
+                appState.showSettingsSheet = false
+                dismiss()
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
                     appState.showTroubleshooterSheet = true
                 }
             } label: {
@@ -281,6 +317,10 @@ public struct PrinterSettingsSheet: View {
             return "Atkinson preserves crisp high-contrast detail ideal for thermal receipts and portraits."
         case .floydSteinberg:
             return "Floyd-Steinberg diffuses full quantization error for smooth tonal gradients."
+        case .bayer4x4:
+            return "Bayer 4×4 applies an ordered halftone pattern great for retro graphics and stylized shading."
+        case .sierraLite:
+            return "Sierra Lite delivers fast, balanced error diffusion with reduced grain."
         case .threshold:
             return "Threshold produces sharp solid black/white output best for logos, diagrams, and text."
         }

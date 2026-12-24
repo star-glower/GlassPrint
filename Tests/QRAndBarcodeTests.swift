@@ -163,4 +163,31 @@ final class QRAndBarcodeTests: XCTestCase {
             }
         }
     }
+
+    func testVCardPayloadEscapingAndOptionalFields() {
+        let minimal = QRAndBarcodeBuilder.vCardPayload(fullName: "Ada Lovelace")
+        XCTAssertTrue(minimal.contains("BEGIN:VCARD"))
+        XCTAssertTrue(minimal.contains("VERSION:3.0"))
+        XCTAssertTrue(minimal.contains("FN:Ada Lovelace"))
+        XCTAssertTrue(minimal.contains("END:VCARD"))
+        XCTAssertFalse(minimal.contains("ORG:"))
+        XCTAssertFalse(minimal.contains("TEL:"))
+        XCTAssertFalse(minimal.contains("EMAIL:"))
+        XCTAssertFalse(minimal.contains("URL:"))
+
+        let full = QRAndBarcodeBuilder.vCardPayload(
+            fullName: "Ada; Lovelace, Jr.\nCountess",
+            organization: "Analytical; Engine, Ltd.\nUK",
+            phone: "+44 20 7946 0958",
+            email: "ada@example.com",
+            website: "https://example.com/ada"
+        )
+        XCTAssertTrue(full.contains("FN:Ada\\; Lovelace\\, Jr.\\nCountess"))
+        XCTAssertTrue(full.contains("ORG:Analytical\\; Engine\\, Ltd.\\nUK"))
+        XCTAssertTrue(full.contains("TEL"))
+        XCTAssertTrue(full.contains("+44 20 7946 0958"))
+        XCTAssertTrue(full.contains("EMAIL:ada@example.com"))
+        XCTAssertTrue(full.contains("URL:https://example.com/ada"))
+        XCTAssertTrue(full.hasSuffix("END:VCARD"))
+    }
 }

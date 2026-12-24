@@ -23,17 +23,38 @@ public struct ImageAdjustmentOptions: Sendable, Equatable, Codable {
     public var threshold: UInt8
     /// When `true`, inverts grayscale intensities before dithering.
     public var invert: Bool
+    /// Gamma exponent applied to normalized intensity (`> 1.0` darkens midtones, `< 1.0` lightens).
+    public var gamma: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case brightness
+        case contrast
+        case threshold
+        case invert
+        case gamma
+    }
 
     public init(
         brightness: Double = 0.0,
         contrast: Double = 1.0,
         threshold: UInt8 = 128,
-        invert: Bool = false
+        invert: Bool = false,
+        gamma: Double = 1.0
     ) {
         self.brightness = brightness
         self.contrast = contrast
         self.threshold = threshold
         self.invert = invert
+        self.gamma = gamma
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.brightness = try container.decode(Double.self, forKey: .brightness)
+        self.contrast = try container.decode(Double.self, forKey: .contrast)
+        self.threshold = try container.decode(UInt8.self, forKey: .threshold)
+        self.invert = try container.decode(Bool.self, forKey: .invert)
+        self.gamma = try container.decodeIfPresent(Double.self, forKey: .gamma) ?? 1.0
     }
 }
 
@@ -182,18 +203,21 @@ public enum DitheringEngine {
         return GrayscaleImage(width: dstWidth, height: dstHeight, pixels: output)
     }
 
-    /// Applies contrast (around 128), brightness (`-1...1` scaled to `-255...255`), and optional inversion.
+    /// Applies contrast (around 128), brightness (`-1...1` scaled to `-255...255`), gamma, and optional inversion.
     public static func adjust(_ image: GrayscaleImage, options: ImageAdjustmentOptions) -> GrayscaleImage {
         guard image.width > 0, image.height > 0 else {
             return GrayscaleImage(width: 0, height: 0, pixels: [])
         }
-        if options.brightness == 0.0 && options.contrast == 1.0 && !options.invert {
+        if options.brightness == 0.0 && options.contrast == 1.0 && options.gamma == 1.0 && !options.invert {
             return image
         }
 
         let clampedBrightness = options.brightness.isFinite ? min(1.0, max(-1.0, options.brightness)) : 0.0
         let brightnessOffset = clampedBrightness * 255.0
         let contrastFactor = options.contrast.isFinite ? max(0.0, options.contrast) : 1.0
+        let clampedGamma = (options.gamma.isFinite && options.gamma > 0.0)
+            ? min(5.0, max(0.1, options.gamma))
+            : 1.0
 
         let pixelCount = image.width * image.height
         var output = [UInt8](repeating: 255, count: pixelCount)
@@ -202,14 +226,47 @@ public enum DitheringEngine {
             let sourceValue = i < image.pixels.count ? image.pixels[i] : 255
             var value = (Double(sourceValue) - 128.0) * contrastFactor + 128.0 + brightnessOffset
             value = min(255.0, max(0.0, value.isNaN ? 128.0 : value))
+            if clampedGamma != 1.0 {
+                value = pow(value / 255.0, clampedGamma) * 255.0
+            }
             if options.invert {
                 value = 255.0 - value
             }
-            output[i] = UInt8(value.rounded())
+            output[i] = UInt8(min(255.0, max(0.0, value.rounded())))
         }
 
         return GrayscaleImage(width: image.width, height: image.height, pixels: output)
     }
+
+    /// Rotates a grayscale image 90 degrees clockwise, mapping `(x, y)` in `W×H` to `(H - 1 - y, x)` in `H×W`.
+    public static func rotate90Clockwise(_ image: GrayscaleImage) -> GrayscaleImage {
+        guard image.width > 0, image.height > 0 else {
+            return GrayscaleImage(width: 0, height: 0, pixels: [])
+        }
+        let srcWidth = image.width
+        let srcHeight = image.height
+        let dstWidth = srcHeight
+        let dstHeight = srcWidth
+        var output = [UInt8](repeating: 255, count: dstWidth * dstHeight)
+
+        for y in 0..<srcHeight {
+            let dstX = srcHeight - 1 - y
+            for x in 0..<srcWidth {
+                let dstY = x
+                output[dstY * dstWidth + dstX] = pixel(in: image, x: x, y: y)
+            }
+        }
+
+        return GrayscaleImage(width: dstWidth, height: dstHeight, pixels: output)
+    }
+
+    /// Standard 4×4 Bayer ordered dithering matrix with values `0...15`.
+    private static let bayer4x4Matrix: [Double] = [
+         0.0,  8.0,  2.0, 10.0,
+        12.0,  4.0, 14.0,  6.0,
+         3.0, 11.0,  1.0,  9.0,
+        15.0,  7.0, 13.0,  5.0
+    ]
 
     /// Converts a grayscale image into a 1-bit MSB-first monochrome bitmap using the selected algorithm.
     public static func dither(
@@ -284,6 +341,43 @@ public enum DitheringEngine {
                     addError(&work, width: width, height: height, x: x, y: y + 1, delta: diffused)
                     addError(&work, width: width, height: height, x: x + 1, y: y + 1, delta: diffused)
                     addError(&work, width: width, height: height, x: x, y: y + 2, delta: diffused)
+                }
+            }
+
+        case .bayer4x4:
+            let thresholdShift = thresholdValue - 128.0
+            for y in 0..<height {
+                let rowOffset = y * width
+                let packedRowOffset = y * bytesPerRow
+                let matrixRowOffset = (y & 3) * 4
+                for x in 0..<width {
+                    let index = rowOffset + x
+                    let value = Double(index < adjusted.pixels.count ? adjusted.pixels[index] : 255)
+                    let matrixThreshold = ((bayer4x4Matrix[matrixRowOffset + (x & 3)] + 0.5) / 16.0) * 255.0
+                    if (value - thresholdShift) < matrixThreshold {
+                        packed[packedRowOffset + (x >> 3)] |= (0x80 >> (x & 7))
+                    }
+                }
+            }
+
+        case .sierraLite:
+            var work = makeWorkBuffer(from: adjusted)
+            for y in 0..<height {
+                let rowOffset = y * width
+                let packedRowOffset = y * bytesPerRow
+                for x in 0..<width {
+                    let idx = rowOffset + x
+                    let oldValue = work[idx]
+                    let isBlack = oldValue < thresholdValue
+                    let newValue = isBlack ? 0.0 : 255.0
+                    if isBlack {
+                        packed[packedRowOffset + (x >> 3)] |= (0x80 >> (x & 7))
+                    }
+                    // Sierra Lite (2-4A) distributes 2/4 right, 1/4 down-left, and 1/4 down.
+                    let error = oldValue - newValue
+                    addError(&work, width: width, height: height, x: x + 1, y: y, delta: error * 0.5)
+                    addError(&work, width: width, height: height, x: x - 1, y: y + 1, delta: error * 0.25)
+                    addError(&work, width: width, height: height, x: x, y: y + 1, delta: error * 0.25)
                 }
             }
         }

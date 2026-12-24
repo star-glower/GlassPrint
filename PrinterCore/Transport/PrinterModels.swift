@@ -170,6 +170,21 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
     public var useSimulatorMock: Bool
     public var codePage: ESCPOSCodePage
     public var printDensityHint: Int
+    public var printDarkness: PrintDarkness
+
+    private enum CodingKeys: String, CodingKey {
+        case paperWidth
+        case autoCut
+        case cutMode
+        case extraFeedLinesBeforeCut
+        case defaultDithering
+        case cashDrawerEnabled
+        case cashDrawerPin
+        case useSimulatorMock
+        case codePage
+        case printDensityHint
+        case printDarkness
+    }
 
     public init(
         paperWidth: PaperWidth = .mm80,
@@ -181,7 +196,8 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         cashDrawerPin: CashDrawerPin = .pin2,
         useSimulatorMock: Bool = false,
         codePage: ESCPOSCodePage = .cp437,
-        printDensityHint: Int = 100
+        printDensityHint: Int = 100,
+        printDarkness: PrintDarkness = .normal
     ) {
         self.paperWidth = paperWidth
         self.autoCut = autoCut
@@ -193,6 +209,22 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         self.useSimulatorMock = useSimulatorMock
         self.codePage = codePage
         self.printDensityHint = printDensityHint
+        self.printDarkness = printDarkness
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.paperWidth = try container.decode(PaperWidth.self, forKey: .paperWidth)
+        self.autoCut = try container.decode(Bool.self, forKey: .autoCut)
+        self.cutMode = try container.decode(CutMode.self, forKey: .cutMode)
+        self.extraFeedLinesBeforeCut = try container.decode(UInt8.self, forKey: .extraFeedLinesBeforeCut)
+        self.defaultDithering = try container.decode(DitheringAlgorithm.self, forKey: .defaultDithering)
+        self.cashDrawerEnabled = try container.decode(Bool.self, forKey: .cashDrawerEnabled)
+        self.cashDrawerPin = try container.decode(CashDrawerPin.self, forKey: .cashDrawerPin)
+        self.useSimulatorMock = try container.decode(Bool.self, forKey: .useSimulatorMock)
+        self.codePage = try container.decode(ESCPOSCodePage.self, forKey: .codePage)
+        self.printDensityHint = try container.decode(Int.self, forKey: .printDensityHint)
+        self.printDarkness = try container.decodeIfPresent(PrintDarkness.self, forKey: .printDarkness) ?? .normal
     }
 
     public static let `default` = PrinterSettings()

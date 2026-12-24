@@ -33,6 +33,9 @@ public struct AdaptiveGlassContainer<Content: View>: View {
 }
 
 public extension View {
+    /// Applies adaptive Liquid Glass chrome on iOS 26+ with an `.ultraThinMaterial` fallback on iOS 18.
+    /// Keep `interactive: false` (default) on containers that wrap child buttons so Liquid Glass
+    /// gesture handling never intercepts child taps.
     func adaptiveGlassEffect(
         _ style: AdaptiveGlassStyle = .regular,
         in shape: some Shape = Capsule(),
@@ -79,6 +82,12 @@ private struct AdaptiveGlassEffectModifier<S: Shape>: ViewModifier {
                 .background {
                     shape
                         .fill(opaqueSurfaceColor)
+                        .shadow(
+                            color: .black.opacity(colorScheme == .dark ? 0.38 : 0.13),
+                            radius: style == .clear ? 5 : 10,
+                            x: 0,
+                            y: 4
+                        )
                         .overlay {
                             if let tint, style != .prominent {
                                 shape.fill(tint.opacity(colorScheme == .dark ? 0.24 : 0.14))
@@ -90,12 +99,6 @@ private struct AdaptiveGlassEffectModifier<S: Shape>: ViewModifier {
                         .stroke(opaqueBorderColor, lineWidth: 2.0)
                         .clipShape(shape)
                 }
-                .shadow(
-                    color: .black.opacity(colorScheme == .dark ? 0.42 : 0.14),
-                    radius: style == .clear ? 6 : 12,
-                    x: 0,
-                    y: 5
-                )
                 .contentShape(shape)
         } else if #available(iOS 26.0, *) {
             content.glassEffect(resolvedGlass, in: shape)
@@ -104,6 +107,12 @@ private struct AdaptiveGlassEffectModifier<S: Shape>: ViewModifier {
                 .background {
                     shape
                         .fill(fallbackMaterial)
+                        .shadow(
+                            color: .black.opacity(colorScheme == .dark ? 0.34 : 0.12),
+                            radius: style == .clear ? 6 : 12,
+                            x: 0,
+                            y: style == .clear ? 3 : 5
+                        )
                         .overlay {
                             fallbackTintLayer
                         }
@@ -133,12 +142,6 @@ private struct AdaptiveGlassEffectModifier<S: Shape>: ViewModifier {
                         )
                         .clipShape(shape)
                 }
-                .shadow(
-                    color: .black.opacity(colorScheme == .dark ? 0.38 : 0.14),
-                    radius: style == .clear ? 8 : 14,
-                    x: 0,
-                    y: style == .clear ? 3 : 6
-                )
                 .contentShape(shape)
         }
     }
@@ -307,46 +310,48 @@ private struct AdaptiveFallbackGlassButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .background {
-                if reduceTransparency {
-                    Capsule()
-                        .fill(opaqueBackground)
-                } else if prominent {
-                    Capsule()
-                        .fill(.thinMaterial)
-                        .overlay {
-                            Capsule().fill((tint ?? .accentColor).opacity(0.84))
-                        }
-                        .overlay {
-                            Capsule().fill(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.28), .clear],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                        }
-                } else {
-                    Capsule()
-                        .fill(.ultraThinMaterial)
-                        .overlay {
-                            if let tint {
-                                Capsule().fill(tint.opacity(colorScheme == .dark ? 0.18 : 0.12))
+                Group {
+                    if reduceTransparency {
+                        Capsule()
+                            .fill(opaqueBackground)
+                    } else if prominent {
+                        Capsule()
+                            .fill(.thinMaterial)
+                            .overlay {
+                                Capsule().fill((tint ?? .accentColor).opacity(0.84))
                             }
-                        }
+                            .overlay {
+                                Capsule().fill(
+                                    LinearGradient(
+                                        colors: [.white.opacity(0.28), .clear],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                            }
+                    } else {
+                        Capsule()
+                            .fill(.ultraThinMaterial)
+                            .overlay {
+                                if let tint {
+                                    Capsule().fill(tint.opacity(colorScheme == .dark ? 0.18 : 0.12))
+                                }
+                            }
+                    }
                 }
+                .shadow(
+                    color: .black.opacity(colorScheme == .dark ? 0.30 : 0.12),
+                    radius: configuration.isPressed ? 3 : 8,
+                    x: 0,
+                    y: configuration.isPressed ? 1.5 : 4
+                )
             }
             .overlay {
                 Capsule().strokeBorder(borderGradient, lineWidth: 0.9)
             }
-            .shadow(
-                color: .black.opacity(colorScheme == .dark ? 0.34 : 0.14),
-                radius: configuration.isPressed ? 4 : 10,
-                x: 0,
-                y: configuration.isPressed ? 2 : 5
-            )
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
             .opacity(isEnabled ? (configuration.isPressed ? 0.92 : 1.0) : 0.48)
-            .animation(.spring(response: 0.24, dampingFraction: 0.78), value: configuration.isPressed)
+            .animation(.spring(response: 0.20, dampingFraction: 0.80), value: configuration.isPressed)
             .contentShape(Capsule())
     }
 

@@ -3,6 +3,24 @@ import SwiftUI
 public struct TemplatesGalleryView: View {
     @Binding private var document: ReceiptTemplateDocument
     @State private var isWiFiPasswordVisible = false
+    @State private var selectedCategory: String = "All"
+    @State private var editingItemID: UUID?
+    @FocusState private var focusedItemID: UUID?
+
+    private static let categories: [String] = [
+        "All",
+        "Productivity",
+        "Hospitality",
+        "Labels",
+        "Lifestyle"
+    ]
+
+    private var filteredTemplates: [BuiltInTemplateKind] {
+        guard selectedCategory != "All" else {
+            return BuiltInTemplateKind.allCases
+        }
+        return BuiltInTemplateKind.allCases.filter { $0.category == selectedCategory }
+    }
 
     public init(document: Binding<ReceiptTemplateDocument>) {
         self._document = document
@@ -25,28 +43,73 @@ public struct TemplatesGalleryView: View {
     // MARK: - Horizontal Preset Strip
 
     private var presetStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Templates")
                 .font(.subheadline.weight(.semibold))
 
             ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Self.categories, id: \.self) { category in
+                        let isSelected = selectedCategory == category
+                        Button {
+                            guard selectedCategory != category else { return }
+                            HapticEngine.impactLight()
+                            withAnimation(.snappy(duration: 0.2)) {
+                                selectedCategory = category
+                            }
+                        } label: {
+                            Text(category)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Capsule()
+                                        .fill(isSelected ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill))
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(
+                                            isSelected ? Color.accentColor.opacity(0.42) : Color.primary.opacity(0.06),
+                                            lineWidth: 1
+                                        )
+                                )
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    ForEach(BuiltInTemplateKind.allCases) { kind in
+                    ForEach(filteredTemplates) { kind in
                         let isSelected = document.kind == kind
                         Button {
                             HapticEngine.impactLight()
+                            editingItemID = nil
+                            focusedItemID = nil
                             document = ReceiptTemplateDocument.preset(kind)
                         } label: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 6) {
                                     Image(systemName: kind.icon)
                                         .font(.headline)
                                         .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+
                                     Spacer(minLength: 0)
+
                                     if isSelected {
                                         Image(systemName: "checkmark.circle.fill")
                                             .font(.caption)
                                             .foregroundStyle(Color.accentColor)
+                                    } else {
+                                        Text(kind.category)
+                                            .font(.caption2.weight(.medium))
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
                                     }
                                 }
 
@@ -63,7 +126,7 @@ public struct TemplatesGalleryView: View {
                                 }
                             }
                             .padding(12)
-                            .frame(width: 152, height: 96, alignment: .topLeading)
+                            .frame(width: 156, height: 102, alignment: .topLeading)
                             .background(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .fill(Color(.tertiarySystemGroupedBackground))
@@ -75,6 +138,7 @@ public struct TemplatesGalleryView: View {
                                         lineWidth: isSelected ? 1.8 : 1
                                     )
                             )
+                            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -171,7 +235,7 @@ public struct TemplatesGalleryView: View {
     private var lineItemsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(document.kind == .dailyTodo ? "To-Do Items" : "Line Items")
+                Text(itemsSectionTitle)
                     .font(.subheadline.weight(.semibold))
 
                 Text("\(document.items.count)")
@@ -185,12 +249,29 @@ public struct TemplatesGalleryView: View {
 
                 Button {
                     HapticEngine.impactLight()
-                    document.items.append(ReceiptLineItem(label: "", value: "", isChecked: false))
+                    let newItem = ReceiptLineItem(label: "", value: "", isChecked: false)
+                    document.items.append(newItem)
+                    if isChecklistKind {
+                        editingItemID = newItem.id
+                        focusedItemID = newItem.id
+                    }
                 } label: {
                     Label("Add", systemImage: "plus.circle.fill")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule()
+                                .fill(Color.accentColor.opacity(0.14))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 1)
+                        )
+                        .contentShape(Capsule())
                 }
-                .adaptiveGlassButton(prominent: false)
+                .buttonStyle(.plain)
             }
 
             if document.items.isEmpty {
@@ -219,23 +300,68 @@ public struct TemplatesGalleryView: View {
     @ViewBuilder
     private func itemRow(item: Binding<ReceiptLineItem>) -> some View {
         let itemID = item.wrappedValue.id
+        let isChecked = item.wrappedValue.isChecked
 
         HStack(spacing: 8) {
-            if document.kind == .dailyTodo {
+            if isChecklistKind {
                 Button {
                     HapticEngine.impactLight()
                     item.wrappedValue.isChecked.toggle()
+                    if item.wrappedValue.isChecked && editingItemID == itemID {
+                        editingItemID = nil
+                        focusedItemID = nil
+                    }
                 } label: {
-                    Image(systemName: item.wrappedValue.isChecked ? "checkmark.circle.fill" : "circle")
+                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
-                        .foregroundStyle(item.wrappedValue.isChecked ? Color.accentColor : .secondary)
+                        .foregroundStyle(isChecked ? Color.accentColor : .secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item.wrappedValue.isChecked ? "Mark incomplete" : "Mark complete")
+                .accessibilityLabel(isChecked ? "Mark incomplete" : "Mark complete")
 
-                TextField("Task", text: item.label)
-                    .textFieldStyle(.roundedBorder)
-                    .strikethrough(item.wrappedValue.isChecked, color: .secondary)
+                if isChecked && editingItemID != itemID && !item.wrappedValue.label.isEmpty {
+                    Button {
+                        editingItemID = itemID
+                        focusedItemID = itemID
+                    } label: {
+                        Text(item.wrappedValue.label)
+                            .font(.body)
+                            .strikethrough(true, color: .secondary)
+                            .foregroundStyle(.secondary)
+                            .opacity(0.65)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                            .padding(.horizontal, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Color(.secondarySystemGroupedBackground))
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Tap to edit item")
+                } else {
+                    TextField(labelPlaceholder, text: item.label)
+                        .textFieldStyle(.roundedBorder)
+                        .foregroundStyle(isChecked ? .secondary : .primary)
+                        .opacity(isChecked ? 0.65 : 1.0)
+                        .focused($focusedItemID, equals: itemID)
+                        .onSubmit {
+                            if editingItemID == itemID {
+                                editingItemID = nil
+                            }
+                        }
+                }
+
+                if showsValueFieldForChecklist {
+                    TextField(valuePlaceholder, text: item.value)
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(isChecked ? .secondary : .primary)
+                        .opacity(isChecked ? 0.65 : 1.0)
+                        .frame(width: 76)
+                }
             } else {
                 TextField(labelPlaceholder, text: item.label)
                     .textFieldStyle(.roundedBorder)
@@ -248,6 +374,12 @@ public struct TemplatesGalleryView: View {
 
             Button(role: .destructive) {
                 HapticEngine.impactLight()
+                if editingItemID == itemID {
+                    editingItemID = nil
+                }
+                if focusedItemID == itemID {
+                    focusedItemID = nil
+                }
                 document.items.removeAll { $0.id == itemID }
             } label: {
                 Image(systemName: "minus.circle.fill")
@@ -325,21 +457,66 @@ public struct TemplatesGalleryView: View {
             )
     }
 
+    private var isChecklistKind: Bool {
+        switch document.kind {
+        case .dailyTodo, .pomodoroSprint, .packingList, .habitTracker:
+            true
+        case .kitchenTicket, .wifiGuestCard, .blankReceipt, .boardingPass, .recipeCard, .shippingLabel:
+            false
+        }
+    }
+
+    private var showsValueFieldForChecklist: Bool {
+        switch document.kind {
+        case .pomodoroSprint, .packingList, .habitTracker:
+            true
+        case .dailyTodo, .kitchenTicket, .wifiGuestCard, .blankReceipt, .boardingPass, .recipeCard, .shippingLabel:
+            false
+        }
+    }
+
+    private var itemsSectionTitle: String {
+        switch document.kind {
+        case .dailyTodo: "To-Do Items"
+        case .kitchenTicket: "Order Items"
+        case .wifiGuestCard: "Network Details"
+        case .blankReceipt: "Line Items"
+        case .boardingPass: "Flight Details"
+        case .pomodoroSprint: "Focus Blocks"
+        case .recipeCard: "Ingredients & Steps"
+        case .packingList: "Packing Items"
+        case .shippingLabel: "Address & Package"
+        case .habitTracker: "Habits"
+        }
+    }
+
     private var labelPlaceholder: String {
         switch document.kind {
+        case .dailyTodo: "Task"
         case .kitchenTicket: "Dish / Modifier"
         case .wifiGuestCard: "Info label"
-        case .dailyTodo: "Task"
         case .blankReceipt: "Description"
+        case .boardingPass: "Field (e.g. Gate)"
+        case .pomodoroSprint: "Sprint task"
+        case .recipeCard: "Ingredient / Step"
+        case .packingList: "Item"
+        case .shippingLabel: "Label (e.g. TO)"
+        case .habitTracker: "Habit"
         }
     }
 
     private var valuePlaceholder: String {
         switch document.kind {
+        case .dailyTodo: "Tag"
         case .kitchenTicket: "Qty"
         case .wifiGuestCard: "Value"
-        case .dailyTodo: "Tag"
         case .blankReceipt: "Amount"
+        case .boardingPass: "Value"
+        case .pomodoroSprint: "Time"
+        case .recipeCard: "Qty"
+        case .packingList: "Qty"
+        case .shippingLabel: "Value"
+        case .habitTracker: "Days"
         }
     }
 

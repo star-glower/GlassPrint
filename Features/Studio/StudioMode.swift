@@ -9,6 +9,7 @@ public enum StudioMode: String, CaseIterable, Identifiable, Sendable {
     case photo
     case qrLabel
     case templates
+    case creative
 
     public var id: String { rawValue }
 
@@ -22,6 +23,8 @@ public enum StudioMode: String, CaseIterable, Identifiable, Sendable {
             return "QR/Label"
         case .templates:
             return "Templates"
+        case .creative:
+            return "Creative"
         }
     }
 
@@ -35,6 +38,48 @@ public enum StudioMode: String, CaseIterable, Identifiable, Sendable {
             return "qrcode"
         case .templates:
             return "list.bullet.rectangle"
+        case .creative:
+            return "sparkles"
+        }
+    }
+}
+
+public enum CreativeTool: String, CaseIterable, Identifiable, Sendable {
+    case draw
+    case banner
+    case puzzle
+    case calendarFun
+    case fileImport
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .draw:
+            return "Draw"
+        case .banner:
+            return "Banner"
+        case .puzzle:
+            return "Puzzles"
+        case .calendarFun:
+            return "Calendar"
+        case .fileImport:
+            return "Files"
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .draw:
+            return "pencil.tip.crop.circle"
+        case .banner:
+            return "textformat.size"
+        case .puzzle:
+            return "puzzlepiece.extension"
+        case .calendarFun:
+            return "calendar"
+        case .fileImport:
+            return "doc.text"
         }
     }
 }
@@ -76,6 +121,9 @@ public struct PhotoPrintModel: Equatable, Sendable {
     public var caption: String
     public var showBorderFrame: Bool
     public var previewImage: UIImage?
+    public var photoboothImages: [UIImage]
+    public var isPhotoboothMode: Bool
+    public var showSprockets: Bool
 
     public init(
         sourceImage: UIImage? = nil,
@@ -83,7 +131,10 @@ public struct PhotoPrintModel: Equatable, Sendable {
         adjustments: ImageAdjustmentOptions = .init(),
         caption: String = "",
         showBorderFrame: Bool = true,
-        previewImage: UIImage? = nil
+        previewImage: UIImage? = nil,
+        photoboothImages: [UIImage] = [],
+        isPhotoboothMode: Bool = false,
+        showSprockets: Bool = true
     ) {
         self.sourceImage = sourceImage
         self.ditheringAlgorithm = ditheringAlgorithm
@@ -91,6 +142,9 @@ public struct PhotoPrintModel: Equatable, Sendable {
         self.caption = caption
         self.showBorderFrame = showBorderFrame
         self.previewImage = previewImage
+        self.photoboothImages = photoboothImages
+        self.isPhotoboothMode = isPhotoboothMode
+        self.showSprockets = showSprockets
     }
 
     public static func == (lhs: PhotoPrintModel, rhs: PhotoPrintModel) -> Bool {
@@ -100,6 +154,9 @@ public struct PhotoPrintModel: Equatable, Sendable {
             && lhs.caption == rhs.caption
             && lhs.showBorderFrame == rhs.showBorderFrame
             && lhs.previewImage.map(ObjectIdentifier.init) == rhs.previewImage.map(ObjectIdentifier.init)
+            && lhs.photoboothImages.map(ObjectIdentifier.init) == rhs.photoboothImages.map(ObjectIdentifier.init)
+            && lhs.isPhotoboothMode == rhs.isPhotoboothMode
+            && lhs.showSprockets == rhs.showSprockets
     }
 }
 
@@ -108,6 +165,7 @@ public struct QRLabelModel: Equatable, Sendable {
         case wifi
         case url
         case text
+        case vcard
         case barcode
 
         public var id: String { rawValue }
@@ -120,6 +178,8 @@ public struct QRLabelModel: Equatable, Sendable {
                 return "URL"
             case .text:
                 return "Text"
+            case .vcard:
+                return "Contact"
             case .barcode:
                 return "Barcode"
             }
@@ -133,6 +193,8 @@ public struct QRLabelModel: Equatable, Sendable {
                 return "link"
             case .text:
                 return "text.alignleft"
+            case .vcard:
+                return "person.crop.square"
             case .barcode:
                 return "barcode"
             }
@@ -147,6 +209,11 @@ public struct QRLabelModel: Equatable, Sendable {
     public var wifiSecurity: WiFiSecurityType
     public var wifiHidden: Bool
     public var textOrURL: String
+    public var vcardName: String
+    public var vcardOrg: String
+    public var vcardPhone: String
+    public var vcardEmail: String
+    public var vcardWebsite: String
     public var barcodePayload: String
     public var barcodeSymbology: BarcodeSymbology
     public var footer: String
@@ -160,6 +227,11 @@ public struct QRLabelModel: Equatable, Sendable {
         wifiSecurity: WiFiSecurityType = .wpa,
         wifiHidden: Bool = false,
         textOrURL: String = "https://github.com/star-glower",
+        vcardName: String = "Alex Morgan",
+        vcardOrg: String = "GlassPrint Studio",
+        vcardPhone: String = "+1-555-0142",
+        vcardEmail: String = "hello@glassprint.local",
+        vcardWebsite: String = "https://github.com/star-glower",
         barcodePayload: String = "GLASSPRINT-01",
         barcodeSymbology: BarcodeSymbology = .code128,
         footer: String = "Enjoy your stay"
@@ -172,6 +244,11 @@ public struct QRLabelModel: Equatable, Sendable {
         self.wifiSecurity = wifiSecurity
         self.wifiHidden = wifiHidden
         self.textOrURL = textOrURL
+        self.vcardName = vcardName
+        self.vcardOrg = vcardOrg
+        self.vcardPhone = vcardPhone
+        self.vcardEmail = vcardEmail
+        self.vcardWebsite = vcardWebsite
         self.barcodePayload = barcodePayload
         self.barcodeSymbology = barcodeSymbology
         self.footer = footer
@@ -191,6 +268,18 @@ public struct QRLabelModel: Equatable, Sendable {
         case .url, .text:
             let trimmed = textOrURL.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
+        case .vcard:
+            let name = vcardName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let phone = vcardPhone.trimmingCharacters(in: .whitespacesAndNewlines)
+            let email = vcardEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty || !phone.isEmpty || !email.isEmpty else { return nil }
+            return QRAndBarcodeBuilder.vCardPayload(
+                fullName: name,
+                organization: vcardOrg.trimmingCharacters(in: .whitespacesAndNewlines),
+                phone: phone,
+                email: email,
+                website: vcardWebsite.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
         case .barcode:
             return nil
         }
@@ -200,5 +289,158 @@ public struct QRLabelModel: Equatable, Sendable {
         guard kind == .barcode else { return nil }
         let trimmed = barcodePayload.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+public struct DrawingPrintModel: Equatable, Sendable {
+    public var title: String
+    public var renderedBitmap: MonochromeBitmap?
+    public var previewImage: UIImage?
+
+    public init(
+        title: String = "Quick Doodle",
+        renderedBitmap: MonochromeBitmap? = nil,
+        previewImage: UIImage? = nil
+    ) {
+        self.title = title
+        self.renderedBitmap = renderedBitmap
+        self.previewImage = previewImage
+    }
+
+    public static func == (lhs: DrawingPrintModel, rhs: DrawingPrintModel) -> Bool {
+        lhs.title == rhs.title
+            && lhs.renderedBitmap == rhs.renderedBitmap
+            && lhs.previewImage.map(ObjectIdentifier.init) == rhs.previewImage.map(ObjectIdentifier.init)
+    }
+}
+
+public struct PuzzleEditorModel: Equatable, Sendable {
+    public var kind: PuzzleKind
+    public var difficulty: PuzzleDifficulty
+    public var theme: WordSearchTheme
+    public var customWordsText: String
+    public var includeSolution: Bool
+    public var currentPuzzle: GeneratedPuzzle
+
+    public init(
+        kind: PuzzleKind = .sudoku4x4,
+        difficulty: PuzzleDifficulty = .medium,
+        theme: WordSearchTheme = .coffee,
+        customWordsText: String = "",
+        includeSolution: Bool = true,
+        currentPuzzle: GeneratedPuzzle? = nil
+    ) {
+        self.kind = kind
+        self.difficulty = difficulty
+        self.theme = theme
+        self.customWordsText = customWordsText
+        self.includeSolution = includeSolution
+        if let currentPuzzle {
+            self.currentPuzzle = currentPuzzle
+        } else {
+            let parsedWords = customWordsText
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            self.currentPuzzle = ThermalPuzzleEngine.generate(
+                kind: kind,
+                difficulty: difficulty,
+                theme: theme,
+                customWords: parsedWords,
+                paperWidth: .mm80,
+                seed: 42
+            )
+        }
+    }
+}
+
+public struct CalendarFunEditorModel: Equatable, Sendable {
+    public var kind: CalendarFunKind
+    public var year: Int
+    public var month: Int
+    public var calendarTitle: String
+    public var includeNotesLines: Bool
+    public var weekTitle: String
+    public var billSplit: BillSplitInput
+    public var currentFortune: FortuneSlip
+
+    public init(
+        kind: CalendarFunKind = .monthCalendar,
+        year: Int? = nil,
+        month: Int? = nil,
+        calendarTitle: String = "MONTHLY PLAN",
+        includeNotesLines: Bool = true,
+        weekTitle: String = "THIS WEEK",
+        billSplit: BillSplitInput = BillSplitInput(),
+        currentFortune: FortuneSlip = ThermalCalendarEngine.randomFortune(seed: 2026)
+    ) {
+        let components = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
+        self.kind = kind
+        self.year = year ?? components.year ?? 2026
+        self.month = month ?? components.month ?? 1
+        self.calendarTitle = calendarTitle
+        self.includeNotesLines = includeNotesLines
+        self.weekTitle = weekTitle
+        self.billSplit = billSplit
+        self.currentFortune = currentFortune
+    }
+}
+
+public struct ImportedFileModel: Equatable, Sendable {
+    public enum FileKind: String, Sendable {
+        case pdf
+        case text
+    }
+
+    public var kind: FileKind?
+    public var fileName: String
+    public var textContent: String
+    public var pdfData: Data?
+    public var pdfPageCount: Int
+    public var startPage: Int
+    public var endPage: Int
+    public var dithering: DitheringAlgorithm
+    public var includeHeader: Bool
+    public var includeTimestamp: Bool
+    public var previewImage: UIImage?
+
+    public init(
+        kind: FileKind? = nil,
+        fileName: String = "",
+        textContent: String = "",
+        pdfData: Data? = nil,
+        pdfPageCount: Int = 0,
+        startPage: Int = 1,
+        endPage: Int = 1,
+        dithering: DitheringAlgorithm = .threshold,
+        includeHeader: Bool = true,
+        includeTimestamp: Bool = false,
+        previewImage: UIImage? = nil
+    ) {
+        self.kind = kind
+        self.fileName = fileName
+        self.textContent = textContent
+        self.pdfData = pdfData
+        self.pdfPageCount = pdfPageCount
+        self.startPage = startPage
+        self.endPage = endPage
+        self.dithering = dithering
+        self.includeHeader = includeHeader
+        self.includeTimestamp = includeTimestamp
+        self.previewImage = previewImage
+    }
+
+    public static func == (lhs: ImportedFileModel, rhs: ImportedFileModel) -> Bool {
+        lhs.kind == rhs.kind
+            && lhs.fileName == rhs.fileName
+            && lhs.textContent == rhs.textContent
+            && lhs.pdfData == rhs.pdfData
+            && lhs.pdfPageCount == rhs.pdfPageCount
+            && lhs.startPage == rhs.startPage
+            && lhs.endPage == rhs.endPage
+            && lhs.dithering == rhs.dithering
+            && lhs.includeHeader == rhs.includeHeader
+            && lhs.includeTimestamp == rhs.includeTimestamp
+            && lhs.previewImage.map(ObjectIdentifier.init) == rhs.previewImage.map(ObjectIdentifier.init)
     }
 }

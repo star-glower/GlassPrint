@@ -12,6 +12,8 @@ public struct GlassPrintApp: App {
         WindowGroup {
             PrintStudioView()
                 .environment(appState)
+                .environment(\.appLanguage, appState.settings.appLanguage)
+                .environment(\.locale, Locale(identifier: appState.settings.appLanguage.localeIdentifier))
                 .onOpenURL { url in
                     appState.handleIncomingURL(url)
                 }

@@ -28,6 +28,7 @@ GlassPrint/
 │   │   ├── ThermalPuzzleEngine.swift   # Sudoku, Word Search & Maze generator
 │   │   ├── ThermalCalendarEngine.swift # Monthly calendar, weekly planner, bill split & fortune slips
 │   │   └── ThermalBannerEngine.swift   # Rotated oversized thermal banners
+│   ├── Localization/             # English, German & Russian UI + thermal strings (L10n, EN/DE/RU)
 │   └── Transport/
 │       ├── PrinterModels.swift
 │       ├── PrinterTransportProtocol.swift
@@ -87,6 +88,14 @@ GlassPrint ships both a **Share Extension** (`com.apple.share-services`) and an 
 1. Open a PDF or text file and tap **Share**.
 2. Scroll down the actions list and select **Print with GlassPrint** *(tip: tap **Edit Actions… → + Print with GlassPrint** to pin it to your favorites)*.
 3. GlassPrint auto-detects your connected TM-m30 (Bluetooth MFi first, then last saved / favorite LAN printer, then Simulator Mock), lets you pick PDF page range/dithering or text filename header/timestamp & 80mm/58mm width, and prints immediately or hands off to **GlassPrint Studio**.
+
+### Languages & Thermal Character Encoding (v2.1)
+GlassPrint supports **English**, **Deutsch (German)**, and **Русский (Russian)** across the entire Studio, Creative Suite, Setup Flow, Settings, Troubleshooter, Print History, Quick Hardware Macros, and Share/Action extensions:
+- **Live language switcher:** Choose your language on **Setup Step 1**, in **Settings → Language**, or via the compact globe menu inside the **Share / Action Extension**. Switching updates UI copy, locale-aware dates, default notes/banners, Word Search grids, calendar/planner labels, and fortune slips immediately.
+- **Smart thermal code pages:**
+  - **Russian (`RU`):** automatically switches to **PC866 Cyrillic** (`ESC t 17`, unless you already selected **UTF-8**) so Cyrillic text prints accurately on the TM-m30 M335B.
+  - **German (`DE`) & English (`EN`):** uses **WPC1252** (`ESC t 16`) for crisp umlauts (`ä ö ü Ä Ö Ü ß`), `€`, and Western punctuation (switching back automatically from PC866).
+  - **UTF-8 (`FS ( C`):** supported anytime in **Settings → Code Page** for mixed-script receipts.
 
 ### What's New in GlassPrint v2
 - **Creative Suite (`Creative` tab):**

@@ -99,10 +99,83 @@ public final class AppState {
         self.discoveryService = PrinterDiscoveryService(userDefaultsSuiteName: SharedAppGroupStore.appGroupID)
         self.diagnosticsService = PrinterDiagnosticsService()
 
+        let initialLanguage = loadedSettings.appLanguage
+        if initialLanguage != .english {
+            self.quickNote = QuickNoteModel.defaultNote(for: initialLanguage)
+            self.bannerDocument = BannerDocument.defaultDocument(for: initialLanguage)
+            self.puzzleModel.currentPuzzle = ThermalPuzzleEngine.generate(
+                kind: self.puzzleModel.kind,
+                difficulty: self.puzzleModel.difficulty,
+                theme: self.puzzleModel.theme,
+                paperWidth: loadedSettings.paperWidth,
+                seed: self.puzzleModel.currentPuzzle.seed,
+                language: initialLanguage
+            )
+            self.calendarFunModel.currentFortune = ThermalCalendarEngine.randomFortune(language: initialLanguage)
+        }
+
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.autoDetectAndConnectIfAvailable()
         }
+    }
+
+    // MARK: - Localization
+
+    public func setLanguage(_ language: AppLanguage) {
+        let previousLanguage = settings.appLanguage
+        let previousNoteDefault = QuickNoteModel.defaultNote(for: previousLanguage)
+        let previousBannerDefault = BannerDocument.defaultDocument(for: previousLanguage)
+
+        settings.appLanguage = language
+
+        // Smart thermal code-page update: Cyrillic PC866 for Russian (preserving UTF-8),
+        // and WPC1252 when moving off PC866 to English or German.
+        if language == .russian {
+            if settings.codePage != .utf8 {
+                settings.codePage = .cp866
+            }
+        } else if settings.codePage == .cp866 {
+            settings.codePage = .wpc1252
+        }
+
+        puzzleModel.currentPuzzle = ThermalPuzzleEngine.generate(
+            kind: puzzleModel.kind,
+            difficulty: puzzleModel.difficulty,
+            theme: puzzleModel.theme,
+            customWords: parseCustomWords(puzzleModel.customWordsText),
+            paperWidth: settings.paperWidth,
+            seed: puzzleModel.currentPuzzle.seed,
+            language: language
+        )
+        calendarFunModel.currentFortune = ThermalCalendarEngine.randomFortune(language: language)
+
+        let stockNotes = [
+            previousNoteDefault,
+            QuickNoteModel.defaultNote(for: .english),
+            QuickNoteModel.defaultNote(for: .german),
+            QuickNoteModel.defaultNote(for: .russian)
+        ]
+        if stockNotes.contains(where: { $0.title == quickNote.title && $0.body == quickNote.body }) {
+            let keepTimestamp = quickNote.includeTimestamp
+            var updatedNote = QuickNoteModel.defaultNote(for: language)
+            updatedNote.includeTimestamp = keepTimestamp
+            quickNote = updatedNote
+        }
+
+        let stockBanners = [
+            previousBannerDefault,
+            BannerDocument.defaultDocument(for: .english),
+            BannerDocument.defaultDocument(for: .german),
+            BannerDocument.defaultDocument(for: .russian)
+        ]
+        if stockBanners.contains(where: { $0.text == bannerDocument.text && $0.subtitle == bannerDocument.subtitle }) {
+            let newBanner = BannerDocument.defaultDocument(for: language)
+            bannerDocument.text = newBanner.text
+            bannerDocument.subtitle = newBanner.subtitle
+        }
+
+        HapticEngine.impactLight()
     }
 
     // MARK: - Guided Setup & Auto-Detection
@@ -170,7 +243,12 @@ public final class AppState {
                 }
             }
 
-            showToast("Connected to \(endpoint.name)")
+            showToast(L10n.pick(
+                en: "Connected to \(endpoint.name)",
+                de: "Verbunden mit \(endpoint.name)",
+                ru: "Подключено к \(endpoint.name)",
+                language: settings.appLanguage
+            ))
             HapticEngine.success()
         } catch {
             let message = error.localizedDescription
@@ -187,7 +265,12 @@ public final class AppState {
         connectionState = .disconnected
         activeEndpoint = nil
         healthStatus = .disconnected
-        showToast("Printer disconnected")
+        showToast(L10n.pick(
+            en: "Printer disconnected",
+            de: "Drucker getrennt",
+            ru: "Принтер отключён",
+            language: settings.appLanguage
+        ))
         HapticEngine.impactLight()
     }
 
@@ -249,18 +332,29 @@ public final class AppState {
 
                 if photoModel.isPhotoboothMode {
                     guard !photoModel.photoboothImages.isEmpty else {
-                        lastErrorMessage = "Add 1 to 4 photos to build a photobooth strip before printing."
+                        lastErrorMessage = L10n.pick(
+                            en: "Add 1 to 4 photos to build a photobooth strip before printing.",
+                            de: "Füge vor dem Drucken 1 bis 4 Fotos für den Fotostreifen hinzu.",
+                            ru: "Добавьте от 1 до 4 фото для фотоленты перед печатью.",
+                            language: currentSettings.appLanguage
+                        )
                         HapticEngine.warning()
                         return
                     }
                     let stripImages = Array(photoModel.photoboothImages.prefix(4))
                     let stripTitle = photoModel.caption
                     let showSprockets = photoModel.showSprockets
-                    let dateText = Date().formatted(date: .abbreviated, time: .omitted)
-                    jobName = stripTitle.isEmpty ? "Photobooth Strip" : stripTitle
-                    modeLabel = "Photobooth"
+                    let dateFormatter = DateFormatter()
+                    dateFormatter.locale = Locale(identifier: currentSettings.appLanguage.localeIdentifier)
+                    dateFormatter.dateStyle = .medium
+                    dateFormatter.timeStyle = .none
+                    let dateText = dateFormatter.string(from: Date())
+                    jobName = stripTitle.isEmpty
+                        ? L10n.pick(en: "Photobooth Strip", de: "Fotostreifen", ru: "Фотолента", language: currentSettings.appLanguage)
+                        : stripTitle
+                    modeLabel = L10n.pick(en: "Photobooth", de: "Fotokabine", ru: "Фотобудка", language: currentSettings.appLanguage)
                     iconName = "film"
-                    previewSnippet = "\(stripImages.count) frame\(stripImages.count == 1 ? "" : "s") • \(algorithm.displayName)"
+                    previewSnippet = "\(stripImages.count) • \(algorithm.displayName(for: currentSettings.appLanguage))"
                     let stripBitmap = await Task.detached(priority: .userInitiated) {
                         UIImageRasterBridge.renderPhotoboothStrip(
                             images: stripImages,
@@ -273,7 +367,12 @@ public final class AppState {
                         )
                     }.value
                     guard let stripBitmap else {
-                        lastErrorMessage = "Unable to render the photobooth strip."
+                        lastErrorMessage = L10n.pick(
+                            en: "Unable to render the photobooth strip.",
+                            de: "Fotostreifen konnte nicht gerendert werden.",
+                            ru: "Не удалось сформировать фотоленту.",
+                            language: currentSettings.appLanguage
+                        )
                         HapticEngine.error()
                         return
                     }
@@ -283,14 +382,21 @@ public final class AppState {
                     )
                 } else {
                     guard let sourceImage = photoModel.sourceImage else {
-                        lastErrorMessage = "Choose a photo or load the sample graphic before printing."
+                        lastErrorMessage = L10n.pick(
+                            en: "Choose a photo or load the sample graphic before printing.",
+                            de: "Wähle vor dem Drucken ein Foto oder die Beispielgrafik aus.",
+                            ru: "Выберите фото или загрузите образец перед печатью.",
+                            language: currentSettings.appLanguage
+                        )
                         HapticEngine.warning()
                         return
                     }
-                    jobName = photoModel.caption.isEmpty ? "Photo Print" : photoModel.caption
-                    modeLabel = "Photo"
+                    jobName = photoModel.caption.isEmpty
+                        ? L10n.pick(en: "Photo Print", de: "Fotodruck", ru: "Печать фото", language: currentSettings.appLanguage)
+                        : photoModel.caption
+                    modeLabel = L10n.t(.modePhoto, currentSettings.appLanguage)
                     iconName = "photo"
-                    previewSnippet = photoModel.caption.isEmpty ? algorithm.displayName : photoModel.caption
+                    previewSnippet = photoModel.caption.isEmpty ? algorithm.displayName(for: currentSettings.appLanguage) : photoModel.caption
                     let bitmap = await Task.detached(priority: .userInitiated) {
                         UIImageRasterBridge.makeDitheredBitmap(
                             from: sourceImage,
@@ -300,7 +406,12 @@ public final class AppState {
                         )
                     }.value
                     guard let bitmap else {
-                        lastErrorMessage = "Unable to rasterize the selected image."
+                        lastErrorMessage = L10n.pick(
+                            en: "Unable to rasterize the selected image.",
+                            de: "Das ausgewählte Bild konnte nicht gerastert werden.",
+                            ru: "Не удалось растеризовать выбранное изображение.",
+                            language: currentSettings.appLanguage
+                        )
                         HapticEngine.error()
                         return
                     }
@@ -345,14 +456,21 @@ public final class AppState {
                 switch selectedCreativeTool {
                 case .draw:
                     guard let bitmap = drawingModel.renderedBitmap else {
-                        lastErrorMessage = "Draw a doodle or add a stamp before printing."
+                        lastErrorMessage = L10n.pick(
+                            en: "Draw a doodle or add a stamp before printing.",
+                            de: "Zeichne eine Skizze oder füge vor dem Drucken einen Stempel hinzu.",
+                            ru: "Нарисуйте эскиз или добавьте штамп перед печатью.",
+                            language: currentSettings.appLanguage
+                        )
                         HapticEngine.warning()
                         return
                     }
-                    jobName = drawingModel.title.isEmpty ? "Quick Doodle" : drawingModel.title
-                    modeLabel = "Draw"
+                    jobName = drawingModel.title.isEmpty
+                        ? L10n.pick(en: "Quick Doodle", de: "Kurze Skizze", ru: "Быстрый рисунок", language: currentSettings.appLanguage)
+                        : drawingModel.title
+                    modeLabel = L10n.t(.toolDraw, currentSettings.appLanguage)
                     iconName = "scribble.variable"
-                    previewSnippet = "\(bitmap.width)×\(bitmap.height) px doodle"
+                    previewSnippet = "\(bitmap.width)×\(bitmap.height) px"
                     singlePayload = ReceiptTemplateEngine.buildDrawingESCPOS(
                         bitmap: bitmap,
                         title: drawingModel.title,
@@ -360,10 +478,12 @@ public final class AppState {
                     )
 
                 case .banner:
-                    jobName = bannerDocument.text.isEmpty ? "Thermal Banner" : bannerDocument.text
-                    modeLabel = "Banner"
+                    jobName = bannerDocument.text.isEmpty
+                        ? L10n.pick(en: "Thermal Banner", de: "Thermo-Banner", ru: "Термобаннер", language: currentSettings.appLanguage)
+                        : bannerDocument.text
+                    modeLabel = L10n.t(.toolBanner, currentSettings.appLanguage)
                     iconName = "textformat.size"
-                    previewSnippet = "\(bannerDocument.orientation.displayName) • \(bannerDocument.decoration.displayName)"
+                    previewSnippet = "\(bannerDocument.orientation.displayName(for: currentSettings.appLanguage)) • \(bannerDocument.decoration.displayName(for: currentSettings.appLanguage))"
                     let doc = bannerDocument
                     singlePayload = await Task.detached(priority: .userInitiated) {
                         ThermalBannerEngine.buildESCPOS(document: doc, settings: currentSettings)
@@ -433,7 +553,12 @@ public final class AppState {
                     case .pdf:
                         #if canImport(UIKit)
                         guard let pdfData = importedFileModel.pdfData else {
-                            lastErrorMessage = "Choose a PDF file before printing."
+                            lastErrorMessage = L10n.pick(
+                                en: "Choose a PDF file before printing.",
+                                de: "Wähle vor dem Drucken eine PDF-Datei aus.",
+                                ru: "Выберите PDF-файл перед печатью.",
+                                language: currentSettings.appLanguage
+                            )
                             HapticEngine.warning()
                             return
                         }
@@ -443,10 +568,14 @@ public final class AppState {
                         let paperWidth = currentSettings.paperWidth
                         let dithering = importedFileModel.dithering
                         let pdfAdjustments = effectiveImageAdjustments(.init())
-                        jobName = importedFileModel.fileName.isEmpty ? "Imported PDF" : importedFileModel.fileName
+                        jobName = importedFileModel.fileName.isEmpty
+                            ? L10n.pick(en: "Imported PDF", de: "Importiertes PDF", ru: "Импортированный PDF", language: currentSettings.appLanguage)
+                            : importedFileModel.fileName
                         modeLabel = "PDF"
                         iconName = "doc.richtext"
-                        previewSnippet = lower == upper ? "Page \(lower)" : "Pages \(lower)–\(upper)"
+                        previewSnippet = lower == upper
+                            ? L10n.pick(en: "Page \(lower)", de: "Seite \(lower)", ru: "Стр. \(lower)", language: currentSettings.appLanguage)
+                            : L10n.pick(en: "Pages \(lower)–\(upper)", de: "Seiten \(lower)–\(upper)", ru: "Стр. \(lower)–\(upper)", language: currentSettings.appLanguage)
 
                         let bitmaps = await Task.detached(priority: .userInitiated) { () -> [MonochromeBitmap] in
                             let renderedPages = UIImageRasterBridge.renderPDFPages(
@@ -460,7 +589,12 @@ public final class AppState {
                             }
                         }.value
                         guard !bitmaps.isEmpty else {
-                            lastErrorMessage = "Unable to rasterize the selected PDF pages."
+                            lastErrorMessage = L10n.pick(
+                                en: "Unable to rasterize the selected PDF pages.",
+                                de: "Die ausgewählten PDF-Seiten konnten nicht gerastert werden.",
+                                ru: "Не удалось растеризовать выбранные страницы PDF.",
+                                language: currentSettings.appLanguage
+                            )
                             HapticEngine.error()
                             return
                         }
@@ -496,7 +630,12 @@ public final class AppState {
                         )
 
                     case nil:
-                        lastErrorMessage = "Choose a PDF or text file before printing."
+                        lastErrorMessage = L10n.pick(
+                            en: "Choose a PDF or text file before printing.",
+                            de: "Wähle vor dem Drucken eine PDF- oder Textdatei aus.",
+                            ru: "Выберите PDF или текстовый файл перед печатью.",
+                            language: currentSettings.appLanguage
+                        )
                         HapticEngine.warning()
                         return
                     }
@@ -606,7 +745,12 @@ public final class AppState {
         guard !isPrinting else { return }
         lastErrorMessage = nil
         guard let data = PrintHistoryStore.loadPayloadData(for: entry) else {
-            lastErrorMessage = "Saved print data for \"\(entry.title)\" is no longer available."
+            lastErrorMessage = L10n.pick(
+                en: "Saved print data for \"\(entry.title)\" is no longer available.",
+                de: "Gespeicherte Druckdaten für \"\(entry.title)\" sind nicht mehr verfügbar.",
+                ru: "Сохранённые данные печати для «\(entry.title)» больше недоступны.",
+                language: settings.appLanguage
+            )
             HapticEngine.error()
             return
         }
@@ -625,7 +769,12 @@ public final class AppState {
     public func clearPrintHistory() {
         PrintHistoryStore.clearAll()
         printHistory = []
-        showToast("Print history cleared")
+        showToast(L10n.pick(
+            en: "Print history cleared",
+            de: "Druckverlauf gelöscht",
+            ru: "История печати очищена",
+            language: settings.appLanguage
+        ))
         HapticEngine.impactLight()
     }
 
@@ -633,15 +782,21 @@ public final class AppState {
 
     @discardableResult
     public func importFromClipboard() -> String {
+        let lang = settings.appLanguage
         switch ClipboardPrintHelper.inspectClipboard() {
         #if canImport(UIKit)
         case .image(let image):
             photoModel.sourceImage = image
             photoModel.isPhotoboothMode = false
             photoModel.previewImage = nil
-            photoModel.caption = "Clipboard Photo"
+            photoModel.caption = L10n.pick(en: "Clipboard Photo", de: "Foto aus Zwischenablage", ru: "Фото из буфера", language: lang)
             selectedMode = .photo
-            let message = "Imported photo from clipboard"
+            let message = L10n.pick(
+                en: "Imported photo from clipboard",
+                de: "Foto aus Zwischenablage eingefügt",
+                ru: "Фото импортировано из буфера",
+                language: lang
+            )
             showToast(message)
             HapticEngine.success()
             return message
@@ -649,25 +804,40 @@ public final class AppState {
 
         case .url(let url):
             qrLabelModel.kind = .url
-            qrLabelModel.headline = url.host ?? "Clipboard Link"
+            qrLabelModel.headline = url.host ?? L10n.pick(en: "Clipboard Link", de: "Link aus Zwischenablage", ru: "Ссылка из буфера", language: lang)
             qrLabelModel.textOrURL = url.absoluteString
             selectedMode = .qrLabel
-            let message = "Imported URL as QR label"
+            let message = L10n.pick(
+                en: "Imported URL as QR label",
+                de: "Link als QR-Etikett übernommen",
+                ru: "Ссылка импортирована как QR-метка",
+                language: lang
+            )
             showToast(message)
             HapticEngine.success()
             return message
 
         case .text(let text):
-            quickNote.title = "Clipboard Note"
+            quickNote.title = L10n.pick(en: "Clipboard Note", de: "Notiz aus Zwischenablage", ru: "Заметка из буфера", language: lang)
             quickNote.body = text
             selectedMode = .note
-            let message = "Imported note from clipboard"
+            let message = L10n.pick(
+                en: "Imported note from clipboard",
+                de: "Text aus Zwischenablage eingefügt",
+                ru: "Текст импортирован из буфера",
+                language: lang
+            )
             showToast(message)
             HapticEngine.success()
             return message
 
         case .empty:
-            let message = "Clipboard is empty"
+            let message = L10n.pick(
+                en: "Clipboard is empty",
+                de: "Zwischenablage ist leer",
+                ru: "Буфер обмена пуст",
+                language: lang
+            )
             showToast(message)
             HapticEngine.warning()
             return message
@@ -692,7 +862,12 @@ public final class AppState {
             }
             return false
         }
-        lastErrorMessage = "No printer connected. Open Printers to pair or enable Simulator Mock."
+        lastErrorMessage = L10n.pick(
+            en: "No printer connected. Open Printers to pair or enable Simulator Mock.",
+            de: "Kein Drucker verbunden. Öffne Drucker zum Koppeln oder aktiviere die Simulation.",
+            ru: "Принтер не подключён. Откройте «Принтеры» или включите эмулятор.",
+            language: settings.appLanguage
+        )
         showPrintersSheet = true
         HapticEngine.warning()
         return false
@@ -729,7 +904,12 @@ public final class AppState {
                 )
                 printHistory = PrintHistoryStore.loadEntries()
             }
-            showToast("Printed \"\(name)\"")
+            showToast(L10n.pick(
+                en: "Printed \"\(name)\"",
+                de: "Gedruckt: \"\(name)\"",
+                ru: "Напечатано: «\(name)»",
+                language: settings.appLanguage
+            ))
             HapticEngine.success()
         } catch {
             isPrinting = false
@@ -772,9 +952,19 @@ public final class AppState {
         isScanningSubnet = false
 
         if found.isEmpty {
-            showToast("No TCP 9100 printers responded on this Wi-Fi")
+            showToast(L10n.pick(
+                en: "No TCP 9100 printers responded on this Wi-Fi",
+                de: "Keine TCP-9100-Drucker in diesem WLAN gefunden",
+                ru: "В этой сети Wi-Fi нет принтеров TCP 9100",
+                language: settings.appLanguage
+            ))
         } else {
-            showToast("Found \(found.count) LAN printer\(found.count == 1 ? "" : "s")")
+            showToast(L10n.pick(
+                en: "Found \(found.count) LAN printer\(found.count == 1 ? "" : "s")",
+                de: "\(found.count) LAN-Drucker gefunden",
+                ru: "Найдено LAN-принтеров: \(found.count)",
+                language: settings.appLanguage
+            ))
             HapticEngine.success()
         }
     }
@@ -857,12 +1047,22 @@ public final class AppState {
             if host == "note", let text = items.first(where: { $0.name == "text" })?.value {
                 quickNote.body = text
                 selectedMode = .note
-                showToast("Loaded shared note")
+                showToast(L10n.pick(
+                    en: "Loaded shared note",
+                    de: "Geteilte Notiz geladen",
+                    ru: "Заметка загружена",
+                    language: settings.appLanguage
+                ))
             } else if host == "qr", let data = items.first(where: { $0.name == "data" })?.value {
                 qrLabelModel.kind = .text
                 qrLabelModel.textOrURL = data
                 selectedMode = .qrLabel
-                showToast("Loaded QR label")
+                showToast(L10n.pick(
+                    en: "Loaded QR label",
+                    de: "QR-Etikett geladen",
+                    ru: "QR-метка загружена",
+                    language: settings.appLanguage
+                ))
             }
         }
     }
@@ -875,21 +1075,40 @@ public final class AppState {
         switch payload.kind {
         case .text:
             selectedMode = .note
-            quickNote.title = payload.title.isEmpty ? "Shared Note" : payload.title
+            quickNote.title = payload.title.isEmpty
+                ? L10n.pick(en: "Shared Note", de: "Geteilte Notiz", ru: "Общая заметка", language: settings.appLanguage)
+                : payload.title
             quickNote.body = payload.textContent ?? ""
-            showToast("Loaded shared note")
+            showToast(L10n.pick(
+                en: "Loaded shared note",
+                de: "Geteilte Notiz geladen",
+                ru: "Заметка загружена",
+                language: settings.appLanguage
+            ))
 
         case .url:
             selectedMode = .qrLabel
             qrLabelModel.kind = .url
-            qrLabelModel.headline = payload.title.isEmpty ? "Shared Link" : payload.title
+            qrLabelModel.headline = payload.title.isEmpty
+                ? L10n.pick(en: "Shared Link", de: "Geteilter Link", ru: "Общая ссылка", language: settings.appLanguage)
+                : payload.title
             qrLabelModel.textOrURL = payload.textContent ?? ""
-            showToast("Loaded shared URL as QR label")
+            showToast(L10n.pick(
+                en: "Loaded shared URL as QR label",
+                de: "Geteilte URL als QR-Etikett geladen",
+                ru: "Ссылка загружена как QR-метка",
+                language: settings.appLanguage
+            ))
 
         case .imageData:
             #if canImport(UIKit)
             guard let data = payload.binaryData, let image = UIImage(data: data) else {
-                lastErrorMessage = "The shared image could not be decoded."
+                lastErrorMessage = L10n.pick(
+                    en: "The shared image could not be decoded.",
+                    de: "Das geteilte Bild konnte nicht dekodiert werden.",
+                    ru: "Не удалось декодировать полученное изображение.",
+                    language: settings.appLanguage
+                )
                 HapticEngine.error()
                 return
             }
@@ -911,7 +1130,12 @@ public final class AppState {
                 return UIImageRasterBridge.makePreviewImage(from: bitmap)
             }.value
             photoModel.previewImage = preview
-            showToast("Loaded shared photo")
+            showToast(L10n.pick(
+                en: "Loaded shared photo",
+                de: "Geteiltes Foto geladen",
+                ru: "Фото загружено",
+                language: settings.appLanguage
+            ))
             #else
             lastErrorMessage = "Shared images require UIKit."
             #endif
@@ -919,7 +1143,12 @@ public final class AppState {
         case .pdfData:
             #if canImport(UIKit)
             guard let data = payload.binaryData else {
-                lastErrorMessage = "The shared PDF contained no data."
+                lastErrorMessage = L10n.pick(
+                    en: "The shared PDF contained no data.",
+                    de: "Das geteilte PDF enthält keine Daten.",
+                    ru: "Полученный PDF не содержит данных.",
+                    language: settings.appLanguage
+                )
                 HapticEngine.error()
                 return
             }
@@ -946,7 +1175,12 @@ public final class AppState {
             }.value
 
             guard let previewImage = rendered.0 else {
-                lastErrorMessage = "The shared PDF could not be rasterized."
+                lastErrorMessage = L10n.pick(
+                    en: "The shared PDF could not be rasterized.",
+                    de: "Das geteilte PDF konnte nicht gerastert werden.",
+                    ru: "Не удалось растеризовать полученный PDF.",
+                    language: settings.appLanguage
+                )
                 HapticEngine.error()
                 return
             }
@@ -956,9 +1190,19 @@ public final class AppState {
             photoModel.ditheringAlgorithm = .threshold
             photoModel.caption = payload.title
             if rendered.1 > 1 {
-                showToast("Loaded PDF page 1 of \(rendered.1)")
+                showToast(L10n.pick(
+                    en: "Loaded PDF page 1 of \(rendered.1)",
+                    de: "PDF-Seite 1 von \(rendered.1) geladen",
+                    ru: "Загружена стр. 1 из \(rendered.1) PDF",
+                    language: settings.appLanguage
+                ))
             } else {
-                showToast("Loaded shared PDF")
+                showToast(L10n.pick(
+                    en: "Loaded shared PDF",
+                    de: "Geteiltes PDF geladen",
+                    ru: "PDF загружен",
+                    language: settings.appLanguage
+                ))
             }
             #else
             lastErrorMessage = "Shared PDFs require UIKit."
@@ -969,6 +1213,13 @@ public final class AppState {
     }
 
     // MARK: - Helpers
+
+    private func parseCustomWords(_ raw: String) -> [String] {
+        raw
+            .components(separatedBy: CharacterSet(charactersIn: ",;\n"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
 
     private func effectiveImageAdjustments(_ base: ImageAdjustmentOptions) -> ImageAdjustmentOptions {
         var adjusted = base

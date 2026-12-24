@@ -221,6 +221,8 @@ public enum TextLayoutEngine {
             table = cp437Map
         case .wpc1252:
             table = wpc1252Map
+        case .cp866:
+            table = cp866Map
         case .cp858:
             table = cp858Map
         case .utf8:
@@ -406,9 +408,97 @@ public enum TextLayoutEngine {
         case 0x2026:
             return [0x2E, 0x2E, 0x2E]          // '...'
         case 0x20AC:
-            return Array("EUR".utf8)           // Euro fallback (CP437)
+            return Array("EUR".utf8)           // Euro fallback (CP437 / CP866)
+        case 0x2116:
+            return Array("No.".utf8)           // Numero sign fallback
         case 0x2122:
             return Array("TM".utf8)
+
+        // German umlauts / eszett fallback for code pages without Latin-1 (e.g. PC866)
+        case 0x00C4: return Array("Ae".utf8)
+        case 0x00D6: return Array("Oe".utf8)
+        case 0x00DC: return Array("Ue".utf8)
+        case 0x00E4: return Array("ae".utf8)
+        case 0x00F6: return Array("oe".utf8)
+        case 0x00FC: return Array("ue".utf8)
+        case 0x00DF: return Array("ss".utf8)
+
+        // Cyrillic -> ASCII transliteration (for Latin code pages)
+        case 0x0401: return Array("Yo".utf8)   // Ё
+        case 0x0451: return Array("yo".utf8)   // ё
+        case 0x0404: return Array("Ye".utf8)   // Є
+        case 0x0454: return Array("ye".utf8)   // є
+        case 0x0407: return Array("Yi".utf8)   // Ї
+        case 0x0457: return Array("yi".utf8)   // ї
+        case 0x040E: return Array("U".utf8)    // Ў
+        case 0x045E: return Array("u".utf8)    // ў
+
+        case 0x0410: return [0x41]             // А -> A
+        case 0x0411: return [0x42]             // Б -> B
+        case 0x0412: return [0x56]             // В -> V
+        case 0x0413: return [0x47]             // Г -> G
+        case 0x0414: return [0x44]             // Д -> D
+        case 0x0415: return [0x45]             // Е -> E
+        case 0x0416: return Array("Zh".utf8)   // Ж
+        case 0x0417: return [0x5A]             // З -> Z
+        case 0x0418: return [0x49]             // И -> I
+        case 0x0419: return [0x59]             // Й -> Y
+        case 0x041A: return [0x4B]             // К -> K
+        case 0x041B: return [0x4C]             // Л -> L
+        case 0x041C: return [0x4D]             // М -> M
+        case 0x041D: return [0x4E]             // Н -> N
+        case 0x041E: return [0x4F]             // О -> O
+        case 0x041F: return [0x50]             // П -> P
+        case 0x0420: return [0x52]             // Р -> R
+        case 0x0421: return [0x53]             // С -> S
+        case 0x0422: return [0x54]             // Т -> T
+        case 0x0423: return [0x55]             // У -> U
+        case 0x0424: return [0x46]             // Ф -> F
+        case 0x0425: return Array("Kh".utf8)   // Х
+        case 0x0426: return Array("Ts".utf8)   // Ц
+        case 0x0427: return Array("Ch".utf8)   // Ч
+        case 0x0428: return Array("Sh".utf8)   // Ш
+        case 0x0429: return Array("Shch".utf8) // Щ
+        case 0x042A: return []                 // Ъ
+        case 0x042B: return [0x59]             // Ы -> Y
+        case 0x042C: return [0x27]             // Ь -> '
+        case 0x042D: return [0x45]             // Э -> E
+        case 0x042E: return Array("Yu".utf8)   // Ю
+        case 0x042F: return Array("Ya".utf8)   // Я
+
+        case 0x0430: return [0x61]             // а -> a
+        case 0x0431: return [0x62]             // б -> b
+        case 0x0432: return [0x76]             // в -> v
+        case 0x0433: return [0x67]             // г -> g
+        case 0x0434: return [0x64]             // д -> d
+        case 0x0435: return [0x65]             // е -> e
+        case 0x0436: return Array("zh".utf8)   // ж
+        case 0x0437: return [0x7A]             // з -> z
+        case 0x0438: return [0x69]             // и -> i
+        case 0x0439: return [0x79]             // й -> y
+        case 0x043A: return [0x6B]             // к -> k
+        case 0x043B: return [0x6C]             // л -> l
+        case 0x043C: return [0x6D]             // м -> m
+        case 0x043D: return [0x6E]             // н -> n
+        case 0x043E: return [0x6F]             // о -> o
+        case 0x043F: return [0x70]             // п -> p
+        case 0x0440: return [0x72]             // р -> r
+        case 0x0441: return [0x73]             // с -> s
+        case 0x0442: return [0x74]             // т -> t
+        case 0x0443: return [0x75]             // у -> u
+        case 0x0444: return [0x66]             // ф -> f
+        case 0x0445: return Array("kh".utf8)   // х
+        case 0x0446: return Array("ts".utf8)   // ц
+        case 0x0447: return Array("ch".utf8)   // ч
+        case 0x0448: return Array("sh".utf8)   // ш
+        case 0x0449: return Array("shch".utf8) // щ
+        case 0x044A: return []                 // ъ
+        case 0x044B: return [0x79]             // ы -> y
+        case 0x044C: return [0x27]             // ь -> '
+        case 0x044D: return [0x65]             // э -> e
+        case 0x044E: return Array("yu".utf8)   // ю
+        case 0x044F: return Array("ya".utf8)   // я
+
         default:
             return nil
         }
@@ -460,6 +550,41 @@ public enum TextLayoutEngine {
             // 0xF0 - 0xFF
             0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248,
             0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0
+        ]
+        var map: [UInt32: UInt8] = [:]
+        map.reserveCapacity(highScalars.count)
+        for (offset, scalar) in highScalars.enumerated() {
+            map[scalar] = UInt8(0x80 + offset)
+        }
+        return map
+    }()
+
+    private static let cp866Map: [UInt32: UInt8] = {
+        let highScalars: [UInt32] = [
+            // 0x80 - 0x8F: А - П
+            0x0410, 0x0411, 0x0412, 0x0413, 0x0414, 0x0415, 0x0416, 0x0417,
+            0x0418, 0x0419, 0x041A, 0x041B, 0x041C, 0x041D, 0x041E, 0x041F,
+            // 0x90 - 0x9F: Р - Я
+            0x0420, 0x0421, 0x0422, 0x0423, 0x0424, 0x0425, 0x0426, 0x0427,
+            0x0428, 0x0429, 0x042A, 0x042B, 0x042C, 0x042D, 0x042E, 0x042F,
+            // 0xA0 - 0xAF: а - п
+            0x0430, 0x0431, 0x0432, 0x0433, 0x0434, 0x0435, 0x0436, 0x0437,
+            0x0438, 0x0439, 0x043A, 0x043B, 0x043C, 0x043D, 0x043E, 0x043F,
+            // 0xB0 - 0xBF: Box drawing / blocks
+            0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556,
+            0x2555, 0x2563, 0x2551, 0x2557, 0x255D, 0x255C, 0x255B, 0x2510,
+            // 0xC0 - 0xCF: Box drawing
+            0x2514, 0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x255E, 0x255F,
+            0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256C, 0x2567,
+            // 0xD0 - 0xDF: Box drawing / blocks
+            0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256B,
+            0x256A, 0x2518, 0x250C, 0x2588, 0x2584, 0x258C, 0x2590, 0x2580,
+            // 0xE0 - 0xEF: р - я
+            0x0440, 0x0441, 0x0442, 0x0443, 0x0444, 0x0445, 0x0446, 0x0447,
+            0x0448, 0x0449, 0x044A, 0x044B, 0x044C, 0x044D, 0x044E, 0x044F,
+            // 0xF0 - 0xFF: Ё ё Є є Ї ї Ў ў ° ∙ · √ № ¤ ■ NBSP
+            0x0401, 0x0451, 0x0404, 0x0454, 0x0407, 0x0457, 0x040E, 0x045E,
+            0x00B0, 0x2219, 0x00B7, 0x221A, 0x2116, 0x00A4, 0x25A0, 0x00A0
         ]
         var map: [UInt32: UInt8] = [:]
         map.reserveCapacity(highScalars.count)

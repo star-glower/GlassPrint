@@ -20,11 +20,14 @@ private enum PDFPageRangeMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
+    func title(for language: AppLanguage) -> String {
         switch self {
-        case .all: return "All Pages"
-        case .first: return "First Page"
-        case .custom: return "Custom"
+        case .all:
+            return L10n.pick(en: "All Pages", de: "Alle Seiten", ru: "Все страницы", language: language)
+        case .first:
+            return L10n.pick(en: "First Page", de: "Erste Seite", ru: "Первая стр.", language: language)
+        case .custom:
+            return L10n.pick(en: "Custom", de: "Auswahl", ru: "Диапазон", language: language)
         }
     }
 }
@@ -88,6 +91,10 @@ public struct SharePrintView: View {
         _connectedBluetoothIDs = State(initialValue: detected.connectedIDs)
     }
 
+    private var lang: AppLanguage {
+        settings.appLanguage
+    }
+
     public var body: some View {
         AdaptiveGlassContainer(spacing: 14) {
             ScrollView {
@@ -116,6 +123,8 @@ public struct SharePrintView: View {
             }
             .background(backdropGradient.ignoresSafeArea())
         }
+        .environment(\.appLanguage, settings.appLanguage)
+        .environment(\.locale, Locale(identifier: settings.appLanguage.localeIdentifier))
         .task {
             refreshDetectedPrinters()
         }
@@ -140,6 +149,27 @@ public struct SharePrintView: View {
         )
     }
 
+    private var localizedHeaderSubtitle: String {
+        switch headerSubtitle {
+        case "Quick Print Share Sheet":
+            return L10n.pick(
+                en: "Quick Print Share Sheet",
+                de: "Schnelldruck-Freigabe",
+                ru: "Быстрая печать из меню «Поделиться»",
+                language: lang
+            )
+        case "Print PDF & Text to TM-m30":
+            return L10n.pick(
+                en: "Print PDF & Text to TM-m30",
+                de: "PDF & Text auf TM-m30 drucken",
+                ru: "Печать PDF и текста на TM-m30",
+                language: lang
+            )
+        default:
+            return headerSubtitle
+        }
+    }
+
     private var headerBar: some View {
         HStack {
             HStack(spacing: 10) {
@@ -149,19 +179,54 @@ public struct SharePrintView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("GlassPrint")
                         .font(.headline)
-                    Text(headerSubtitle)
+                    Text(localizedHeaderSubtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
             Spacer()
+            Menu {
+                ForEach(AppLanguage.allCases) { option in
+                    Button {
+                        settings.appLanguage = option
+                        if option == .russian && settings.codePage != .utf8 {
+                            settings.codePage = .cp866
+                        } else if settings.codePage == .cp866 {
+                            settings.codePage = .wpc1252
+                        }
+                        HapticEngine.impactLight()
+                    } label: {
+                        HStack {
+                            Text("\(option.flag) \(option.nativeDisplayName)")
+                            if option == lang {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "globe")
+                    Text(lang.shortCode)
+                        .font(.caption2.weight(.semibold))
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+            }
+            .adaptiveGlassButton(prominent: false)
+            .accessibilityLabel(L10n.t(.chooseLanguage, lang))
+
             if let onOpenSetup {
                 Button {
                     HapticEngine.impactLight()
                     onOpenSetup()
                 } label: {
-                    Label("Setup", systemImage: "slider.horizontal.3")
-                        .font(.caption.weight(.semibold))
+                    Label(
+                        L10n.pick(en: "Setup", de: "Setup", ru: "Настройка", language: lang),
+                        systemImage: "slider.horizontal.3"
+                    )
+                    .font(.caption.weight(.semibold))
                 }
                 .adaptiveGlassButton(prominent: false)
             }
@@ -171,7 +236,7 @@ public struct SharePrintView: View {
                     .frame(width: 30, height: 30)
             }
             .adaptiveGlassButton(prominent: false)
-            .accessibilityLabel("Close")
+            .accessibilityLabel(L10n.t(.close, lang))
         }
     }
 
@@ -179,9 +244,14 @@ public struct SharePrintView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.large)
-            Text("Preparing shared item…")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            Text(L10n.pick(
+                en: "Preparing shared item…",
+                de: "Geteiltes Element wird vorbereitet…",
+                ru: "Подготовка файла…",
+                language: lang
+            ))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 180)
         .padding()
@@ -193,14 +263,24 @@ public struct SharePrintView: View {
             Image(systemName: "doc.questionmark")
                 .font(.system(size: 38))
                 .foregroundStyle(.secondary)
-            Text("Unsupported Item")
-                .font(.headline)
-            Text("Share a PDF, text file (.txt, .md, .rtf), photo, or link to print on your Epson TM-m30.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            Text(L10n.pick(
+                en: "Unsupported Item",
+                de: "Nicht unterstütztes Element",
+                ru: "Неподдерживаемый элемент",
+                language: lang
+            ))
+            .font(.headline)
+            Text(L10n.pick(
+                en: "Share a PDF, text file (.txt, .md, .rtf), photo, or link to print on your Epson TM-m30.",
+                de: "Teile ein PDF, eine Textdatei (.txt, .md, .rtf), ein Foto oder einen Link für den Druck auf deinem Epson TM-m30.",
+                ru: "Поделитесь PDF, текстовым файлом (.txt, .md, .rtf), фото или ссылкой для печати на Epson TM-m30.",
+                language: lang
+            ))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
             Button(action: onDismiss) {
-                Text("Done")
+                Text(L10n.t(.done, lang))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 28)
@@ -245,7 +325,7 @@ public struct SharePrintView: View {
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                     if isLiveConnected {
-                        Text("Connected")
+                        Text(L10n.pick(en: "Connected", de: "Verbunden", ru: "Подключён", language: lang))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.green)
                             .padding(.horizontal, 6)
@@ -283,12 +363,15 @@ public struct SharePrintView: View {
                     Button {
                         onOpenSetup()
                     } label: {
-                        Label("Run Printer Setup", systemImage: "slider.horizontal.3")
+                        Label(
+                            L10n.pick(en: "Run Printer Setup", de: "Drucker-Setup starten", ru: "Настроить принтер", language: lang),
+                            systemImage: "slider.horizontal.3"
+                        )
                     }
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Text("Switch")
+                    Text(L10n.pick(en: "Switch", de: "Wechseln", ru: "Сменить", language: lang))
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption2)
                 }
@@ -330,9 +413,14 @@ public struct SharePrintView: View {
 
             case .url:
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Will print as a scannable QR code card")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(L10n.pick(
+                        en: "Will print as a scannable QR code card",
+                        de: "Wird als scanbare QR-Code-Karte gedruckt",
+                        ru: "Будет напечатано как карточка с QR-кодом",
+                        language: lang
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     Text(payload.textContent ?? "")
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(.blue)
@@ -356,31 +444,51 @@ public struct SharePrintView: View {
                     } else if isRenderingPreview {
                         HStack(spacing: 8) {
                             ProgressView()
-                            Text("Rendering thermal preview…")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text(L10n.pick(
+                                en: "Rendering thermal preview…",
+                                de: "Thermovorschau wird erstellt…",
+                                ru: "Создание превью…",
+                                language: lang
+                            ))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: 140)
                     } else {
-                        Text("Preview unavailable")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 120)
+                        Text(L10n.pick(
+                            en: "Preview unavailable",
+                            de: "Vorschau nicht verfügbar",
+                            ru: "Предпросмотр недоступен",
+                            language: lang
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
                     }
 
                     if payload.kind == .pdfData {
                         HStack {
-                            Text("Previewing page \(previewPageNumber) of \(pdfPageCount)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text(L10n.pick(
+                                en: "Previewing page \(previewPageNumber) of \(pdfPageCount)",
+                                de: "Vorschau Seite \(previewPageNumber) von \(pdfPageCount)",
+                                ru: "Превью: стр. \(previewPageNumber) из \(pdfPageCount)",
+                                language: lang
+                            ))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                             Spacer()
                             if isRenderingPreview {
                                 ProgressView()
                                     .controlSize(.mini)
                             }
-                            Text("\(settings.paperWidth.dotWidth) dots wide")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                            Text(L10n.pick(
+                                en: "\(settings.paperWidth.dotWidth) dots wide",
+                                de: "\(settings.paperWidth.dotWidth) Punkte breit",
+                                ru: "\(settings.paperWidth.dotWidth) точек",
+                                language: lang
+                            ))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -399,13 +507,23 @@ public struct SharePrintView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("\(stats.lines) line\(stats.lines == 1 ? "" : "s") • \(stats.characters) chars")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L10n.pick(
+                    en: "\(stats.lines) line\(stats.lines == 1 ? "" : "s") • \(stats.characters) chars",
+                    de: "\(stats.lines) Zeile\(stats.lines == 1 ? "" : "n") • \(stats.characters) Zeichen",
+                    ru: "\(stats.lines) стр. • \(stats.characters) симв.",
+                    language: lang
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(columns) cols (\(settings.paperWidth.millimeterWidth)mm)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                Text(L10n.pick(
+                    en: "\(columns) cols (\(settings.paperWidth.millimeterWidth)mm)",
+                    de: "\(columns) Sp. (\(settings.paperWidth.millimeterWidth)mm)",
+                    ru: "\(columns) ст. (\(settings.paperWidth.millimeterWidth)мм)",
+                    language: lang
+                ))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
             }
 
             ScrollView(.vertical, showsIndicators: true) {
@@ -431,19 +549,32 @@ public struct SharePrintView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("PDF Print Options")
-                    .font(.subheadline.weight(.semibold))
+                Text(L10n.pick(
+                    en: "PDF Print Options",
+                    de: "PDF-Druckoptionen",
+                    ru: "Параметры печати PDF",
+                    language: lang
+                ))
+                .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text("\(pdfPageCount) page\(pdfPageCount == 1 ? "" : "s")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L10n.pick(
+                    en: "\(pdfPageCount) page\(pdfPageCount == 1 ? "" : "s")",
+                    de: "\(pdfPageCount) Seite\(pdfPageCount == 1 ? "" : "n")",
+                    ru: "Стр.: \(pdfPageCount)",
+                    language: lang
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             paperWidthPicker
 
-            Picker("Page Range", selection: $pdfRangeMode) {
+            Picker(
+                L10n.pick(en: "Page Range", de: "Seitenbereich", ru: "Диапазон страниц", language: lang),
+                selection: $pdfRangeMode
+            ) {
                 ForEach(PDFPageRangeMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+                    Text(mode.title(for: lang)).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
@@ -464,7 +595,12 @@ public struct SharePrintView: View {
             if pdfRangeMode == .custom {
                 VStack(spacing: 8) {
                     Stepper(
-                        "From Page \(startPage)",
+                        L10n.pick(
+                            en: "From Page \(startPage)",
+                            de: "Ab Seite \(startPage)",
+                            ru: "Со страницы \(startPage)",
+                            language: lang
+                        ),
                         value: $startPage,
                         in: 1...maxSelectablePage
                     )
@@ -476,25 +612,38 @@ public struct SharePrintView: View {
                     }
 
                     Stepper(
-                        "To Page \(endPage)",
+                        L10n.pick(
+                            en: "To Page \(endPage)",
+                            de: "Bis Seite \(endPage)",
+                            ru: "По страницу \(endPage)",
+                            language: lang
+                        ),
                         value: $endPage,
                         in: startPage...maxSelectablePage
                     )
                     .font(.subheadline)
                 }
             } else if pdfRangeMode == .all && pdfPageCount > Self.maxPrintablePDFPages {
-                Text("Direct printing is capped at the first \(Self.maxPrintablePDFPages) pages to protect the printer buffer.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L10n.pick(
+                    en: "Direct printing is capped at the first \(Self.maxPrintablePDFPages) pages to protect the printer buffer.",
+                    de: "Der Direktdruck ist auf die ersten \(Self.maxPrintablePDFPages) Seiten begrenzt, um den Druckerpuffer zu schützen.",
+                    ru: "Прямая печать ограничена первыми \(Self.maxPrintablePDFPages) стр. для защиты буфера принтера.",
+                    language: lang
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Dithering")
+                Text(L10n.pick(en: "Dithering", de: "Rasterung", ru: "Дизеринг", language: lang))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                Picker("Dithering", selection: $pdfDithering) {
+                Picker(
+                    L10n.pick(en: "Dithering", de: "Rasterung", ru: "Дизеринг", language: lang),
+                    selection: $pdfDithering
+                ) {
                     ForEach([DitheringAlgorithm.threshold, .atkinson, .floydSteinberg]) { algo in
-                        Text(algo.displayName).tag(algo)
+                        Text(algo.displayName(for: lang)).tag(algo)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -506,16 +655,37 @@ public struct SharePrintView: View {
 
     private var textControlsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Text File Options")
-                .font(.subheadline.weight(.semibold))
+            Text(L10n.pick(
+                en: "Text File Options",
+                de: "Textdatei-Optionen",
+                ru: "Параметры текста",
+                language: lang
+            ))
+            .font(.subheadline.weight(.semibold))
 
             paperWidthPicker
 
-            Toggle("Print Filename Header", isOn: $includeFilenameHeader)
-                .font(.subheadline)
+            Toggle(
+                L10n.pick(
+                    en: "Print Filename Header",
+                    de: "Dateinamen als Kopfzeile drucken",
+                    ru: "Печатать имя файла в заголовке",
+                    language: lang
+                ),
+                isOn: $includeFilenameHeader
+            )
+            .font(.subheadline)
 
-            Toggle("Include Timestamp", isOn: $includeTimestamp)
-                .font(.subheadline)
+            Toggle(
+                L10n.pick(
+                    en: "Include Timestamp",
+                    de: "Zeitstempel drucken",
+                    ru: "Добавить дату и время",
+                    language: lang
+                ),
+                isOn: $includeTimestamp
+            )
+            .font(.subheadline)
         }
         .padding(14)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -523,7 +693,7 @@ public struct SharePrintView: View {
 
     private var paperWidthCompactCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Paper Width")
+            Text(L10n.pick(en: "Paper Width", de: "Papierbreite", ru: "Ширина бумаги", language: lang))
                 .font(.subheadline.weight(.semibold))
             paperWidthPicker
         }
@@ -532,9 +702,17 @@ public struct SharePrintView: View {
     }
 
     private var paperWidthPicker: some View {
-        Picker("Paper Width", selection: $settings.paperWidth) {
+        Picker(
+            L10n.pick(en: "Paper Width", de: "Papierbreite", ru: "Ширина бумаги", language: lang),
+            selection: $settings.paperWidth
+        ) {
             ForEach(PaperWidth.allCases) { width in
-                Text("\(width.millimeterWidth)mm").tag(width)
+                Text(L10n.pick(
+                    en: "\(width.millimeterWidth)mm",
+                    de: "\(width.millimeterWidth)mm",
+                    ru: "\(width.millimeterWidth) мм",
+                    language: lang
+                )).tag(width)
             }
         }
         .pickerStyle(.segmented)
@@ -548,9 +726,14 @@ public struct SharePrintView: View {
             VStack(spacing: 6) {
                 ProgressView(value: progressState.fraction)
                     .tint(.blue)
-                Text("Sending ESC/POS… \(Int(progressState.fraction * 100))%")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L10n.pick(
+                    en: "Sending ESC/POS… \(Int(progressState.fraction * 100))%",
+                    de: "ESC/POS wird gesendet… \(Int(progressState.fraction * 100))%",
+                    ru: "Отправка ESC/POS… \(Int(progressState.fraction * 100))%",
+                    language: lang
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 4)
         } else if let errorMessage {
@@ -594,7 +777,7 @@ public struct SharePrintView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.up.forward.app")
-                    Text("Open in GlassPrint Studio")
+                    Text(L10n.t(.openInStudio, lang))
                         .fontWeight(.medium)
                 }
                 .frame(maxWidth: .infinity)
@@ -607,21 +790,51 @@ public struct SharePrintView: View {
 
     private func primaryButtonTitle(for payload: SharedAppGroupStore.SharedPrintPayload) -> String {
         if didPrintSuccessfully {
-            return "Printed — Tap to Print Again"
+            return L10n.pick(
+                en: "Printed — Tap to Print Again",
+                de: "Gedruckt — Erneut drucken",
+                ru: "Напечатано — повторить",
+                language: lang
+            )
         }
         switch payload.kind {
         case .pdfData:
             let range = effectivePDFPageRange
             if range.count == 1 {
-                return "Print PDF (Page \(range.lowerBound))"
+                return L10n.pick(
+                    en: "Print PDF (Page \(range.lowerBound))",
+                    de: "PDF drucken (Seite \(range.lowerBound))",
+                    ru: "Печать PDF (стр. \(range.lowerBound))",
+                    language: lang
+                )
             }
-            return "Print PDF (Pages \(range.lowerBound)–\(range.upperBound))"
+            return L10n.pick(
+                en: "Print PDF (Pages \(range.lowerBound)–\(range.upperBound))",
+                de: "PDF drucken (Seiten \(range.lowerBound)–\(range.upperBound))",
+                ru: "Печать PDF (стр. \(range.lowerBound)–\(range.upperBound))",
+                language: lang
+            )
         case .text:
-            return "Print Text File"
+            return L10n.pick(
+                en: "Print Text File",
+                de: "Textdatei drucken",
+                ru: "Печать текста",
+                language: lang
+            )
         case .imageData:
-            return "Print Photo"
+            return L10n.pick(
+                en: "Print Photo",
+                de: "Foto drucken",
+                ru: "Печать фото",
+                language: lang
+            )
         case .url:
-            return "Print QR Label"
+            return L10n.pick(
+                en: "Print QR Label",
+                de: "QR-Etikett drucken",
+                ru: "Печать QR-метки",
+                language: lang
+            )
         }
     }
 
@@ -651,19 +864,25 @@ public struct SharePrintView: View {
     }
 
     private var targetDescription: String {
+        let widthText = settings.paperWidth.displayName(for: lang)
         switch targetEndpoint.transportType {
         case .lanTCP:
-            return "LAN \(targetEndpoint.host ?? ""):\(targetEndpoint.port ?? 9100) • \(settings.paperWidth.displayName)"
+            return "LAN \(targetEndpoint.host ?? ""):\(targetEndpoint.port ?? 9100) • \(widthText)"
         case .bluetoothMFi:
-            return "Bluetooth MFi • \(settings.paperWidth.displayName)"
+            return "Bluetooth MFi • \(widthText)"
         case .simulatorMock:
-            return "Simulator Mock • \(settings.paperWidth.displayName)"
+            return "\(PrinterTransportType.simulatorMock.displayName(for: lang)) • \(widthText)"
         }
     }
 
     private func menuLabel(for endpoint: PrinterEndpoint) -> String {
         if connectedBluetoothIDs.contains(endpoint.id) {
-            return "\(endpoint.name) (Connected)"
+            return L10n.pick(
+                en: "\(endpoint.name) (Connected)",
+                de: "\(endpoint.name) (Verbunden)",
+                ru: "\(endpoint.name) (Подключён)",
+                language: lang
+            )
         }
         switch endpoint.transportType {
         case .lanTCP:
@@ -671,7 +890,7 @@ public struct SharePrintView: View {
         case .bluetoothMFi:
             return "\(endpoint.name) (Bluetooth)"
         case .simulatorMock:
-            return "Simulator Mock Printer"
+            return PrinterTransportType.simulatorMock.displayName(for: lang)
         }
     }
 
@@ -686,10 +905,14 @@ public struct SharePrintView: View {
 
     private func badgeText(for kind: SharedAppGroupStore.PayloadKind) -> String {
         switch kind {
-        case .text: return "TEXT"
-        case .url: return "QR LINK"
-        case .imageData: return "PHOTO"
-        case .pdfData: return "PDF"
+        case .text:
+            return L10n.pick(en: "TEXT", de: "TEXT", ru: "ТЕКСТ", language: lang)
+        case .url:
+            return L10n.pick(en: "QR LINK", de: "QR-LINK", ru: "QR-ССЫЛКА", language: lang)
+        case .imageData:
+            return L10n.pick(en: "PHOTO", de: "FOTO", ru: "ФОТО", language: lang)
+        case .pdfData:
+            return "PDF"
         }
     }
 
@@ -707,11 +930,21 @@ public struct SharePrintView: View {
         let bodyLines = TextLayoutEngine.wrap(body, maxColumns: columns)
         output.append(contentsOf: bodyLines.prefix(120))
         if bodyLines.count > 120 {
-            output.append("… (\(bodyLines.count - 120) more lines)")
+            let remaining = bodyLines.count - 120
+            output.append(L10n.pick(
+                en: "… (\(remaining) more lines)",
+                de: "… (\(remaining) weitere Zeilen)",
+                ru: "… (ещё \(remaining) стр.)",
+                language: lang
+            ))
         }
         if includeTimestamp {
             output.append("")
-            output.append(Date().formatted(date: .abbreviated, time: .shortened))
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: lang.localeIdentifier)
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
+            output.append(formatter.string(from: Date()))
         }
         return output
     }
@@ -840,7 +1073,12 @@ public struct SharePrintView: View {
             isPrinting = false
             progressState.fraction = 1.0
             didPrintSuccessfully = true
-            statusMessage = "Sent to \(targetEndpoint.name)"
+            statusMessage = L10n.pick(
+                en: "Sent to \(targetEndpoint.name)",
+                de: "An \(targetEndpoint.name) gesendet",
+                ru: "Отправлено на \(targetEndpoint.name)",
+                language: lang
+            )
             HapticEngine.success()
         } catch {
             await manager.disconnect()
@@ -864,7 +1102,12 @@ public struct SharePrintView: View {
         case .url:
             return try ReceiptTemplateEngine.buildQRLabelESCPOS(
                 headline: payload.title,
-                subtitle: "Scan to open link",
+                subtitle: L10n.pick(
+                    en: "Scan to open link",
+                    de: "Scannen, um Link zu öffnen",
+                    ru: "Сканируйте для открытия ссылки",
+                    language: currentSettings.appLanguage
+                ),
                 qrPayload: payload.textContent,
                 barcodePayload: nil,
                 barcodeSymbology: .code128,
@@ -874,7 +1117,12 @@ public struct SharePrintView: View {
 
         case .imageData:
             guard let data = payload.binaryData, let image = UIImage(data: data) else {
-                throw PrinterTransportError.printerError("Could not decode shared image.")
+                throw PrinterTransportError.printerError(L10n.pick(
+                    en: "Could not decode shared image.",
+                    de: "Geteiltes Bild konnte nicht dekodiert werden.",
+                    ru: "Не удалось декодировать изображение.",
+                    language: currentSettings.appLanguage
+                ))
             }
             let bitmap = await Task.detached(priority: .userInitiated) {
                 UIImageRasterBridge.makeDitheredBitmap(
@@ -884,7 +1132,12 @@ public struct SharePrintView: View {
                 )
             }.value
             guard let bitmap else {
-                throw PrinterTransportError.printerError("Could not rasterize shared image.")
+                throw PrinterTransportError.printerError(L10n.pick(
+                    en: "Could not rasterize shared image.",
+                    de: "Geteiltes Bild konnte nicht gerastert werden.",
+                    ru: "Не удалось растеризовать изображение.",
+                    language: currentSettings.appLanguage
+                ))
             }
             return ReceiptTemplateEngine.buildPhotoESCPOS(
                 bitmap: bitmap,
@@ -895,7 +1148,12 @@ public struct SharePrintView: View {
 
         case .pdfData:
             guard let data = payload.binaryData else {
-                throw PrinterTransportError.printerError("Shared PDF data is missing.")
+                throw PrinterTransportError.printerError(L10n.pick(
+                    en: "Shared PDF data is missing.",
+                    de: "PDF-Daten fehlen.",
+                    ru: "Данные PDF отсутствуют.",
+                    language: currentSettings.appLanguage
+                ))
             }
             let pageRange = effectivePDFPageRange
             let dithering = pdfDithering
@@ -921,7 +1179,12 @@ public struct SharePrintView: View {
                 return result
             }.value
             guard !bitmaps.isEmpty else {
-                throw PrinterTransportError.printerError("Could not render PDF pages for printing.")
+                throw PrinterTransportError.printerError(L10n.pick(
+                    en: "Could not render PDF pages for printing.",
+                    de: "PDF-Seiten konnten für den Druck nicht gerendert werden.",
+                    ru: "Не удалось подготовить страницы PDF к печати.",
+                    language: currentSettings.appLanguage
+                ))
             }
             return ESCPOSBuilder.build(paperWidth: currentSettings.paperWidth) { builder in
                 builder.initialize()

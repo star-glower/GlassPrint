@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 
 public struct PhotoPrintEditorView: View {
+    @Environment(\.appLanguage) private var lang
     @Binding private var model: PhotoPrintModel
     private let paperWidth: PaperWidth
 
@@ -109,17 +110,46 @@ public struct PhotoPrintEditorView: View {
             }
             .ignoresSafeArea()
         }
-        .alert("Camera Unavailable", isPresented: $showCameraUnavailableAlert) {
-            Button(model.isPhotoboothMode ? "Load Sample Strip" : "Load Sample Graphic") {
+        .alert(
+            L10n.pick(
+                en: "Camera Unavailable",
+                de: "Kamera nicht verfügbar",
+                ru: "Камера недоступна",
+                language: lang
+            ),
+            isPresented: $showCameraUnavailableAlert
+        ) {
+            Button(
+                model.isPhotoboothMode
+                    ? L10n.pick(
+                        en: "Load Sample Strip",
+                        de: "Beispielstreifen laden",
+                        ru: "Загрузить пример",
+                        language: lang
+                    )
+                    : L10n.pick(
+                        en: "Load Sample Graphic",
+                        de: "Beispielgrafik laden",
+                        ru: "Загрузить тест",
+                        language: lang
+                    )
+            ) {
                 if model.isPhotoboothMode {
                     loadSamplePhotoboothStrip()
                 } else {
                     loadSampleGraphic()
                 }
             }
-            Button("OK", role: .cancel) {}
+            Button(L10n.pick(en: "OK", de: "OK", ru: "ОК", language: lang), role: .cancel) {}
         } message: {
-            Text("This device or Simulator does not have a hardware camera available. Choose a photo from your library, paste from the clipboard, or load a sample graphic to test dithering.")
+            Text(
+                L10n.pick(
+                    en: "This device or Simulator does not have a hardware camera available. Choose a photo from your library, paste from the clipboard, or load a sample graphic to test dithering.",
+                    de: "Dieses Gerät oder der Simulator hat keine Hardware-Kamera. Wähle ein Foto aus der Mediathek, füge eines aus der Zwischenablage ein oder lade eine Beispielgrafik zum Testen des Ditherings.",
+                    ru: "На этом устройстве или в симуляторе нет камеры. Выберите фото из медиатеки, вставьте из буфера обмена или загрузите тестовую графику для проверки дизеринга.",
+                    language: lang
+                )
+            )
         }
     }
 
@@ -127,9 +157,12 @@ public struct PhotoPrintEditorView: View {
 
     private var modeCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("Photo Mode", selection: $model.isPhotoboothMode) {
-                Text("Single Photo").tag(false)
-                Text("Photobooth Strip").tag(true)
+            Picker(
+                L10n.pick(en: "Photo Mode", de: "Fotomodus", ru: "Режим фото", language: lang),
+                selection: $model.isPhotoboothMode
+            ) {
+                Text(L10n.pick(en: "Single Photo", de: "Einzelfoto", ru: "Одно фото", language: lang)).tag(false)
+                Text(L10n.pick(en: "Photobooth Strip", de: "Fotostreifen", ru: "Фотополоса", language: lang)).tag(true)
             }
             .pickerStyle(.segmented)
             .onChange(of: model.isPhotoboothMode) { _, _ in
@@ -155,7 +188,19 @@ public struct PhotoPrintEditorView: View {
                             photoLibrary: .shared()
                         ) {
                             Label(
-                                model.photoboothImages.isEmpty ? "Pick 1–4 Photos" : "Replace (1–4)",
+                                model.photoboothImages.isEmpty
+                                    ? L10n.pick(
+                                        en: "Pick 1–4 Photos",
+                                        de: "1–4 Fotos wählen",
+                                        ru: "Выбрать 1–4 фото",
+                                        language: lang
+                                    )
+                                    : L10n.pick(
+                                        en: "Replace (1–4)",
+                                        de: "Ersetzen (1–4)",
+                                        ru: "Заменить (1–4)",
+                                        language: lang
+                                    ),
                                 systemImage: "photo.stack"
                             )
                             .font(.subheadline.weight(.medium))
@@ -167,8 +212,11 @@ public struct PhotoPrintEditorView: View {
                             matching: .images,
                             photoLibrary: .shared()
                         ) {
-                            Label("Photos", systemImage: "photo.on.rectangle")
-                                .font(.subheadline.weight(.medium))
+                            Label(
+                                L10n.pick(en: "Photos", de: "Fotos", ru: "Фото", language: lang),
+                                systemImage: "photo.on.rectangle"
+                            )
+                            .font(.subheadline.weight(.medium))
                         }
                         .adaptiveGlassButton(prominent: model.sourceImage == nil, tint: .blue)
                     }
@@ -176,7 +224,7 @@ public struct PhotoPrintEditorView: View {
                     Button {
                         pasteFromClipboard()
                     } label: {
-                        Label("Paste", systemImage: "doc.on.clipboard")
+                        Label(L10n.t(.paste, lang), systemImage: "doc.on.clipboard")
                             .font(.subheadline.weight(.medium))
                     }
                     .adaptiveGlassButton(prominent: false)
@@ -189,8 +237,11 @@ public struct PhotoPrintEditorView: View {
                             showCameraUnavailableAlert = true
                         }
                     } label: {
-                        Label("Camera", systemImage: "camera")
-                            .font(.subheadline.weight(.medium))
+                        Label(
+                            L10n.pick(en: "Camera", de: "Kamera", ru: "Камера", language: lang),
+                            systemImage: "camera"
+                        )
+                        .font(.subheadline.weight(.medium))
                     }
                     .adaptiveGlassButton(prominent: false)
 
@@ -202,7 +253,19 @@ public struct PhotoPrintEditorView: View {
                         }
                     } label: {
                         Label(
-                            model.isPhotoboothMode ? "Sample Strip" : "Sample Graphic",
+                            model.isPhotoboothMode
+                                ? L10n.pick(
+                                    en: "Sample Strip",
+                                    de: "Beispielstreifen",
+                                    ru: "Пример полосы",
+                                    language: lang
+                                )
+                                : L10n.pick(
+                                    en: "Sample Graphic",
+                                    de: "Beispielgrafik",
+                                    ru: "Тестовая графика",
+                                    language: lang
+                                ),
                             systemImage: model.isPhotoboothMode ? "film" : "doc.richtext"
                         )
                         .font(.subheadline.weight(.medium))
@@ -213,7 +276,7 @@ public struct PhotoPrintEditorView: View {
                         Button(role: .destructive) {
                             clearCurrentMode()
                         } label: {
-                            Label("Clear", systemImage: "trash")
+                            Label(L10n.t(.clear, lang), systemImage: "trash")
                                 .font(.subheadline.weight(.medium))
                         }
                         .adaptiveGlassButton(prominent: false)
@@ -229,8 +292,16 @@ public struct PhotoPrintEditorView: View {
     private var photoboothStripCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Film Strip Frames", systemImage: "film.stack")
-                    .font(.subheadline.weight(.semibold))
+                Label(
+                    L10n.pick(
+                        en: "Film Strip Frames",
+                        de: "Filmstreifen-Bilder",
+                        ru: "Кадры фотополосы",
+                        language: lang
+                    ),
+                    systemImage: "film.stack"
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
                 Text("\(model.photoboothImages.count)/\(Self.maxPhotoboothFrames)")
                     .font(.caption.weight(.semibold).monospacedDigit())
@@ -249,16 +320,31 @@ public struct PhotoPrintEditorView: View {
             Divider()
 
             Toggle(isOn: $model.showSprockets) {
-                Label("Film Sprocket Holes", systemImage: "film")
-                    .font(.subheadline)
+                Label(
+                    L10n.pick(
+                        en: "Film Sprocket Holes",
+                        de: "Filmperforation",
+                        ru: "Перфорация плёнки",
+                        language: lang
+                    ),
+                    systemImage: "film"
+                )
+                .font(.subheadline)
             }
             .onChange(of: model.showSprockets) { _, _ in
                 HapticEngine.impactLight()
             }
 
-            Text("Select 1–4 photos for a vertical retro strip with borders, title header, and date stamp.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.pick(
+                    en: "Select 1–4 photos for a vertical retro strip with borders, title header, and date stamp.",
+                    de: "Wähle 1–4 Fotos für einen vertikalen Retro-Streifen mit Rahmen, Titelkopf und Datumsstempel.",
+                    ru: "Выберите 1–4 фото для вертикальной ретро-полосы с рамками, заголовком и датой.",
+                    language: lang
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(14)
         .background(cardSurface)
@@ -306,7 +392,14 @@ public struct PhotoPrintEditorView: View {
                         .padding(4)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Remove frame \(index + 1)")
+                .accessibilityLabel(
+                    L10n.pick(
+                        en: "Remove frame \(index + 1)",
+                        de: "Bild \(index + 1) entfernen",
+                        ru: "Удалить кадр \(index + 1)",
+                        language: lang
+                    )
+                )
             }
         }
     }
@@ -361,10 +454,17 @@ public struct PhotoPrintEditorView: View {
     private var ditheringCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Dithering Algorithm")
-                    .font(.subheadline.weight(.semibold))
+                Text(
+                    L10n.pick(
+                        en: "Dithering Algorithm",
+                        de: "Dithering-Verfahren",
+                        ru: "Алгоритм дизеринга",
+                        language: lang
+                    )
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text(model.ditheringAlgorithm.displayName)
+                Text(model.ditheringAlgorithm.displayName(for: lang))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Color.accentColor)
             }
@@ -373,12 +473,13 @@ public struct PhotoPrintEditorView: View {
                 HStack(spacing: 8) {
                     ForEach(DitheringAlgorithm.allCases) { algorithm in
                         let isSelected = model.ditheringAlgorithm == algorithm
+                        let localizedName = algorithm.displayName(for: lang)
                         Button {
                             guard model.ditheringAlgorithm != algorithm else { return }
                             HapticEngine.impactLight()
                             model.ditheringAlgorithm = algorithm
                         } label: {
-                            Text(algorithm.displayName)
+                            Text(localizedName)
                                 .font(.caption.weight(isSelected ? .semibold : .medium))
                                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -398,7 +499,14 @@ public struct PhotoPrintEditorView: View {
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(algorithm.displayName) dithering")
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "\(localizedName) dithering",
+                                de: "\(localizedName)-Dithering",
+                                ru: "Дизеринг \(localizedName)",
+                                language: lang
+                            )
+                        )
                         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                     }
                 }
@@ -417,10 +525,17 @@ public struct PhotoPrintEditorView: View {
     private var adjustmentsCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Image Adjustments")
-                    .font(.subheadline.weight(.semibold))
+                Text(
+                    L10n.pick(
+                        en: "Image Adjustments",
+                        de: "Bildanpassungen",
+                        ru: "Настройки изображения",
+                        language: lang
+                    )
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
-                Button("Reset") {
+                Button(L10n.t(.reset, lang)) {
                     HapticEngine.impactLight()
                     model.adjustments = ImageAdjustmentOptions()
                 }
@@ -430,8 +545,11 @@ public struct PhotoPrintEditorView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label("Brightness", systemImage: "sun.max")
-                        .font(.caption.weight(.medium))
+                    Label(
+                        L10n.pick(en: "Brightness", de: "Helligkeit", ru: "Яркость", language: lang),
+                        systemImage: "sun.max"
+                    )
+                    .font(.caption.weight(.medium))
                     Spacer()
                     Text(String(format: "%+.0f%%", model.adjustments.brightness * 100))
                         .font(.caption.monospacedDigit())
@@ -442,8 +560,11 @@ public struct PhotoPrintEditorView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label("Contrast", systemImage: "circle.lefthalf.filled")
-                        .font(.caption.weight(.medium))
+                    Label(
+                        L10n.pick(en: "Contrast", de: "Kontrast", ru: "Контрастность", language: lang),
+                        systemImage: "circle.lefthalf.filled"
+                    )
+                    .font(.caption.weight(.medium))
                     Spacer()
                     Text(String(format: "%.2fx", model.adjustments.contrast))
                         .font(.caption.monospacedDigit())
@@ -454,24 +575,42 @@ public struct PhotoPrintEditorView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label("Gamma / Darkness", systemImage: "flame")
-                        .font(.caption.weight(.medium))
+                    Label(
+                        L10n.pick(
+                            en: "Gamma / Darkness",
+                            de: "Gamma / Schwärzung",
+                            ru: "Гамма / Плотность",
+                            language: lang
+                        ),
+                        systemImage: "flame"
+                    )
+                    .font(.caption.weight(.medium))
                     Spacer()
                     Text(String(format: "%.2f", model.adjustments.gamma))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
                 Slider(value: $model.adjustments.gamma, in: 0.6...1.8, step: 0.02)
-                Text("Lower brightens highlights • Higher deepens midtones for crisp thermal prints.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Text(
+                    L10n.pick(
+                        en: "Lower brightens highlights • Higher deepens midtones for crisp thermal prints.",
+                        de: "Niedriger hellt Lichter auf • Höher vertieft Mitteltöne für kräftigen Thermodruck.",
+                        ru: "Меньше — светлее света • Больше — плотнее средние тона для чёткой термопечати.",
+                        language: lang
+                    )
+                )
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
 
             if model.ditheringAlgorithm == .threshold {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Label("Threshold", systemImage: "slider.horizontal.3")
-                            .font(.caption.weight(.medium))
+                        Label(
+                            L10n.pick(en: "Threshold", de: "Schwellenwert", ru: "Порог", language: lang),
+                            systemImage: "slider.horizontal.3"
+                        )
+                        .font(.caption.weight(.medium))
                         Spacer()
                         Text("\(model.adjustments.threshold)")
                             .font(.caption.monospacedDigit())
@@ -488,8 +627,16 @@ public struct PhotoPrintEditorView: View {
             Divider()
 
             Toggle(isOn: $model.adjustments.invert) {
-                Label("Invert Black & White", systemImage: "circle.righthalf.filled")
-                    .font(.subheadline)
+                Label(
+                    L10n.pick(
+                        en: "Invert Black & White",
+                        de: "Schwarz & Weiß umkehren",
+                        ru: "Инвертировать чёрный и белый",
+                        language: lang
+                    ),
+                    systemImage: "circle.righthalf.filled"
+                )
+                .font(.subheadline)
             }
             .onChange(of: model.adjustments.invert) { _, _ in
                 HapticEngine.impactLight()
@@ -501,11 +648,27 @@ public struct PhotoPrintEditorView: View {
 
     private var presentationCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.isPhotoboothMode ? "Strip Header" : "Print Presentation")
-                .font(.subheadline.weight(.semibold))
+            Text(
+                model.isPhotoboothMode
+                    ? L10n.pick(en: "Strip Header", de: "Streifentitel", ru: "Заголовок полосы", language: lang)
+                    : L10n.pick(en: "Print Presentation", de: "Druckdarstellung", ru: "Оформление печати", language: lang)
+            )
+            .font(.subheadline.weight(.semibold))
 
             TextField(
-                model.isPhotoboothMode ? "Strip title (e.g. Friday Night)" : "Optional caption below image",
+                model.isPhotoboothMode
+                    ? L10n.pick(
+                        en: "Strip title (e.g. Friday Night)",
+                        de: "Streifentitel (z. B. Freitagabend)",
+                        ru: "Заголовок полосы (напр., Вечер пятницы)",
+                        language: lang
+                    )
+                    : L10n.pick(
+                        en: "Optional caption below image",
+                        de: "Optionale Bildunterschrift",
+                        ru: "Подпись под изображением (необязательно)",
+                        language: lang
+                    ),
                 text: $model.caption
             )
             .textFieldStyle(.roundedBorder)
@@ -513,8 +676,16 @@ public struct PhotoPrintEditorView: View {
 
             if !model.isPhotoboothMode {
                 Toggle(isOn: $model.showBorderFrame) {
-                    Label("Add Border Frame", systemImage: "rectangle.inset.filled")
-                        .font(.subheadline)
+                    Label(
+                        L10n.pick(
+                            en: "Add Border Frame",
+                            de: "Rahmen hinzufügen",
+                            ru: "Добавить рамку",
+                            language: lang
+                        ),
+                        systemImage: "rectangle.inset.filled"
+                    )
+                    .font(.subheadline)
                 }
                 .onChange(of: model.showBorderFrame) { _, _ in
                     HapticEngine.impactLight()
@@ -555,21 +726,53 @@ public struct PhotoPrintEditorView: View {
     private var summaryTitle: String {
         if model.isPhotoboothMode {
             return model.photoboothImages.isEmpty
-                ? "No Strip Photos"
-                : "Photobooth Strip (\(model.photoboothImages.count))"
+                ? L10n.pick(
+                    en: "No Strip Photos",
+                    de: "Keine Streifenfotos",
+                    ru: "Нет фото для полосы",
+                    language: lang
+                )
+                : L10n.pick(
+                    en: "Photobooth Strip (\(model.photoboothImages.count))",
+                    de: "Fotostreifen (\(model.photoboothImages.count))",
+                    ru: "Фотополоса (\(model.photoboothImages.count))",
+                    language: lang
+                )
         }
-        return model.sourceImage == nil ? "No Image Selected" : "Ready for Thermal Print"
+        return model.sourceImage == nil
+            ? L10n.pick(
+                en: "No Image Selected",
+                de: "Kein Bild ausgewählt",
+                ru: "Изображение не выбрано",
+                language: lang
+            )
+            : L10n.pick(
+                en: "Ready for Thermal Print",
+                de: "Bereit für Thermodruck",
+                ru: "Готово к термопечати",
+                language: lang
+            )
     }
 
     private var summarySubtitle: String {
         if !hasActiveContent {
             return model.isPhotoboothMode
-                ? "Pick 1–4 photos, paste from clipboard, or load the sample strip for \(paperWidth.dotWidth)-dot output."
-                : "Pick a photo, paste from clipboard, capture one, or load the sample graphic for \(paperWidth.dotWidth)-dot dithering."
+                ? L10n.pick(
+                    en: "Pick 1–4 photos, paste from clipboard, or load the sample strip for \(paperWidth.dotWidth)-dot output.",
+                    de: "Wähle 1–4 Fotos, füge aus der Zwischenablage ein oder lade den Beispielstreifen für \(paperWidth.dotWidth) Punkte.",
+                    ru: "Выберите 1–4 фото, вставьте из буфера или загрузите пример для ширины \(paperWidth.dotWidth) точек.",
+                    language: lang
+                )
+                : L10n.pick(
+                    en: "Pick a photo, paste from clipboard, capture one, or load the sample graphic for \(paperWidth.dotWidth)-dot dithering.",
+                    de: "Wähle ein Foto, füge aus der Zwischenablage ein, nimm eines auf oder lade die Beispielgrafik für \(paperWidth.dotWidth)-Punkt-Dithering.",
+                    ru: "Выберите фото, вставьте из буфера, снимите на камеру или загрузите тест для \(paperWidth.dotWidth) точек.",
+                    language: lang
+                )
         }
-        var parts = [paperWidth.displayName, model.ditheringAlgorithm.displayName]
+        var parts = [paperWidth.displayName(for: lang), model.ditheringAlgorithm.displayName(for: lang)]
         if model.isPhotoboothMode && model.showSprockets {
-            parts.append("Sprockets")
+            parts.append(L10n.pick(en: "Sprockets", de: "Perforation", ru: "Перфорация", language: lang))
         }
         return parts.joined(separator: " • ")
     }
@@ -587,15 +790,40 @@ public struct PhotoPrintEditorView: View {
     private func algorithmHint(for algorithm: DitheringAlgorithm) -> String {
         switch algorithm {
         case .atkinson:
-            "Crisp high-contrast halftone tuned for thermal paper receipts and logos."
+            L10n.pick(
+                en: "Crisp high-contrast halftone tuned for thermal paper receipts and logos.",
+                de: "Kontrastreiches Raster, abgestimmt auf Thermopapier-Belege und Logos.",
+                ru: "Чёткий контрастный растр для термочеков и логотипов.",
+                language: lang
+            )
         case .floydSteinberg:
-            "Smooth error diffusion ideal for portraits and subtle photographic gradients."
+            L10n.pick(
+                en: "Smooth error diffusion ideal for portraits and subtle photographic gradients.",
+                de: "Weiche Fehlerdiffusion, ideal für Porträts und feine Fotoverläufe.",
+                ru: "Плавное распределение ошибки для портретов и мягких полутонов.",
+                language: lang
+            )
         case .bayer4x4:
-            "Ordered cross-hatch matrix with retro newsprint charm and clean midtones."
+            L10n.pick(
+                en: "Ordered cross-hatch matrix with retro newsprint charm and clean midtones.",
+                de: "Geordnete Kreuzraster-Matrix im Retro-Zeitungsdruck mit klaren Mitteltönen.",
+                ru: "Упорядоченная матрица в стиле газетной печати с чистыми средними тонами.",
+                language: lang
+            )
         case .sierraLite:
-            "Fast lightweight error diffusion balancing crisp detail and smooth shadows."
+            L10n.pick(
+                en: "Fast lightweight error diffusion balancing crisp detail and smooth shadows.",
+                de: "Schnelle, leichte Fehlerdiffusion mit klaren Details und weichen Schatten.",
+                ru: "Быстрое распределение ошибки с балансом резкости деталей и теней.",
+                language: lang
+            )
         case .threshold:
-            "Sharp pure black-and-white cutoff best for line art, diagrams, and text scans."
+            L10n.pick(
+                en: "Sharp pure black-and-white cutoff best for line art, diagrams, and text scans.",
+                de: "Scharfe Schwarz-Weiß-Grenze für Strichgrafiken, Diagramme und Textscans.",
+                ru: "Жёсткий чёрно-белый порог для графики, схем и сканов текста.",
+                language: lang
+            )
         }
     }
 
@@ -625,17 +853,37 @@ public struct PhotoPrintEditorView: View {
                 model.sourceImage = image
             }
         case .url:
-            loadErrorMessage = "Clipboard contains a URL, not an image. Switch to QR/Label or Note to print links."
+            loadErrorMessage = L10n.pick(
+                en: "Clipboard contains a URL, not an image. Switch to QR/Label or Note to print links.",
+                de: "Die Zwischenablage enthält eine URL, kein Bild. Wechsle zu QR/Etikett oder Notiz, um Links zu drucken.",
+                ru: "В буфере обмена ссылка, а не изображение. Перейдите в QR/Этикетка или Заметка, чтобы распечатать ссылку.",
+                language: lang
+            )
         case .text:
-            loadErrorMessage = "Clipboard contains text, not an image. Switch to Note to paste text."
+            loadErrorMessage = L10n.pick(
+                en: "Clipboard contains text, not an image. Switch to Note to paste text.",
+                de: "Die Zwischenablage enthält Text, kein Bild. Wechsle zu Notiz, um Text einzufügen.",
+                ru: "В буфере обмена текст, а не изображение. Перейдите в Заметку, чтобы вставить текст.",
+                language: lang
+            )
         case .empty:
-            loadErrorMessage = "No image found on the clipboard."
+            loadErrorMessage = L10n.pick(
+                en: "No image found on the clipboard.",
+                de: "Kein Bild in der Zwischenablage gefunden.",
+                ru: "В буфере обмена нет изображения.",
+                language: lang
+            )
         }
     }
 
     private func appendPhotoboothImage(_ image: UIImage) {
         if model.photoboothImages.count >= Self.maxPhotoboothFrames {
-            loadErrorMessage = "Photobooth strip holds up to \(Self.maxPhotoboothFrames) photos. Remove a frame to add another."
+            loadErrorMessage = L10n.pick(
+                en: "Photobooth strip holds up to \(Self.maxPhotoboothFrames) photos. Remove a frame to add another.",
+                de: "Der Fotostreifen fasst bis zu \(Self.maxPhotoboothFrames) Fotos. Entferne ein Bild, um ein weiteres hinzuzufügen.",
+                ru: "В фотополосе может быть не более \(Self.maxPhotoboothFrames) фото. Удалите кадр, чтобы добавить новый.",
+                language: lang
+            )
             return
         }
         model.photoboothImages.append(image)
@@ -651,12 +899,22 @@ public struct PhotoPrintEditorView: View {
     private func loadSelectedPhoto(_ item: PhotosPickerItem) async {
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else {
-                loadErrorMessage = "Could not read image data from the selected photo."
+                loadErrorMessage = L10n.pick(
+                    en: "Could not read image data from the selected photo.",
+                    de: "Bilddaten des ausgewählten Fotos konnten nicht gelesen werden.",
+                    ru: "Не удалось прочитать данные выбранного фото.",
+                    language: lang
+                )
                 return
             }
             guard !Task.isCancelled else { return }
             guard let image = UIImage(data: data) else {
-                loadErrorMessage = "The selected file could not be decoded as an image."
+                loadErrorMessage = L10n.pick(
+                    en: "The selected file could not be decoded as an image.",
+                    de: "Die ausgewählte Datei konnte nicht als Bild decodiert werden.",
+                    ru: "Не удалось декодировать выбранный файл как изображение.",
+                    language: lang
+                )
                 return
             }
             HapticEngine.impactLight()
@@ -664,7 +922,12 @@ public struct PhotoPrintEditorView: View {
             model.sourceImage = image
         } catch {
             if !Task.isCancelled {
-                loadErrorMessage = "Failed to load photo: \(error.localizedDescription)"
+                loadErrorMessage = L10n.pick(
+                    en: "Failed to load photo: \(error.localizedDescription)",
+                    de: "Foto konnte nicht geladen werden: \(error.localizedDescription)",
+                    ru: "Не удалось загрузить фото: \(error.localizedDescription)",
+                    language: lang
+                )
             }
         }
     }
@@ -692,13 +955,23 @@ public struct PhotoPrintEditorView: View {
         selectedPhotoboothItems = []
 
         if loaded.isEmpty {
-            loadErrorMessage = "Could not read image data from the selected photos."
+            loadErrorMessage = L10n.pick(
+                en: "Could not read image data from the selected photos.",
+                de: "Bilddaten der ausgewählten Fotos konnten nicht gelesen werden.",
+                ru: "Не удалось прочитать данные выбранных фото.",
+                language: lang
+            )
             return
         }
 
         HapticEngine.impactLight()
         loadErrorMessage = failedCount > 0
-            ? "Loaded \(loaded.count) of \(items.count) photos; \(failedCount) could not be decoded."
+            ? L10n.pick(
+                en: "Loaded \(loaded.count) of \(items.count) photos; \(failedCount) could not be decoded.",
+                de: "\(loaded.count) von \(items.count) Fotos geladen; \(failedCount) konnten nicht decodiert werden.",
+                ru: "Загружено \(loaded.count) из \(items.count) фото; \(failedCount) не удалось декодировать.",
+                language: lang
+            )
             : nil
         model.photoboothImages = loaded
     }
@@ -820,30 +1093,55 @@ public struct PhotoPrintEditorView: View {
     private func loadSampleGraphic() {
         HapticEngine.impactLight()
         loadErrorMessage = nil
-        model.sourceImage = Self.makeSampleReceiptGraphic(dotWidth: paperWidth.dotWidth)
+        model.sourceImage = Self.makeSampleReceiptGraphic(dotWidth: paperWidth.dotWidth, language: lang)
         if model.caption.isEmpty {
-            model.caption = "Sample halftone test • \(paperWidth.displayName)"
+            model.caption = L10n.pick(
+                en: "Sample halftone test • \(paperWidth.displayName(for: lang))",
+                de: "Raster-Testgrafik • \(paperWidth.displayName(for: lang))",
+                ru: "Тест растра • \(paperWidth.displayName(for: lang))",
+                language: lang
+            )
         }
     }
 
     private func loadSamplePhotoboothStrip() {
         HapticEngine.impactLight()
         loadErrorMessage = nil
-        model.photoboothImages = Self.makeSamplePhotoboothFrames(dotWidth: paperWidth.dotWidth)
+        model.photoboothImages = Self.makeSamplePhotoboothFrames(dotWidth: paperWidth.dotWidth, language: lang)
         if model.caption.isEmpty {
-            model.caption = "GLASSPRINT BOOTH"
+            model.caption = L10n.pick(
+                en: "GLASSPRINT BOOTH",
+                de: "GLASSPRINT FOTOBOX",
+                ru: "ФОТОБУДКА GLASSPRINT",
+                language: lang
+            )
         }
     }
 
-    private static func makeSamplePhotoboothFrames(dotWidth: Int) -> [UIImage] {
+    private static func makeSamplePhotoboothFrames(dotWidth: Int, language: AppLanguage = .english) -> [UIImage] {
         let width = CGFloat(max(dotWidth, 320))
         let height = (width * 0.72).rounded()
         let size = CGSize(width: width, height: height)
 
         let specs: [(label: String, symbol: String, startWhite: CGFloat, endWhite: CGFloat)] = [
-            ("FRAME 01 • SMILE", "face.smiling.inverse", 0.94, 0.42),
-            ("FRAME 02 • COFFEE", "cup.and.saucer.fill", 0.88, 0.30),
-            ("FRAME 03 • CHEERS", "sparkles", 0.96, 0.36)
+            (
+                L10n.pick(en: "FRAME 01 • SMILE", de: "BILD 01 • LÄCHELN", ru: "КАДР 01 • УЛЫБКА", language: language),
+                "face.smiling.inverse",
+                0.94,
+                0.42
+            ),
+            (
+                L10n.pick(en: "FRAME 02 • COFFEE", de: "BILD 02 • KAFFEE", ru: "КАДР 02 • КОФЕ", language: language),
+                "cup.and.saucer.fill",
+                0.88,
+                0.30
+            ),
+            (
+                L10n.pick(en: "FRAME 03 • CHEERS", de: "BILD 03 • PROST", ru: "КАДР 03 • УРА", language: language),
+                "sparkles",
+                0.96,
+                0.36
+            )
         ]
 
         let format = UIGraphicsImageRendererFormat()
@@ -896,7 +1194,7 @@ public struct PhotoPrintEditorView: View {
         }
     }
 
-    private static func makeSampleReceiptGraphic(dotWidth: Int) -> UIImage {
+    private static func makeSampleReceiptGraphic(dotWidth: Int, language: AppLanguage = .english) -> UIImage {
         let width = CGFloat(max(dotWidth, 320))
         let height: CGFloat = 420
         let size = CGSize(width: width, height: height)
@@ -936,7 +1234,12 @@ public struct PhotoPrintEditorView: View {
                 withAttributes: titleAttrs
             )
 
-            let subtitle = "TM-m30 HALFTONE TEST GRAPHIC" as NSString
+            let subtitle = L10n.pick(
+                en: "TM-m30 HALFTONE TEST GRAPHIC",
+                de: "TM-m30 RASTER-TESTGRAFIK",
+                ru: "ТЕСТ РАСТРА TM-m30",
+                language: language
+            ) as NSString
             let subSize = subtitle.size(withAttributes: subAttrs)
             subtitle.draw(
                 at: CGPoint(x: (width - subSize.width) / 2, y: 58),
@@ -1051,7 +1354,7 @@ public struct PhotoPrintEditorView: View {
                 }
             }
 
-            let footer = "ATKINSON • FLOYD • BAYER • SIERRA • THRESHOLD" as NSString
+            let footer = "ATKINSON • FLOYD • BAYER • SIERRA • \(L10n.pick(en: "THRESHOLD", de: "SCHWELLE", ru: "ПОРОГ", language: language))" as NSString
             let footerAttrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.monospacedSystemFont(ofSize: 10, weight: .semibold),
                 .foregroundColor: UIColor(white: 0.15, alpha: 1)

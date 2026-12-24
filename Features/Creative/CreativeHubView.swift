@@ -11,6 +11,7 @@ public struct CreativeHubView: View {
     @Binding private var importedFileModel: ImportedFileModel
     private let paperWidth: PaperWidth
 
+    @Environment(\.appLanguage) private var lang
     @Namespace private var toolNamespace
 
     public init(
@@ -95,6 +96,7 @@ public struct CreativeHubView: View {
 
     private func toolChip(for tool: CreativeTool) -> some View {
         let isSelected = selectedTool == tool
+        let title = localizedTitle(for: tool)
 
         return Button {
             guard selectedTool != tool else { return }
@@ -106,7 +108,7 @@ public struct CreativeHubView: View {
             HStack(spacing: 6) {
                 Image(systemName: tool.systemImage)
                     .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                Text(tool.title)
+                Text(title)
                     .font(.subheadline.weight(isSelected ? .semibold : .medium))
                     .lineLimit(1)
             }
@@ -135,7 +137,30 @@ public struct CreativeHubView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tool.title)
+        .accessibilityLabel(title)
+        .accessibilityHint(
+            L10n.pick(
+                en: "Opens the \(title) tool",
+                de: "Öffnet \(title)",
+                ru: "Открывает инструмент «\(title)»",
+                language: lang
+            )
+        )
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    private func localizedTitle(for tool: CreativeTool) -> String {
+        switch tool {
+        case .draw:
+            L10n.t(.toolDraw, lang)
+        case .banner:
+            L10n.t(.toolBanner, lang)
+        case .puzzle:
+            L10n.t(.toolPuzzles, lang)
+        case .calendarFun:
+            L10n.t(.toolCalendar, lang)
+        case .fileImport:
+            L10n.t(.toolFiles, lang)
+        }
     }
 }

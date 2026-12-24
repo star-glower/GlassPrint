@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Composer view for generating printable thermal puzzles (Sudoku, Maze, and Word Search).
 public struct PuzzleEditorView: View {
+    @Environment(\.appLanguage) private var lang
     @Binding private var model: PuzzleEditorModel
     private let paperWidth: PaperWidth
 
@@ -22,6 +23,7 @@ public struct PuzzleEditorView: View {
         let theme: WordSearchTheme
         let customWordsText: String
         let paperWidth: PaperWidth
+        let language: AppLanguage
         let refreshCounter: Int
     }
 
@@ -32,6 +34,7 @@ public struct PuzzleEditorView: View {
             theme: model.theme,
             customWordsText: model.customWordsText,
             paperWidth: paperWidth,
+            language: lang,
             refreshCounter: refreshCounter
         )
     }
@@ -81,7 +84,7 @@ public struct PuzzleEditorView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") {
+                Button(L10n.t(.done, lang)) {
                     isCustomWordsFocused = false
                 }
                 .fontWeight(.semibold)
@@ -93,8 +96,15 @@ public struct PuzzleEditorView: View {
 
     private var puzzleKindCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Puzzle Type")
-                .font(.subheadline.weight(.semibold))
+            Text(
+                L10n.pick(
+                    en: "Puzzle Type",
+                    de: "Rätseltyp",
+                    ru: "Тип головоломки",
+                    language: lang
+                )
+            )
+            .font(.subheadline.weight(.semibold))
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -109,7 +119,7 @@ public struct PuzzleEditorView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: kind.systemImage)
                                     .font(.caption.weight(.semibold))
-                                Text(kind.displayName)
+                                Text(kind.displayName(for: lang))
                                     .font(.subheadline.weight(.medium))
                                     .lineLimit(1)
                             }
@@ -143,13 +153,20 @@ public struct PuzzleEditorView: View {
     // MARK: - Difficulty Card
 
     private var difficultyCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Difficulty")
+        let pickerTitle = L10n.pick(
+            en: "Difficulty",
+            de: "Schwierigkeit",
+            ru: "Сложность",
+            language: lang
+        )
+
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(pickerTitle)
                 .font(.subheadline.weight(.semibold))
 
-            Picker("Difficulty", selection: $model.difficulty) {
+            Picker(pickerTitle, selection: $model.difficulty) {
                 ForEach(PuzzleDifficulty.allCases) { difficulty in
-                    Text(difficulty.displayName).tag(difficulty)
+                    Text(difficulty.displayName(for: lang)).tag(difficulty)
                 }
             }
             .pickerStyle(.segmented)
@@ -169,25 +186,48 @@ public struct PuzzleEditorView: View {
 
     private var wordSearchOptionsCard: some View {
         let customWords = parsedCustomWords
+        let themeWordCount = model.theme.words(for: lang).count
 
         return VStack(alignment: .leading, spacing: 12) {
-            Label("Word Search Options", systemImage: "text.magnifyingglass")
-                .font(.subheadline.weight(.semibold))
+            Label(
+                L10n.pick(
+                    en: "Word Search Options",
+                    de: "Wortsuch-Optionen",
+                    ru: "Настройки поиска слов",
+                    language: lang
+                ),
+                systemImage: "text.magnifyingglass"
+            )
+            .font(.subheadline.weight(.semibold))
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Theme")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                    Text(
+                        L10n.pick(
+                            en: "Theme",
+                            de: "Thema",
+                            ru: "Тема",
+                            language: lang
+                        )
+                    )
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
 
                     Spacer()
 
                     if !customWords.isEmpty {
-                        Text("Overridden by custom words")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
+                        Text(
+                            L10n.pick(
+                                en: "Overridden by custom words",
+                                de: "Durch eigene Wörter ersetzt",
+                                ru: "Заменено своими словами",
+                                language: lang
+                            )
+                        )
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
                     } else {
-                        Text("\(model.theme.words.count) words")
+                        Text(wordCountCaption(themeWordCount))
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -202,7 +242,7 @@ public struct PuzzleEditorView: View {
                                 HapticEngine.impactLight()
                                 model.theme = theme
                             } label: {
-                                Text(theme.displayName)
+                                Text(theme.displayName(for: lang))
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(isSelected ? Color.accentColor : .primary)
                                     .padding(.horizontal, 12)
@@ -236,21 +276,36 @@ public struct PuzzleEditorView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Custom Words (Optional)")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                Text(
+                    L10n.pick(
+                        en: "Custom Words (Optional)",
+                        de: "Eigene Wörter (optional)",
+                        ru: "Свои слова (необязательно)",
+                        language: lang
+                    )
+                )
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
 
                 HStack(spacing: 8) {
-                    TextField("e.g. ESPRESSO, LATTE, MOCHA", text: $model.customWordsText)
-                        .textFieldStyle(.plain)
-                        .font(.subheadline.monospaced())
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .focused($isCustomWordsFocused)
-                        .onSubmit {
-                            isCustomWordsFocused = false
-                        }
+                    TextField(
+                        L10n.pick(
+                            en: "e.g. ESPRESSO, LATTE, MOCHA",
+                            de: "z. B. KAFFEE, KÜCHE, BÄCKER",
+                            ru: "напр. КОФЕ, ЛАТТЕ, МОККО",
+                            language: lang
+                        ),
+                        text: $model.customWordsText
+                    )
+                    .textFieldStyle(.plain)
+                    .font(.subheadline.monospaced())
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($isCustomWordsFocused)
+                    .onSubmit {
+                        isCustomWordsFocused = false
+                    }
 
                     if !model.customWordsText.isEmpty {
                         Button {
@@ -262,7 +317,14 @@ public struct PuzzleEditorView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Clear custom words")
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "Clear custom words",
+                                de: "Eigene Wörter löschen",
+                                ru: "Очистить свои слова",
+                                language: lang
+                            )
+                        )
                     }
                 }
                 .padding(.horizontal, 12)
@@ -279,13 +341,9 @@ public struct PuzzleEditorView: View {
                         )
                 )
 
-                Text(
-                    customWords.isEmpty
-                        ? "Comma-separated. Leave blank to use the \(model.theme.displayName) word list."
-                        : "\(customWords.count) custom \(customWords.count == 1 ? "word" : "words") parsed. Letters are uppercased A–Z automatically."
-                )
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                Text(customWordsHelperCaption(count: customWords.count))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(14)
@@ -297,17 +355,32 @@ public struct PuzzleEditorView: View {
     private var outputOptionsCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: $model.includeSolution) {
-                Label("Include Answer Key", systemImage: "key")
-                    .font(.subheadline.weight(.medium))
+                Label(
+                    L10n.pick(
+                        en: "Include Answer Key",
+                        de: "Lösung beifügen",
+                        ru: "Добавить ответы",
+                        language: lang
+                    ),
+                    systemImage: "key"
+                )
+                .font(.subheadline.weight(.medium))
             }
             .tint(.accentColor)
             .onChange(of: model.includeSolution) { _, _ in
                 HapticEngine.impactLight()
             }
 
-            Text("Prints a tear-off answer key section below the puzzle.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.pick(
+                    en: "Prints a tear-off answer key section below the puzzle.",
+                    de: "Druckt einen abtrennbaren Lösungsteil unter dem Rätsel.",
+                    ru: "Печатает отрывной блок ответов под головоломкой.",
+                    language: lang
+                )
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
         }
         .padding(14)
         .background(cardSurface)
@@ -317,6 +390,9 @@ public struct PuzzleEditorView: View {
 
     private var generateAndStatsCard: some View {
         let stats = puzzleStats
+        let widthUnit = L10n.pick(en: "mm", de: "mm", ru: "мм", language: lang)
+        let columnsUnit = L10n.pick(en: "cols", de: "Sp.", ru: "ст.", language: lang)
+        let linesText = linesCountCaption(stats.lineCount)
 
         return VStack(alignment: .leading, spacing: 10) {
             Button {
@@ -331,8 +407,22 @@ public struct PuzzleEditorView: View {
                         Image(systemName: "arrow.clockwise")
                             .font(.subheadline.weight(.bold))
                     }
-                    Text(isGenerating ? "Generating Puzzle..." : "Generate New Puzzle")
-                        .font(.subheadline.weight(.semibold))
+                    Text(
+                        isGenerating
+                            ? L10n.pick(
+                                en: "Generating Puzzle...",
+                                de: "Rätsel wird erstellt…",
+                                ru: "Создание…",
+                                language: lang
+                            )
+                            : L10n.pick(
+                                en: "Generate New Puzzle",
+                                de: "Neues Rätsel erstellen",
+                                ru: "Новая головоломка",
+                                language: lang
+                            )
+                    )
+                    .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
@@ -344,7 +434,14 @@ public struct PuzzleEditorView: View {
                 .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Generates a fresh puzzle using a new random seed")
+            .accessibilityHint(
+                L10n.pick(
+                    en: "Generates a fresh puzzle using a new random seed",
+                    de: "Erstellt ein neues Rätsel mit einer neuen Zufallszahl",
+                    ru: "Создаёт новую головоломку со случайным номером",
+                    language: lang
+                )
+            )
 
             HStack(spacing: 6) {
                 HStack(spacing: 3) {
@@ -356,7 +453,14 @@ public struct PuzzleEditorView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Seed \(model.currentPuzzle.seed)")
+                .accessibilityLabel(
+                    L10n.pick(
+                        en: "Seed \(model.currentPuzzle.seed)",
+                        de: "Seed \(model.currentPuzzle.seed)",
+                        ru: "Сид \(model.currentPuzzle.seed)",
+                        language: lang
+                    )
+                )
 
                 Text("·")
                     .font(.caption2)
@@ -366,15 +470,16 @@ public struct PuzzleEditorView: View {
                     Image(systemName: stats.fitsPaper ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.caption2)
                         .foregroundStyle(stats.fitsPaper ? .green : .orange)
-                    Text("\(stats.maxColumns)/\(stats.limitColumns) cols (\(paperWidth.millimeterWidth)mm)")
+                    Text("\(stats.maxColumns)/\(stats.limitColumns) \(columnsUnit) (\(paperWidth.millimeterWidth)\(widthUnit))")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(stats.fitsPaper ? Color.secondary : Color.orange)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
 
                 Spacer(minLength: 4)
 
-                Text("\(stats.lineCount) lines")
+                Text(linesText)
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -397,31 +502,141 @@ public struct PuzzleEditorView: View {
     }
 
     private var difficultyHint: String {
+        let mm = paperWidth.millimeterWidth
         switch (model.kind, model.difficulty) {
         case (.sudoku4x4, .easy):
-            return "Quick 4×4 warm-up with 5 open cells."
+            return L10n.pick(
+                en: "Quick 4×4 warm-up with 5 open cells.",
+                de: "Schnelles 4×4-Rätsel mit 5 leeren Feldern.",
+                ru: "Лёгкое 4×4: 5 пустых клеток.",
+                language: lang
+            )
         case (.sudoku4x4, .medium):
-            return "Balanced 4×4 grid with 7 open cells."
+            return L10n.pick(
+                en: "Balanced 4×4 grid with 7 open cells.",
+                de: "Ausgewogenes 4×4-Gitter mit 7 leeren Feldern.",
+                ru: "Сбалансированное 4×4: 7 пустых клеток.",
+                language: lang
+            )
         case (.sudoku4x4, .hard):
-            return "Tricky 4×4 grid with 9 open cells."
+            return L10n.pick(
+                en: "Tricky 4×4 grid with 9 open cells.",
+                de: "Kniffliges 4×4-Gitter mit 9 leeren Feldern.",
+                ru: "Сложное 4×4: 9 пустых клеток.",
+                language: lang
+            )
         case (.sudoku9x9, .easy):
-            return "Relaxed 9×9 board with 34 open cells."
+            return L10n.pick(
+                en: "Relaxed 9×9 board with 34 open cells.",
+                de: "Entspanntes 9×9-Feld mit 34 leeren Feldern.",
+                ru: "Спокойное 9×9: 34 пустые клетки.",
+                language: lang
+            )
         case (.sudoku9x9, .medium):
-            return "Classic 9×9 thermal Sudoku with 46 open cells."
+            return L10n.pick(
+                en: "Classic 9×9 thermal Sudoku with 46 open cells.",
+                de: "Klassisches 9×9-Thermosudoku mit 46 leeren Feldern.",
+                ru: "Классическое 9×9: 46 пустых клеток.",
+                language: lang
+            )
         case (.sudoku9x9, .hard):
-            return "Challenging 9×9 grid with 54 open cells."
+            return L10n.pick(
+                en: "Challenging 9×9 grid with 54 open cells.",
+                de: "Anspruchsvolles 9×9-Feld mit 54 leeren Feldern.",
+                ru: "Сложное 9×9: 54 пустые клетки.",
+                language: lang
+            )
         case (.maze, .easy):
-            return "Shorter winding path from S to E."
+            return L10n.pick(
+                en: "Shorter winding path from S to E.",
+                de: "Kürzerer Weg von S nach E.",
+                ru: "Короткий путь от S к E.",
+                language: lang
+            )
         case (.maze, .medium):
-            return "Balanced twisty corridors sized for \(paperWidth.millimeterWidth)mm paper."
+            return L10n.pick(
+                en: "Balanced twisty corridors sized for \(mm)mm paper.",
+                de: "Ausgewogene Gänge, passend für \(mm)-mm-Papier.",
+                ru: "Сбалансированный лабиринт для бумаги \(mm) мм.",
+                language: lang
+            )
         case (.maze, .hard):
-            return "Denser branching maze with extra dead ends."
+            return L10n.pick(
+                en: "Denser branching maze with extra dead ends.",
+                de: "Dichter verzweigtes Labyrinth mit mehr Sackgassen.",
+                ru: "Сложный лабиринт с большим числом тупиков.",
+                language: lang
+            )
         case (.wordSearch, .easy):
-            return "Words hidden across and down."
+            return L10n.pick(
+                en: "Words hidden across and down.",
+                de: "Wörter waagerecht und senkrecht versteckt.",
+                ru: "Слова по горизонтали и вертикали.",
+                language: lang
+            )
         case (.wordSearch, .medium):
-            return "Words hidden across, down, and diagonally."
+            return L10n.pick(
+                en: "Words hidden across, down, and diagonally.",
+                de: "Wörter waagerecht, senkrecht und diagonal.",
+                ru: "Слова по горизонтали, вертикали и диагонали.",
+                language: lang
+            )
         case (.wordSearch, .hard):
-            return "Words hidden in all 8 directions."
+            return L10n.pick(
+                en: "Words hidden in all 8 directions.",
+                de: "Wörter in allen 8 Richtungen versteckt.",
+                ru: "Слова во всех 8 направлениях.",
+                language: lang
+            )
+        }
+    }
+
+    private func wordCountCaption(_ count: Int) -> String {
+        L10n.pick(
+            en: "\(count) \(count == 1 ? "word" : "words")",
+            de: "\(count) \(count == 1 ? "Wort" : "Wörter")",
+            ru: "\(count) \(russianWordNoun(count))",
+            language: lang
+        )
+    }
+
+    private func customWordsHelperCaption(count: Int) -> String {
+        if count == 0 {
+            let themeName = model.theme.displayName(for: lang)
+            return L10n.pick(
+                en: "Comma-separated. Leave blank to use the \(themeName) word list.",
+                de: "Mit Komma trennen. Leer lassen für das Thema „\(themeName)“.",
+                ru: "Через запятую. Оставьте пустым для темы «\(themeName)».",
+                language: lang
+            )
+        }
+        return L10n.pick(
+            en: "\(count) custom \(count == 1 ? "word" : "words") parsed. Letters are uppercased A–Z automatically.",
+            de: "\(count) \(count == 1 ? "eigenes Wort" : "eigene Wörter") erkannt. Automatisch in A–Z/ÄÖÜ umgewandelt.",
+            ru: "Распознано \(count) \(russianWordNoun(count)). Буквы переводятся в А–Я автоматически.",
+            language: lang
+        )
+    }
+
+    private func linesCountCaption(_ count: Int) -> String {
+        L10n.pick(
+            en: "\(count) \(count == 1 ? "line" : "lines")",
+            de: "\(count) \(count == 1 ? "Zeile" : "Zeilen")",
+            ru: "\(count) стр.",
+            language: lang
+        )
+    }
+
+    private func russianWordNoun(_ count: Int) -> String {
+        let mod100 = abs(count) % 100
+        let mod10 = mod100 % 10
+        if mod100 >= 11 && mod100 <= 14 {
+            return "слов"
+        }
+        switch mod10 {
+        case 1: return "слово"
+        case 2, 3, 4: return "слова"
+        default: return "слов"
         }
     }
 
@@ -454,6 +669,7 @@ public struct PuzzleEditorView: View {
                 && previousKey?.difficulty == key.difficulty
                 && previousKey?.theme == key.theme
                 && previousKey?.paperWidth == key.paperWidth
+                && previousKey?.language == key.language
                 && previousKey?.refreshCounter == key.refreshCounter
 
             if isTypingOnly && !key.customWordsText.isEmpty {
@@ -483,7 +699,8 @@ public struct PuzzleEditorView: View {
                 theme: key.theme,
                 customWords: customWords,
                 paperWidth: key.paperWidth,
-                seed: seedToUse
+                seed: seedToUse,
+                language: key.language
             )
         }.value
 

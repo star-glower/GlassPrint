@@ -30,7 +30,7 @@ private struct LoadedFileResult: Sendable {
     let kind: Kind
 }
 
-private enum FileImportError: LocalizedError, Sendable {
+private enum FileImportError: LocalizedError, Equatable, Sendable {
     case fileTooLarge(limitMB: Int)
     case emptyFile
     case invalidPDF
@@ -38,29 +38,78 @@ private enum FileImportError: LocalizedError, Sendable {
     case unreadableText
 
     var errorDescription: String? {
+        localizedMessage(for: .english)
+    }
+
+    func localizedMessage(for language: AppLanguage) -> String {
         switch self {
         case .fileTooLarge(let limitMB):
-            return "This file exceeds the \(limitMB) MB import limit for thermal printing."
+            return L10n.pick(
+                en: "This file exceeds the \(limitMB) MB import limit for thermal printing.",
+                de: "Diese Datei überschreitet das Importlimit von \(limitMB) MB für den Thermodruck.",
+                ru: "Размер файла превышает лимит \(limitMB) МБ для термопечати.",
+                language: language
+            )
         case .emptyFile:
-            return "The selected file is empty."
+            return L10n.pick(
+                en: "The selected file is empty.",
+                de: "Die ausgewählte Datei ist leer.",
+                ru: "Выбранный файл пуст.",
+                language: language
+            )
         case .invalidPDF:
-            return "The selected PDF could not be opened or has no printable pages."
+            return L10n.pick(
+                en: "The selected PDF could not be opened or has no printable pages.",
+                de: "Das ausgewählte PDF konnte nicht geöffnet werden oder enthält keine druckbaren Seiten.",
+                ru: "Не удалось открыть выбранный PDF или в нём нет страниц для печати.",
+                language: language
+            )
         case .lockedPDF:
-            return "This PDF is password-protected. Unlock it before importing."
+            return L10n.pick(
+                en: "This PDF is password-protected. Unlock it before importing.",
+                de: "Dieses PDF ist passwortgeschützt. Entsperre es vor dem Import.",
+                ru: "Этот PDF защищён паролем. Разблокируйте его перед импортом.",
+                language: language
+            )
         case .unreadableText:
-            return "Could not decode readable text from the selected file."
+            return L10n.pick(
+                en: "Could not decode readable text from the selected file.",
+                de: "Aus der ausgewählten Datei konnte kein lesbarer Text gelesen werden.",
+                ru: "Не удалось распознать читаемый текст из выбранного файла.",
+                language: language
+            )
+        }
+    }
+}
+
+private enum FileImportBannerError: Equatable, Sendable {
+    case fileError(FileImportError)
+    case openFailed(String)
+
+    func message(for language: AppLanguage) -> String {
+        switch self {
+        case .fileError(let error):
+            return error.localizedMessage(for: language)
+        case .openFailed(let detail):
+            return L10n.pick(
+                en: "Could not open file: \(detail)",
+                de: "Datei konnte nicht geöffnet werden: \(detail)",
+                ru: "Не удалось открыть файл: \(detail)",
+                language: language
+            )
         }
     }
 }
 
 public struct FileImportEditorView: View {
+    @Environment(\.appLanguage) private var lang
     @Binding private var model: ImportedFileModel
     private let paperWidth: PaperWidth
 
     @State private var showFileImporter = false
     @State private var isLoadingFile = false
     @State private var isRenderingPreview = false
-    @State private var errorMessage: String?
+    @State private var errorBanner: FileImportBannerError?
     @State private var fileRevision = 0
     @State private var importToken = 0
     @State private var cachedPDFKey: PDFRenderKey?
@@ -125,8 +174,8 @@ public struct FileImportEditorView: View {
         VStack(alignment: .leading, spacing: 14) {
             sourceCard
 
-            if let errorMessage {
-                inlineErrorBanner(errorMessage)
+            if let errorBanner {
+                inlineErrorBanner(errorBanner.message(for: lang))
             }
 
             if hasLoadedFile {
@@ -159,7 +208,7 @@ public struct FileImportEditorView: View {
             HStack(spacing: 10) {
                 Button {
                     HapticEngine.impactLight()
-                    errorMessage = nil
+                    errorBanner = nil
                     showFileImporter = true
                 } label: {
                     HStack(spacing: 6) {
@@ -170,8 +219,15 @@ public struct FileImportEditorView: View {
                         } else {
                             Image(systemName: "doc.badge.plus")
                         }
-                        Text("Choose PDF or Text File")
-                            .font(.subheadline.weight(.semibold))
+                        Text(
+                            L10n.pick(
+                                en: "Choose PDF or Text File",
+                                de: "PDF- oder Textdatei wählen",
+                                ru: "Выбрать PDF или текст",
+                                language: lang
+                            )
+                        )
+                        .font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -187,7 +243,7 @@ public struct FileImportEditorView: View {
                     Button(role: .destructive) {
                         clearImportedFile()
                     } label: {
-                        Label("Clear", systemImage: "trash")
+                        Label(L10n.t(.clear, lang), systemImage: "trash")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.red)
                             .padding(.vertical, 11)
@@ -197,15 +253,29 @@ public struct FileImportEditorView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(isLoadingFile)
-                    .accessibilityLabel("Clear imported file")
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "Clear imported file",
+                            de: "Importierte Datei entfernen",
+                            ru: "Очистить импортированный файл",
+                            language: lang
+                        )
+                    )
                 }
             }
 
             if !hasLoadedFile {
-                Text("Import .pdf, .txt, .md, .rtf, .json, or .csv files straight from Files or iCloud Drive — ideal when Share extensions are unavailable.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    L10n.pick(
+                        en: "Import .pdf, .txt, .md, .rtf, .json, or .csv files straight from Files or iCloud Drive — ideal when Share extensions are unavailable.",
+                        de: "Importiere .pdf-, .txt-, .md-, .rtf-, .json- oder .csv-Dateien direkt aus Dateien oder iCloud Drive — ideal, falls Share-Erweiterungen nicht verfügbar sind.",
+                        ru: "Импортируйте файлы .pdf, .txt, .md, .rtf, .json или .csv напрямую из «Файлов» или iCloud Drive — удобно, если расширения «Поделиться» недоступны.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14)
@@ -231,10 +301,19 @@ public struct FileImportEditorView: View {
                     }
                 }
 
-                Text(model.fileName.isEmpty ? "Imported File" : model.fileName)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                Text(
+                    model.fileName.isEmpty
+                        ? L10n.pick(
+                            en: "Imported File",
+                            de: "Importierte Datei",
+                            ru: "Импортированный файл",
+                            language: lang
+                        )
+                        : model.fileName
+                )
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
 
                 Text(summarySubtitle)
                     .font(.caption)
@@ -279,41 +358,82 @@ public struct FileImportEditorView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("PDF Page Range")
-                    .font(.subheadline.weight(.semibold))
+                Text(
+                    L10n.pick(
+                        en: "PDF Page Range",
+                        de: "PDF-Seitenbereich",
+                        ru: "Диапазон страниц PDF",
+                        language: lang
+                    )
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
                 Text(
                     selectedCount == 1
-                        ? "Page \(clampedStartPage)"
-                        : "Pages \(clampedStartPage)–\(clampedEndPage)"
+                        ? L10n.pick(
+                            en: "Page \(clampedStartPage)",
+                            de: "Seite \(clampedStartPage)",
+                            ru: "Стр. \(clampedStartPage)",
+                            language: lang
+                        )
+                        : L10n.pick(
+                            en: "Pages \(clampedStartPage)–\(clampedEndPage)",
+                            de: "Seiten \(clampedStartPage)–\(clampedEndPage)",
+                            ru: "Стр. \(clampedStartPage)–\(clampedEndPage)",
+                            language: lang
+                        )
                 )
                 .font(.caption.monospacedDigit().weight(.medium))
                 .foregroundStyle(.secondary)
             }
 
             Stepper(
-                "Start Page: \(clampedStartPage)",
+                L10n.pick(
+                    en: "Start Page: \(clampedStartPage)",
+                    de: "Startseite: \(clampedStartPage)",
+                    ru: "Начальная стр.: \(clampedStartPage)",
+                    language: lang
+                ),
                 value: startPageBinding,
                 in: 1...maxSelectablePage
             )
             .font(.subheadline)
 
             Stepper(
-                "End Page: \(clampedEndPage)",
+                L10n.pick(
+                    en: "End Page: \(clampedEndPage)",
+                    de: "Endseite: \(clampedEndPage)",
+                    ru: "Конечная стр.: \(clampedEndPage)",
+                    language: lang
+                ),
                 value: endPageBinding,
                 in: clampedStartPage...maxSelectablePage
             )
             .font(.subheadline)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("Previewing page \(clampedStartPage) of \(max(1, model.pdfPageCount)) at \(paperWidth.dotWidth) dots wide.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    L10n.pick(
+                        en: "Previewing page \(clampedStartPage) of \(max(1, model.pdfPageCount)) at \(paperWidth.dotWidth) dots wide.",
+                        de: "Vorschau von Seite \(clampedStartPage) von \(max(1, model.pdfPageCount)) bei \(paperWidth.dotWidth) Punkten Breite.",
+                        ru: "Предпросмотр стр. \(clampedStartPage) из \(max(1, model.pdfPageCount)) при ширине \(paperWidth.dotWidth) точек.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
                 if model.pdfPageCount > maxPrintablePDFPages {
-                    Text("Direct printing is capped at the first \(maxPrintablePDFPages) pages to protect the printer buffer.")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                    Text(
+                        L10n.pick(
+                            en: "Direct printing is capped at the first \(maxPrintablePDFPages) pages to protect the printer buffer.",
+                            de: "Der Direktdruck ist auf die ersten \(maxPrintablePDFPages) Seiten begrenzt, um den Druckerpuffer zu schützen.",
+                            ru: "Прямая печать ограничена первыми \(maxPrintablePDFPages) страницами для защиты буфера принтера.",
+                            language: lang
+                        )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
                 }
             }
         }
@@ -323,8 +443,15 @@ public struct FileImportEditorView: View {
 
     private var pdfDitheringCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Dithering Algorithm")
-                .font(.subheadline.weight(.semibold))
+            Text(
+                L10n.pick(
+                    en: "Dithering Algorithm",
+                    de: "Rasterungsverfahren",
+                    ru: "Алгоритм дизеринга",
+                    language: lang
+                )
+            )
+            .font(.subheadline.weight(.semibold))
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -335,7 +462,7 @@ public struct FileImportEditorView: View {
                             HapticEngine.impactLight()
                             model.dithering = algorithm
                         } label: {
-                            Text(algorithm.displayName)
+                            Text(algorithm.displayName(for: lang))
                                 .font(.caption.weight(isSelected ? .semibold : .medium))
                                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                                 .padding(.horizontal, 12)
@@ -360,7 +487,7 @@ public struct FileImportEditorView: View {
                 .padding(.vertical, 2)
             }
 
-            Text(ditheringHint(for: model.dithering))
+            Text(ditheringHint(for: model.dithering, language: lang))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -371,20 +498,43 @@ public struct FileImportEditorView: View {
 
     private var textOptionsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Text Print Options")
-                .font(.subheadline.weight(.semibold))
+            Text(
+                L10n.pick(
+                    en: "Text Print Options",
+                    de: "Textdruck-Optionen",
+                    ru: "Параметры печати текста",
+                    language: lang
+                )
+            )
+            .font(.subheadline.weight(.semibold))
 
             Toggle(isOn: $model.includeHeader) {
-                Label("Print Filename Header", systemImage: "text.badge.star")
-                    .font(.subheadline)
+                Label(
+                    L10n.pick(
+                        en: "Print Filename Header",
+                        de: "Dateinamen als Kopfzeile drucken",
+                        ru: "Печатать имя файла в заголовке",
+                        language: lang
+                    ),
+                    systemImage: "text.badge.star"
+                )
+                .font(.subheadline)
             }
             .onChange(of: model.includeHeader) { _, _ in
                 HapticEngine.impactLight()
             }
 
             Toggle(isOn: $model.includeTimestamp) {
-                Label("Include Timestamp", systemImage: "clock")
-                    .font(.subheadline)
+                Label(
+                    L10n.pick(
+                        en: "Include Timestamp",
+                        de: "Zeitstempel einfügen",
+                        ru: "Добавить дату и время",
+                        language: lang
+                    ),
+                    systemImage: "clock"
+                )
+                .font(.subheadline)
             }
             .onChange(of: model.includeTimestamp) { _, _ in
                 HapticEngine.impactLight()
@@ -392,15 +542,29 @@ public struct FileImportEditorView: View {
 
             Divider()
 
-            Text("Wraps to \(paperWidth.charactersPerLineFontA) columns/line on \(paperWidth.millimeterWidth)mm paper (Font A).")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.pick(
+                    en: "Wraps to \(paperWidth.charactersPerLineFontA) columns/line on \(paperWidth.millimeterWidth)mm paper (Font A).",
+                    de: "Umbruch bei \(paperWidth.charactersPerLineFontA) Zeichen/Zeile auf \(paperWidth.millimeterWidth)mm Papier (Schrift A).",
+                    ru: "Перенос по \(paperWidth.charactersPerLineFontA) симв./строку на бумаге \(paperWidth.millimeterWidth) мм (Шрифт A).",
+                    language: lang
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
 
             if !model.textContent.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("EXCERPT")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    Text(
+                        L10n.pick(
+                            en: "EXCERPT",
+                            de: "AUSZUG",
+                            ru: "ФРАГМЕНТ",
+                            language: lang
+                        )
+                    )
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
 
                     Text(textExcerpt)
                         .font(.system(.caption, design: .monospaced))
@@ -481,9 +645,9 @@ public struct FileImportEditorView: View {
         case .pdf:
             return "PDF"
         case .text:
-            return "TEXT"
+            return L10n.pick(en: "TEXT", de: "TEXT", ru: "ТЕКСТ", language: lang)
         case nil:
-            return "FILE"
+            return L10n.pick(en: "FILE", de: "DATEI", ru: "ФАЙЛ", language: lang)
         }
     }
 
@@ -502,15 +666,39 @@ public struct FileImportEditorView: View {
         switch model.kind {
         case .pdf:
             let total = max(0, model.pdfPageCount)
-            let pageWord = total == 1 ? "page" : "pages"
-            return "\(total) \(pageWord) • Printing \(clampedStartPage)–\(clampedEndPage) • \(model.dithering.displayName)"
+            let algoName = model.dithering.displayName(for: lang)
+            return L10n.pick(
+                en: "\(total) \(total == 1 ? "page" : "pages") • Printing \(clampedStartPage)–\(clampedEndPage) • \(algoName)",
+                de: "\(total) \(total == 1 ? "Seite" : "Seiten") • Drucke \(clampedStartPage)–\(clampedEndPage) • \(algoName)",
+                ru: "\(total) \(russianPlural(total, one: "страница", few: "страницы", many: "страниц")) • Печать \(clampedStartPage)–\(clampedEndPage) • \(algoName)",
+                language: lang
+            )
         case .text:
             let stats = textStatistics(for: model.textContent)
-            let lineWord = stats.lines == 1 ? "line" : "lines"
-            let charWord = stats.characters == 1 ? "char" : "chars"
-            return "\(stats.lines) \(lineWord) • \(stats.characters) \(charWord)"
+            return L10n.pick(
+                en: "\(stats.lines) \(stats.lines == 1 ? "line" : "lines") • \(stats.characters) \(stats.characters == 1 ? "char" : "chars")",
+                de: "\(stats.lines) \(stats.lines == 1 ? "Zeile" : "Zeilen") • \(stats.characters) Zeichen",
+                ru: "\(stats.lines) \(russianPlural(stats.lines, one: "строка", few: "строки", many: "строк")) • \(stats.characters) \(russianPlural(stats.characters, one: "символ", few: "символа", many: "символов"))",
+                language: lang
+            )
         case nil:
             return ""
+        }
+    }
+
+    private func russianPlural(_ count: Int, one: String, few: String, many: String) -> String {
+        let absCount = abs(count)
+        let mod100 = absCount % 100
+        if (11...14).contains(mod100) {
+            return many
+        }
+        switch absCount % 10 {
+        case 1:
+            return one
+        case 2...4:
+            return few
+        default:
+            return many
         }
     }
 
@@ -525,18 +713,43 @@ public struct FileImportEditorView: View {
         return (lines, text.count)
     }
 
-    private func ditheringHint(for algorithm: DitheringAlgorithm) -> String {
+    private func ditheringHint(for algorithm: DitheringAlgorithm, language: AppLanguage) -> String {
         switch algorithm {
         case .threshold:
-            return "Crisp black-and-white cutoff — best for clean PDF text, forms, and invoices."
+            return L10n.pick(
+                en: "Crisp black-and-white cutoff — best for clean PDF text, forms, and invoices.",
+                de: "Scharfer Schwarz-Weiß-Schwellenwert — ideal für PDF-Text, Formulare und Rechnungen.",
+                ru: "Чёткий чёрно-белый порог — лучше всего для текста, бланков и счетов в PDF.",
+                language: language
+            )
         case .atkinson:
-            return "High-contrast thermal halftone ideal for mixed documents, badges, and line art."
+            return L10n.pick(
+                en: "High-contrast thermal halftone ideal for mixed documents, badges, and line art.",
+                de: "Kontrastreiches Thermoraster — ideal für gemischte Dokumente, Ausweise und Strichgrafiken.",
+                ru: "Контрастный терморастр — отлично подходит для смешанных документов, бейджей и графики.",
+                language: language
+            )
         case .floydSteinberg:
-            return "Smooth error diffusion suited for scanned photos and shaded PDF graphics."
+            return L10n.pick(
+                en: "Smooth error diffusion suited for scanned photos and shaded PDF graphics.",
+                de: "Weiche Fehlerdiffusion — geeignet für gescannte Fotos und schattierte PDF-Grafiken.",
+                ru: "Плавное рассеивание ошибок — для отсканированных фото и графики с полутонами.",
+                language: language
+            )
         case .bayer4x4:
-            return "Classic ordered halftone grid with fast, crisp retro texture."
+            return L10n.pick(
+                en: "Classic ordered halftone grid with fast, crisp retro texture.",
+                de: "Klassisches geordnetes Raster mit schneller, klarer Retro-Textur.",
+                ru: "Классическая упорядоченная сетка с быстрой и чёткой ретро-текстурой.",
+                language: language
+            )
         case .sierraLite:
-            return "Light, clean error diffusion balancing smooth shading with sharp text edges."
+            return L10n.pick(
+                en: "Light, clean error diffusion balancing smooth shading with sharp text edges.",
+                de: "Leichte, saubere Fehlerdiffusion mit guter Balance aus Graustufen und scharfer Schrift.",
+                ru: "Лёгкое рассеивание ошибок: баланс плавных теней и чётких краёв текста.",
+                language: language
+            )
         }
     }
 
@@ -554,14 +767,14 @@ public struct FileImportEditorView: View {
             if nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError {
                 return
             }
-            errorMessage = "Could not open file: \(error.localizedDescription)"
+            errorBanner = .openFailed(error.localizedDescription)
             HapticEngine.error()
         }
     }
 
     private func importFile(from url: URL) async {
         isLoadingFile = true
-        errorMessage = nil
+        errorBanner = nil
         importToken += 1
         let expectedToken = importToken
 
@@ -615,7 +828,11 @@ public struct FileImportEditorView: View {
         } catch {
             guard expectedToken == importToken else { return }
             isLoadingFile = false
-            errorMessage = error.localizedDescription
+            if let fileError = error as? FileImportError {
+                errorBanner = .fileError(fileError)
+            } else {
+                errorBanner = .openFailed(error.localizedDescription)
+            }
             HapticEngine.error()
         }
     }
@@ -626,7 +843,7 @@ public struct FileImportEditorView: View {
         fileRevision += 1
         cachedPDFKey = nil
         cachedPDFGrayscale = nil
-        errorMessage = nil
+        errorBanner = nil
         isLoadingFile = false
         isRenderingPreview = false
         model.kind = nil

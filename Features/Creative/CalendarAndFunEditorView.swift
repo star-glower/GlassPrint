@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct CalendarAndFunEditorView: View {
+    @Environment(\.appLanguage) private var lang
     @Binding private var model: CalendarFunEditorModel
     @State private var subtotalText: String
     @State private var participantsText: String
@@ -30,13 +31,10 @@ public struct CalendarAndFunEditorView: View {
     }()
 
     @MainActor
-    private static let shortDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = .current
-        formatter.setLocalizedDateFormatFromTemplate("MMMd")
-        return formatter
-    }()
+    private static var monthFormatters: [AppLanguage: DateFormatter] = [:]
+
+    @MainActor
+    private static var shortDateFormatters: [AppLanguage: DateFormatter] = [:]
 
     public init(model: Binding<CalendarFunEditorModel>) {
         self._model = model
@@ -78,7 +76,7 @@ public struct CalendarAndFunEditorView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") {
+                Button(L10n.t(.done, lang)) {
                     focusedField = nil
                 }
                 .fontWeight(.semibold)
@@ -90,7 +88,7 @@ public struct CalendarAndFunEditorView: View {
 
     private var kindSelectorCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Format")
+            Text(L10n.pick(en: "Format", de: "Format", ru: "Формат", language: lang))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
@@ -108,7 +106,7 @@ public struct CalendarAndFunEditorView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: kind.systemImage)
                                     .font(.caption.weight(.semibold))
-                                Text(shortLabel(for: kind))
+                                Text(kind.displayName(for: lang))
                                     .font(.subheadline.weight(.semibold))
                                     .lineLimit(1)
                             }
@@ -144,10 +142,13 @@ public struct CalendarAndFunEditorView: View {
     private var monthCalendarCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Month Calendar", systemImage: "calendar")
-                    .font(.subheadline.weight(.semibold))
+                Label(
+                    L10n.pick(en: "Month Calendar", de: "Monatskalender", ru: "Календарь на месяц", language: lang),
+                    systemImage: "calendar"
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
-                Button("Today") {
+                Button(L10n.pick(en: "Today", de: "Heute", ru: "Сегодня", language: lang)) {
                     HapticEngine.impactLight()
                     let now = Self.gregorianCalendar.dateComponents([.year, .month], from: Date())
                     if let year = now.year {
@@ -167,27 +168,30 @@ public struct CalendarAndFunEditorView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Calendar Title")
+                Text(L10n.pick(en: "Calendar Title", de: "Kalendertitel", ru: "Название календаря", language: lang))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                TextField("e.g. Studio Schedule", text: $model.calendarTitle)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($focusedField, equals: .calendarTitle)
-                    .submitLabel(.done)
+                TextField(
+                    L10n.pick(en: "e.g. Studio Schedule", de: "z. B. Studioplan", ru: "напр. План студии", language: lang),
+                    text: $model.calendarTitle
+                )
+                .textFieldStyle(.roundedBorder)
+                .focused($focusedField, equals: .calendarTitle)
+                .submitLabel(.done)
             }
 
             VStack(spacing: 10) {
                 HStack(spacing: 12) {
                     stepperArrowButton(
                         systemImage: "chevron.left",
-                        accessibilityLabel: "Previous month",
+                        accessibilityLabel: L10n.pick(en: "Previous month", de: "Vorheriger Monat", ru: "Предыдущий месяц", language: lang),
                         isEnabled: model.year > Self.yearRange.lowerBound || clampedMonth > 1
                     ) {
                         stepMonth(by: -1)
                     }
 
                     VStack(spacing: 2) {
-                        Text(monthName(for: clampedMonth))
+                        Text(monthName(for: clampedMonth, language: lang))
                             .font(.headline.weight(.bold))
                         Text(verbatim: "\(model.year)")
                             .font(.caption.monospacedDigit().weight(.medium))
@@ -197,7 +201,7 @@ public struct CalendarAndFunEditorView: View {
 
                     stepperArrowButton(
                         systemImage: "chevron.right",
-                        accessibilityLabel: "Next month",
+                        accessibilityLabel: L10n.pick(en: "Next month", de: "Nächster Monat", ru: "Следующий месяц", language: lang),
                         isEnabled: model.year < Self.yearRange.upperBound || clampedMonth < 12
                     ) {
                         stepMonth(by: 1)
@@ -211,9 +215,12 @@ public struct CalendarAndFunEditorView: View {
                 )
 
                 HStack(spacing: 12) {
-                    Label("Year", systemImage: "calendar.badge.clock")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
+                    Label(
+                        L10n.pick(en: "Year", de: "Jahr", ru: "Год", language: lang),
+                        systemImage: "calendar.badge.clock"
+                    )
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
 
                     Spacer()
 
@@ -231,8 +238,11 @@ public struct CalendarAndFunEditorView: View {
             Divider()
 
             Toggle(isOn: $model.includeNotesLines) {
-                Label("Include Notes Lines", systemImage: "line.3.horizontal")
-                    .font(.subheadline.weight(.medium))
+                Label(
+                    L10n.pick(en: "Include Notes Lines", de: "Notizzeilen einfügen", ru: "Строки для заметок", language: lang),
+                    systemImage: "line.3.horizontal"
+                )
+                .font(.subheadline.weight(.medium))
             }
             .tint(.accentColor)
             .onChange(of: model.includeNotesLines) { _, _ in
@@ -247,37 +257,59 @@ public struct CalendarAndFunEditorView: View {
 
     private var weeklyPlannerCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Weekly Planner", systemImage: "checklist")
-                .font(.subheadline.weight(.semibold))
+            Label(
+                L10n.pick(en: "Weekly Planner", de: "Wochenplaner", ru: "План недели", language: lang),
+                systemImage: "checklist"
+            )
+            .font(.subheadline.weight(.semibold))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Week Title")
+                Text(L10n.pick(en: "Week Title", de: "Wochentitel", ru: "Название недели", language: lang))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                TextField("e.g. Week of Dec 21", text: $model.weekTitle)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($focusedField, equals: .weekTitle)
-                    .submitLabel(.done)
+                TextField(
+                    L10n.pick(en: "e.g. Week of Dec 21", de: "z. B. Woche ab 21. Dez.", ru: "напр. Неделя с 21 дек.", language: lang),
+                    text: $model.weekTitle
+                )
+                .textFieldStyle(.roundedBorder)
+                .focused($focusedField, equals: .weekTitle)
+                .submitLabel(.done)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Quick Presets")
+                Text(L10n.pick(en: "Quick Presets", de: "Schnellwahl", ru: "Быстрый выбор", language: lang))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        weeklyPresetChip(label: "This Week", title: weekTitlePreset(weeksFromNow: 0))
-                        weeklyPresetChip(label: "Next Week", title: weekTitlePreset(weeksFromNow: 1))
-                        weeklyPresetChip(label: "Sprint Plan", title: "Sprint Plan")
+                        weeklyPresetChip(
+                            label: L10n.pick(en: "This Week", de: "Diese Woche", ru: "Эта неделя", language: lang),
+                            title: weekTitlePreset(weeksFromNow: 0, language: lang)
+                        )
+                        weeklyPresetChip(
+                            label: L10n.pick(en: "Next Week", de: "Nächste Woche", ru: "След. неделя", language: lang),
+                            title: weekTitlePreset(weeksFromNow: 1, language: lang)
+                        )
+                        weeklyPresetChip(
+                            label: L10n.pick(en: "Sprint Plan", de: "Sprintplan", ru: "Спринт-план", language: lang),
+                            title: L10n.pick(en: "Sprint Plan", de: "Sprintplan", ru: "Спринт-план", language: lang)
+                        )
                     }
                     .padding(.vertical, 1)
                 }
             }
 
-            Text("Prints Monday–Sunday checklist rows with open writing space for pen notes.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.pick(
+                    en: "Prints Monday–Sunday checklist rows with open writing space for pen notes.",
+                    de: "Druckt Checklistenzeilen von Montag bis Sonntag mit Platz für handschriftliche Notizen.",
+                    ru: "Печатает чеклист с понедельника по воскресенье и место для записей от руки.",
+                    language: lang
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(14)
         .background(cardSurface)
@@ -318,24 +350,30 @@ public struct CalendarAndFunEditorView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Bill Details", systemImage: "dollarsign.circle")
-                    .font(.subheadline.weight(.semibold))
+                Label(
+                    L10n.pick(en: "Bill Details", de: "Rechnungsdetails", ru: "Детали счёта", language: lang),
+                    systemImage: "dollarsign.circle"
+                )
+                .font(.subheadline.weight(.semibold))
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Title")
+                    Text(L10n.pick(en: "Title", de: "Titel", ru: "Название", language: lang))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                    TextField("e.g. Dinner Split", text: $model.billSplit.title)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($focusedField, equals: .billTitle)
-                        .submitLabel(.next)
-                        .onSubmit {
-                            focusedField = .subtotal
-                        }
+                    TextField(
+                        L10n.pick(en: "e.g. Dinner Split", de: "z. B. Abendessen", ru: "напр. Ужин", language: lang),
+                        text: $model.billSplit.title
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focusedField, equals: .billTitle)
+                    .submitLabel(.next)
+                    .onSubmit {
+                        focusedField = .subtotal
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Subtotal")
+                    Text(L10n.pick(en: "Subtotal", de: "Zwischensumme", ru: "Подытог", language: lang))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                     HStack(spacing: 6) {
@@ -360,7 +398,7 @@ public struct CalendarAndFunEditorView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Tip")
+                        Text(L10n.pick(en: "Tip", de: "Trinkgeld", ru: "Чаевые", language: lang))
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -394,8 +432,11 @@ public struct CalendarAndFunEditorView: View {
                 }
 
                 HStack {
-                    Label("People", systemImage: "person.2")
-                        .font(.subheadline.weight(.medium))
+                    Label(
+                        L10n.pick(en: "People", de: "Personen", ru: "Человек", language: lang),
+                        systemImage: "person.2"
+                    )
+                    .font(.subheadline.weight(.medium))
                     Spacer()
                     Stepper(value: $model.billSplit.peopleCount, in: Self.peopleRange) {
                         Text("\(model.billSplit.peopleCount)")
@@ -413,23 +454,36 @@ public struct CalendarAndFunEditorView: View {
 
             // Live Breakdown Card
             VStack(alignment: .leading, spacing: 10) {
-                Text("Live Breakdown")
+                Text(L10n.pick(en: "Live Breakdown", de: "Live-Aufteilung", ru: "Расчёт", language: lang))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
 
-                breakdownRow(label: "Subtotal", value: formatCurrency(breakdown.subtotal), emphasized: false)
                 breakdownRow(
-                    label: "Tip (\(Int(model.billSplit.tipPercent.rounded()))%)",
+                    label: L10n.pick(en: "Subtotal", de: "Zwischensumme", ru: "Подытог", language: lang),
+                    value: formatCurrency(breakdown.subtotal),
+                    emphasized: false
+                )
+                breakdownRow(
+                    label: L10n.pick(
+                        en: "Tip (\(Int(model.billSplit.tipPercent.rounded()))%)",
+                        de: "Trinkgeld (\(Int(model.billSplit.tipPercent.rounded())) %)",
+                        ru: "Чаевые (\(Int(model.billSplit.tipPercent.rounded()))%)",
+                        language: lang
+                    ),
                     value: formatCurrency(breakdown.tipAmount),
                     emphasized: false
                 )
-                breakdownRow(label: "Total", value: formatCurrency(breakdown.total), emphasized: false)
+                breakdownRow(
+                    label: L10n.pick(en: "Total", de: "Gesamt", ru: "Итого", language: lang),
+                    value: formatCurrency(breakdown.total),
+                    emphasized: false
+                )
 
                 Divider()
 
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Per Person")
+                    Text(L10n.pick(en: "Per Person", de: "Pro Person", ru: "С человека", language: lang))
                         .font(.subheadline.weight(.semibold))
                     Spacer()
                     Text(formatCurrency(breakdown.perPerson))
@@ -442,20 +496,38 @@ public struct CalendarAndFunEditorView: View {
 
             // Participants & Randomizer Card
             VStack(alignment: .leading, spacing: 12) {
-                Label("Who Pays?", systemImage: "dice")
-                    .font(.subheadline.weight(.semibold))
+                Label(
+                    L10n.pick(en: "Who Pays?", de: "Wer zahlt?", ru: "Кто платит?", language: lang),
+                    systemImage: "dice"
+                )
+                .font(.subheadline.weight(.semibold))
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Participant Names (optional, comma-separated)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    TextField("Alex, Sam, Jordan, Taylor", text: $participantsText)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($focusedField, equals: .participants)
-                        .submitLabel(.done)
-                        .onChange(of: participantsText) { _, newValue in
-                            model.billSplit.participantNames = Self.parseParticipants(newValue)
-                        }
+                    Text(
+                        L10n.pick(
+                            en: "Participant Names (optional, comma-separated)",
+                            de: "Namen (optional, kommagetrennt)",
+                            ru: "Имена участников (необязательно, через запятую)",
+                            language: lang
+                        )
+                    )
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    TextField(
+                        L10n.pick(
+                            en: "Alex, Sam, Jordan, Taylor",
+                            de: "Anna, Lukas, Mia, Jonas",
+                            ru: "Аня, Максим, Лена, Дима",
+                            language: lang
+                        ),
+                        text: $participantsText
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focusedField, equals: .participants)
+                    .submitLabel(.done)
+                    .onChange(of: participantsText) { _, newValue in
+                        model.billSplit.participantNames = Self.parseParticipants(newValue)
+                    }
                 }
 
                 if !model.billSplit.pickedPayerName.isEmpty {
@@ -463,7 +535,7 @@ public struct CalendarAndFunEditorView: View {
                         Image(systemName: "sparkles")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.orange)
-                        Text("Lucky payer:")
+                        Text(L10n.pick(en: "Lucky payer:", de: "Es zahlt:", ru: "Платит:", language: lang))
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                         Text(model.billSplit.pickedPayerName)
@@ -480,7 +552,14 @@ public struct CalendarAndFunEditorView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Clear picked payer")
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "Clear picked payer",
+                                de: "Ausgewählten Zahler löschen",
+                                ru: "Сбросить выбранного",
+                                language: lang
+                            )
+                        )
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
@@ -495,7 +574,7 @@ public struct CalendarAndFunEditorView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "die.face.5.fill")
-                        Text("Pick Who Pays!")
+                        Text(L10n.pick(en: "Pick Who Pays!", de: "Wer zahlt?", ru: "Кто платит?", language: lang))
                             .fontWeight(.semibold)
                     }
                     .font(.subheadline)
@@ -534,8 +613,11 @@ public struct CalendarAndFunEditorView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Fortune Slip", systemImage: "sparkles")
-                    .font(.subheadline.weight(.semibold))
+                Label(
+                    L10n.pick(en: "Fortune Slip", de: "Glückszettel", ru: "Предсказание", language: lang),
+                    systemImage: "sparkles"
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
                 if !fortune.mood.isEmpty {
                     Text(fortune.mood)
@@ -567,7 +649,7 @@ public struct CalendarAndFunEditorView: View {
             )
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Lucky Numbers")
+                Text(L10n.pick(en: "Lucky Numbers", de: "Glückszahlen", ru: "Счастливые числа", language: lang))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -595,7 +677,7 @@ public struct CalendarAndFunEditorView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                    Text("New Fortune")
+                    Text(L10n.pick(en: "New Fortune", de: "Neuer Spruch", ru: "Новое предсказание", language: lang))
                         .fontWeight(.semibold)
                 }
                 .font(.subheadline)
@@ -655,19 +737,42 @@ public struct CalendarAndFunEditorView: View {
         Self.currencyFormatter.currencySymbol ?? "$"
     }
 
-    private func shortLabel(for kind: CalendarFunKind) -> String {
-        switch kind {
-        case .monthCalendar: "Month"
-        case .weeklyPlanner: "Weekly"
-        case .billSplitter: "Split Bill"
-        case .fortuneSlip: "Fortune"
+    @MainActor
+    private static func monthFormatter(for language: AppLanguage) -> DateFormatter {
+        if let existing = monthFormatters[language] {
+            return existing
         }
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: language.localeIdentifier)
+        formatter.dateFormat = "LLLL"
+        monthFormatters[language] = formatter
+        return formatter
     }
 
-    private func monthName(for month: Int) -> String {
-        let symbols = Self.gregorianCalendar.monthSymbols
-        let index = min(max(month - 1, 0), symbols.count - 1)
-        return symbols[index]
+    @MainActor
+    private static func shortDateFormatter(for language: AppLanguage) -> DateFormatter {
+        if let existing = shortDateFormatters[language] {
+            return existing
+        }
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: language.localeIdentifier)
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        shortDateFormatters[language] = formatter
+        return formatter
+    }
+
+    private func monthName(for month: Int, language: AppLanguage) -> String {
+        var components = DateComponents()
+        components.year = model.year
+        components.month = min(max(month, 1), 12)
+        components.day = 15
+        components.hour = 12
+        let date = Self.gregorianCalendar.date(from: components) ?? Date()
+        return Self.monthFormatter(for: language)
+            .string(from: date)
+            .capitalized(with: Locale(identifier: language.localeIdentifier))
     }
 
     private func stepMonth(by delta: Int) {
@@ -692,12 +797,17 @@ public struct CalendarAndFunEditorView: View {
         model.year = nextYear
     }
 
-    private func weekTitlePreset(weeksFromNow: Int) -> String {
+    private func weekTitlePreset(weeksFromNow: Int, language: AppLanguage) -> String {
         let baseDate = Self.gregorianCalendar.date(byAdding: .day, value: weeksFromNow * 7, to: Date()) ?? Date()
         let components = Self.gregorianCalendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: baseDate)
         let startOfWeek = Self.gregorianCalendar.date(from: components) ?? baseDate
-        let label = Self.shortDateFormatter.string(from: startOfWeek)
-        return "Week of \(label)"
+        let label = Self.shortDateFormatter(for: language).string(from: startOfWeek)
+        return L10n.pick(
+            en: "Week of \(label)",
+            de: "Woche ab \(label)",
+            ru: "Неделя с \(label)",
+            language: language
+        )
     }
 
     private func pickRandomPayer() {
@@ -709,9 +819,10 @@ public struct CalendarAndFunEditorView: View {
 
         if names.isEmpty {
             let count = max(1, model.billSplit.peopleCount)
-            let guests = (1...count).map { "Guest \($0)" }
+            let guestPrefix = L10n.pick(en: "Guest", de: "Gast", ru: "Гость", language: lang)
+            let guests = (1...count).map { "\(guestPrefix) \($0)" }
             let pool = count > 1 ? guests.filter { $0 != model.billSplit.pickedPayerName } : guests
-            model.billSplit.pickedPayerName = pool.randomElement() ?? "Guest 1"
+            model.billSplit.pickedPayerName = pool.randomElement() ?? "\(guestPrefix) 1"
             return
         }
 
@@ -727,10 +838,10 @@ public struct CalendarAndFunEditorView: View {
     private func drawNewFortune() {
         HapticEngine.impactLight()
         let previousQuote = model.currentFortune.quote
-        var candidate = ThermalCalendarEngine.randomFortune()
+        var candidate = ThermalCalendarEngine.randomFortune(language: lang)
         var attempts = 0
         while candidate.quote == previousQuote && attempts < 4 {
-            candidate = ThermalCalendarEngine.randomFortune()
+            candidate = ThermalCalendarEngine.randomFortune(language: lang)
             attempts += 1
         }
         model.currentFortune = candidate

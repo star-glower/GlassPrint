@@ -14,17 +14,21 @@ public enum StudioMode: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 
     public var title: String {
+        title(for: .english)
+    }
+
+    public func title(for language: AppLanguage) -> String {
         switch self {
         case .note:
-            return "Note"
+            return L10n.t(.modeNote, language)
         case .photo:
-            return "Photo"
+            return L10n.t(.modePhoto, language)
         case .qrLabel:
-            return "QR/Label"
+            return L10n.t(.modeQRLabel, language)
         case .templates:
-            return "Templates"
+            return L10n.t(.modeTemplates, language)
         case .creative:
-            return "Creative"
+            return L10n.t(.modeCreative, language)
         }
     }
 
@@ -54,17 +58,21 @@ public enum CreativeTool: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 
     public var title: String {
+        title(for: .english)
+    }
+
+    public func title(for language: AppLanguage) -> String {
         switch self {
         case .draw:
-            return "Draw"
+            return L10n.t(.toolDraw, language)
         case .banner:
-            return "Banner"
+            return L10n.t(.toolBanner, language)
         case .puzzle:
-            return "Puzzles"
+            return L10n.t(.toolPuzzles, language)
         case .calendarFun:
-            return "Calendar"
+            return L10n.t(.toolCalendar, language)
         case .fileImport:
-            return "Files"
+            return L10n.t(.toolFiles, language)
         }
     }
 
@@ -112,6 +120,53 @@ public struct QuickNoteModel: Equatable, Sendable {
     Tax: $1.44
     Total: $19.44
     """
+
+    public static func defaultNote(for language: AppLanguage) -> QuickNoteModel {
+        switch language {
+        case .english:
+            return QuickNoteModel(
+                title: "Studio Checklist",
+                body: defaultBody,
+                includeTimestamp: true
+            )
+        case .german:
+            return QuickNoteModel(
+                title: "Studio-Checkliste",
+                body: """
+                # Morgen-Check
+                - [x] TM-m30 Papierrolle prüfen
+                - [ ] Bon-Layout entwerfen
+                - [ ] Atkinson-Rasterung testen
+                ---
+                - Natives ESC/POS-Drucken
+                - Keine proprietären SDKs
+                ---
+                Zwischensumme: 18,00 €
+                MwSt.: 1,44 €
+                Gesamt: 19,44 €
+                """,
+                includeTimestamp: true
+            )
+        case .russian:
+            return QuickNoteModel(
+                title: "Чек-лист студии",
+                body: """
+                # Утренняя проверка
+                - [x] Проверить рулон TM-m30
+                - [ ] Набросать макет чека
+                - [ ] Проверить дизеринг Аткинсона
+                ---
+                - Прямая печать ESC/POS
+                - Без проприетарных SDK
+                ---
+                Подытог: 1800 ₽
+                Скидка: 150 ₽
+                Итого: 1650 ₽
+                """,
+                includeTimestamp: true
+            )
+        }
+    }
 }
 
 public struct PhotoPrintModel: Equatable, Sendable {
@@ -171,17 +226,21 @@ public struct QRLabelModel: Equatable, Sendable {
         public var id: String { rawValue }
 
         public var title: String {
+            title(for: .english)
+        }
+
+        public func title(for language: AppLanguage) -> String {
             switch self {
             case .wifi:
-                return "Wi-Fi"
+                return L10n.pick(en: "Wi-Fi", de: "WLAN", ru: "Wi-Fi", language: language)
             case .url:
-                return "URL"
+                return L10n.pick(en: "URL", de: "URL", ru: "URL", language: language)
             case .text:
-                return "Text"
+                return L10n.pick(en: "Text", de: "Text", ru: "Текст", language: language)
             case .vcard:
-                return "Contact"
+                return L10n.pick(en: "Contact", de: "Kontakt", ru: "Контакт", language: language)
             case .barcode:
-                return "Barcode"
+                return L10n.pick(en: "Barcode", de: "Barcode", ru: "Штрихкод", language: language)
             }
         }
 
@@ -290,6 +349,35 @@ public struct QRLabelModel: Equatable, Sendable {
         let trimmed = barcodePayload.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
+
+    public static func defaultModel(for language: AppLanguage) -> QRLabelModel {
+        switch language {
+        case .english:
+            return QRLabelModel()
+        case .german:
+            return QRLabelModel(
+                headline: "GÄSTE-WLAN",
+                subtitle: "Scannen zum Verbinden",
+                wifiSSID: "GlassPrint-Gast",
+                wifiPassword: "thermal2026",
+                vcardName: "Anna Müller",
+                vcardOrg: "GlassPrint Studio",
+                vcardEmail: "hallo@glassprint.local",
+                footer: "Willkommen!"
+            )
+        case .russian:
+            return QRLabelModel(
+                headline: "ГОСТЕВОЙ WI-FI",
+                subtitle: "Сканируйте для входа",
+                wifiSSID: "GlassPrint-Guest",
+                wifiPassword: "thermal2026",
+                vcardName: "Алексей Смирнов",
+                vcardOrg: "Студия GlassPrint",
+                vcardEmail: "hello@glassprint.local",
+                footer: "Добро пожаловать!"
+            )
+        }
+    }
 }
 
 public struct DrawingPrintModel: Equatable, Sendable {
@@ -311,6 +399,17 @@ public struct DrawingPrintModel: Equatable, Sendable {
         lhs.title == rhs.title
             && lhs.renderedBitmap == rhs.renderedBitmap
             && lhs.previewImage.map(ObjectIdentifier.init) == rhs.previewImage.map(ObjectIdentifier.init)
+    }
+
+    public static func defaultModel(for language: AppLanguage) -> DrawingPrintModel {
+        DrawingPrintModel(
+            title: L10n.pick(
+                en: "Quick Doodle",
+                de: "Kurze Skizze",
+                ru: "Быстрый набросок",
+                language: language
+            )
+        )
     }
 }
 

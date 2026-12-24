@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct GlassStatusPill: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appLanguage) private var lang
     @State private var pulseExpanded = false
 
     private let printerName: String
@@ -66,7 +67,14 @@ public struct GlassStatusPill: View {
         .adaptiveGlassID("printerStatusPill", in: namespace)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(displayPrinterName), \(displayStatusLabel)")
-        .accessibilityHint("Opens printer quick connect menu")
+        .accessibilityHint(
+            L10n.pick(
+                en: "Opens printer quick connect menu",
+                de: "Öffnet das Schnellverbindungsmenü für Drucker",
+                ru: "Открывает меню быстрого подключения принтера",
+                language: lang
+            )
+        )
         .accessibilityAddTraits(.isButton)
         .onAppear {
             updatePulseAnimation()
@@ -109,14 +117,14 @@ public struct GlassStatusPill: View {
 
     private var displayPrinterName: String {
         let trimmed = printerName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "Not Connected" : trimmed
+        return trimmed.isEmpty ? L10n.t(.notConnected, lang) : trimmed
     }
 
     private var displayStatusLabel: String {
         if isConnecting {
-            return "Connecting…"
+            return L10n.t(.connecting, lang)
         }
-        return health.badge.displayTitle
+        return health.badge.displayTitle(for: lang)
     }
 
     private var transportSymbolName: String {

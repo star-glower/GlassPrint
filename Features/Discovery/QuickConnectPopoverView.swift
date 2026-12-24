@@ -4,6 +4,7 @@ import SwiftUI
 /// inside the outer `AdaptiveGlassContainer`.
 public struct QuickConnectPopoverView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
     private let namespace: Namespace.ID
 
     public init(namespace: Namespace.ID) {
@@ -28,7 +29,14 @@ public struct QuickConnectPopoverView: View {
         )
         .adaptiveGlassID("printerStatusPill", in: namespace)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Quick Connect Printer Popover")
+        .accessibilityLabel(
+            L10n.pick(
+                en: "Quick Connect Printer Popover",
+                de: "Drucker-Schnellverbindung",
+                ru: "Быстрое подключение принтера",
+                language: lang
+            )
+        )
     }
 
     // MARK: - Subviews
@@ -62,7 +70,14 @@ public struct QuickConnectPopoverView: View {
             .buttonStyle(.plain)
             .background(Color.primary.opacity(0.08), in: Circle())
             .foregroundStyle(.secondary)
-            .accessibilityLabel("Close Quick Connect")
+            .accessibilityLabel(
+                L10n.pick(
+                    en: "Close Quick Connect",
+                    de: "Schnellverbindung schließen",
+                    ru: "Закрыть быстрое подключение",
+                    language: lang
+                )
+            )
         }
     }
 
@@ -98,14 +113,14 @@ public struct QuickConnectPopoverView: View {
                     .fill(color)
                     .frame(width: 8, height: 8)
 
-                Text(badge.displayTitle)
+                Text(badge.displayTitle(for: lang))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(color)
 
                 Spacer()
 
                 if let endpoint = displayEndpoint {
-                    Text(endpoint.transportType.displayName)
+                    Text(endpoint.transportType.displayName(for: lang))
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -130,10 +145,17 @@ public struct QuickConnectPopoverView: View {
 
     private var quickSwitchSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Quick Switch")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
+            Text(
+                L10n.pick(
+                    en: "Quick Switch",
+                    de: "Schnellwechsel",
+                    ru: "Быстрый выбор",
+                    language: lang
+                )
+            )
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
 
             // Simulator Mock toggle row (plain surface, no nested glass)
             HStack(spacing: 10) {
@@ -143,29 +165,59 @@ public struct QuickConnectPopoverView: View {
                     .frame(width: 24)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Simulator Mock Printer")
-                        .font(.subheadline.weight(.medium))
-                    Text("State: \(appState.simulatedBadge.displayTitle)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        L10n.pick(
+                            en: "Simulator Mock Printer",
+                            de: "Simulator-Testdrucker",
+                            ru: "Виртуальный принтер",
+                            language: lang
+                        )
+                    )
+                    .font(.subheadline.weight(.medium))
+
+                    Text(
+                        L10n.pick(
+                            en: "State: \(appState.simulatedBadge.displayTitle(for: lang))",
+                            de: "Status: \(appState.simulatedBadge.displayTitle(for: lang))",
+                            ru: "Статус: \(appState.simulatedBadge.displayTitle(for: lang))",
+                            language: lang
+                        )
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                Toggle("Simulator Mock Printer", isOn: mockToggleBinding)
-                    .labelsHidden()
-                    .tint(.blue)
+                Toggle(
+                    L10n.pick(
+                        en: "Simulator Mock Printer",
+                        de: "Simulator-Testdrucker",
+                        ru: "Виртуальный принтер",
+                        language: lang
+                    ),
+                    isOn: mockToggleBinding
+                )
+                .labelsHidden()
+                .tint(.blue)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             if appState.savedFavorites.isEmpty {
-                Text("Star printers in All Printers for one-tap switching.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
+                Text(
+                    L10n.pick(
+                        en: "Star printers in All Printers for one-tap switching.",
+                        de: "Markiere Drucker unter „Alle Drucker“ mit einem Stern für schnellen Wechsel.",
+                        ru: "Отметьте принтеры звёздочкой в «Все принтеры» для быстрого переключения.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
             } else {
                 VStack(spacing: 6) {
                     ForEach(appState.savedFavorites.prefix(4)) { printer in
@@ -221,9 +273,17 @@ public struct QuickConnectPopoverView: View {
                 (isActive ? Color.blue.opacity(0.14) : Color.primary.opacity(0.05)),
                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
             )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Connect to \(printer.name)")
+        .accessibilityLabel(
+            L10n.pick(
+                en: "Connect to \(printer.name)",
+                de: "Mit \(printer.name) verbinden",
+                ru: "Подключиться к \(printer.name)",
+                language: lang
+            )
+        )
     }
 
     private var actionButtonsGrid: some View {
@@ -235,8 +295,10 @@ public struct QuickConnectPopoverView: View {
                         appState.showPrintersSheet = true
                     }
                 } label: {
-                    Label("All Printers", systemImage: "list.bullet.rectangle")
+                    Label(L10n.t(.allPrinters, lang), systemImage: "list.bullet.rectangle")
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .padding(.horizontal, 8)
@@ -249,8 +311,10 @@ public struct QuickConnectPopoverView: View {
                         appState.showTroubleshooterSheet = true
                     }
                 } label: {
-                    Label("Troubleshoot", systemImage: "wrench.and.screwdriver")
+                    Label(L10n.t(.troubleshoot, lang), systemImage: "wrench.and.screwdriver")
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .padding(.horizontal, 8)
@@ -265,8 +329,10 @@ public struct QuickConnectPopoverView: View {
                         appState.showSettingsSheet = true
                     }
                 } label: {
-                    Label("Settings", systemImage: "gearshape")
+                    Label(L10n.t(.settings, lang), systemImage: "gearshape")
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .padding(.horizontal, 8)
@@ -279,8 +345,10 @@ public struct QuickConnectPopoverView: View {
                         appState.openSetupFlow()
                     }
                 } label: {
-                    Label("Setup Flow", systemImage: "sparkles")
+                    Label(L10n.t(.setupFlow, lang), systemImage: "sparkles")
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .padding(.horizontal, 8)
@@ -293,7 +361,9 @@ public struct QuickConnectPopoverView: View {
                 handleConnectionToggle()
             } label: {
                 Label(
-                    isConnectedOrConnecting ? "Disconnect" : "Reconnect",
+                    isConnectedOrConnecting
+                        ? L10n.pick(en: "Disconnect", de: "Trennen", ru: "Отключить", language: lang)
+                        : L10n.pick(en: "Reconnect", de: "Neu verbinden", ru: "Переподключить", language: lang),
                     systemImage: isConnectedOrConnecting ? "xmark.circle" : "arrow.clockwise"
                 )
                 .font(.subheadline.weight(.semibold))
@@ -352,12 +422,17 @@ public struct QuickConnectPopoverView: View {
     }
 
     private var displayPrinterName: String {
-        displayEndpoint?.name ?? "Not Connected"
+        displayEndpoint?.name ?? L10n.t(.notConnected, lang)
     }
 
     private var displayPrinterSubtitle: String {
         guard let endpoint = displayEndpoint else {
-            return "Select a TM-m30 or enable Simulator Mock"
+            return L10n.pick(
+                en: "Select a TM-m30 or enable Simulator Mock",
+                de: "TM-m30 wählen oder Simulator-Testdrucker aktivieren",
+                ru: "Выберите TM-m30 или включите виртуальный принтер",
+                language: lang
+            )
         }
         return endpointDetail(endpoint)
     }
@@ -365,27 +440,42 @@ public struct QuickConnectPopoverView: View {
     private var statusMessage: String {
         switch appState.connectionState {
         case .connecting(let endpoint):
-            return "Connecting to \(endpoint.name)..."
+            return L10n.pick(
+                en: "Connecting to \(endpoint.name)...",
+                de: "Verbinde mit \(endpoint.name)…",
+                ru: "Подключение к \(endpoint.name)…",
+                language: lang
+            )
         case .failed(let message):
             return message
         case .connected, .disconnected:
-            return appState.healthStatus.summaryMessage
+            return appState.healthStatus.summaryMessage(for: lang)
         }
     }
 
     private func endpointDetail(_ endpoint: PrinterEndpoint) -> String {
         switch endpoint.transportType {
         case .lanTCP:
-            let host = endpoint.host ?? "Unknown host"
+            let host = endpoint.host ?? L10n.pick(
+                en: "Unknown host",
+                de: "Unbekannter Host",
+                ru: "Неизвестный хост",
+                language: lang
+            )
             let port = endpoint.port ?? 9100
             return "\(endpoint.modelName) • \(host):\(port)"
         case .bluetoothMFi:
             if let serial = endpoint.serialNumber, !serial.isEmpty {
                 return "\(endpoint.modelName) • BT \(serial)"
             }
-            return "\(endpoint.modelName) • Bluetooth MFi"
+            return "\(endpoint.modelName) • \(endpoint.transportType.displayName(for: lang))"
         case .simulatorMock:
-            return "Virtual Epson TM-m30 (M335B)"
+            return L10n.pick(
+                en: "Virtual Epson TM-m30 (M335B)",
+                de: "Virtueller Epson TM-m30 (M335B)",
+                ru: "Виртуальный Epson TM-m30 (M335B)",
+                language: lang
+            )
         }
     }
 

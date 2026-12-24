@@ -4,6 +4,7 @@ import SwiftUI
 /// Follows Liquid Glass hierarchy rules: no glass effects on scrolling `List` rows.
 public struct TroubleshooterSheet: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     public init() {}
@@ -17,11 +18,18 @@ public struct TroubleshooterSheet: View {
                 hardwareReferenceSection
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Troubleshooter")
+            .navigationTitle(
+                L10n.pick(
+                    en: "Troubleshooter",
+                    de: "Diagnose",
+                    ru: "Диагностика",
+                    language: lang
+                )
+            )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
+                    Button(L10n.t(.done, lang)) {
                         dismiss()
                     }
                 }
@@ -45,16 +53,31 @@ public struct TroubleshooterSheet: View {
                     if appState.isRunningDiagnostics {
                         ProgressView()
                             .controlSize(.small)
-                        Text("Running Live Diagnostics...")
-                            .fontWeight(.semibold)
+                        Text(
+                            L10n.pick(
+                                en: "Running Live Diagnostics...",
+                                de: "Live-Diagnose läuft…",
+                                ru: "Выполняется диагностика…",
+                                language: lang
+                            )
+                        )
+                        .fontWeight(.semibold)
                     } else {
                         Image(systemName: "stethoscope")
-                        Text("Run Live Diagnostics")
-                            .fontWeight(.semibold)
+                        Text(
+                            L10n.pick(
+                                en: "Run Live Diagnostics",
+                                de: "Live-Diagnose starten",
+                                ru: "Запустить диагностику",
+                                language: lang
+                            )
+                        )
+                        .fontWeight(.semibold)
                     }
                     Spacer()
                 }
                 .padding(.vertical, 2)
+                .contentShape(Rectangle())
             }
             .disabled(appState.isRunningDiagnostics)
 
@@ -70,9 +93,23 @@ public struct TroubleshooterSheet: View {
                 }
             }
         } header: {
-            Text("Live Diagnostics")
+            Text(
+                L10n.pick(
+                    en: "Live Diagnostics",
+                    de: "Live-Diagnose",
+                    ru: "Живая диагностика",
+                    language: lang
+                )
+            )
         } footer: {
-            Text("Checks iOS Local Network permission, Bluetooth MFi pairing (com.epson.escpos), TCP port 9100 reachability, and real-time DLE EOT 1..4 status responses.")
+            Text(
+                L10n.pick(
+                    en: "Checks iOS Local Network permission, Bluetooth MFi pairing (com.epson.escpos), TCP port 9100 reachability, and real-time DLE EOT 1..4 status responses.",
+                    de: "Prüft iOS-Berechtigung für lokales Netzwerk, Bluetooth-MFi-Kopplung (com.epson.escpos), TCP-Port 9100 und Echtzeit-Status (DLE EOT 1..4).",
+                    ru: "Проверяет доступ к локальной сети iOS, сопряжение Bluetooth MFi (com.epson.escpos), доступность TCP-порта 9100 и ответы DLE EOT 1..4.",
+                    language: lang
+                )
+            )
         }
     }
 
@@ -84,8 +121,16 @@ public struct TroubleshooterSheet: View {
                 .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(appState.activeEndpoint?.name ?? "No Active Printer Selected")
-                    .font(.subheadline.weight(.semibold))
+                Text(
+                    appState.activeEndpoint?.name ?? L10n.pick(
+                        en: "No Active Printer Selected",
+                        de: "Kein aktiver Drucker ausgewählt",
+                        ru: "Активный принтер не выбран",
+                        language: lang
+                    )
+                )
+                .font(.subheadline.weight(.semibold))
+
                 Text(targetDetailText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -100,9 +145,21 @@ public struct TroubleshooterSheet: View {
         let failCount = appState.diagnosticsResults.filter { $0.status == .fail }.count
 
         return HStack(spacing: 16) {
-            summaryChip(count: passCount, label: "Pass", color: .green)
-            summaryChip(count: warningCount, label: "Warn", color: .orange)
-            summaryChip(count: failCount, label: "Fail", color: .red)
+            summaryChip(
+                count: passCount,
+                label: L10n.pick(en: "Pass", de: "OK", ru: "Ок", language: lang),
+                color: .green
+            )
+            summaryChip(
+                count: warningCount,
+                label: L10n.pick(en: "Warn", de: "Warn.", ru: "Пред.", language: lang),
+                color: .orange
+            )
+            summaryChip(
+                count: failCount,
+                label: L10n.pick(en: "Fail", de: "Fehler", ru: "Ошиб.", language: lang),
+                color: .red
+            )
             Spacer()
         }
         .padding(.vertical, 2)
@@ -165,29 +222,57 @@ public struct TroubleshooterSheet: View {
 
     private var selfTestGuideSection: some View {
         Section {
-            ForEach(PrinterDiagnosticsService.tmm30SelfTestSteps) { step in
+            ForEach(L10n.tmm30SelfTestSteps(for: lang)) { step in
                 troubleshootingStepRow(step, accent: .blue)
             }
         } header: {
-            Text("Hardware Self-Test Sheet (TM-m30 M335B)")
+            Text(
+                L10n.pick(
+                    en: "Hardware Self-Test Sheet (TM-m30 M335B)",
+                    de: "Hardware-Selbsttestseite (TM-m30 M335B)",
+                    ru: "Лист самотестирования (TM-m30 M335B)",
+                    language: lang
+                )
+            )
         } footer: {
-            Text("Use the printed Self-Test Sheet to confirm firmware version, interface type, and Bluetooth pairing mode.")
+            Text(
+                L10n.pick(
+                    en: "Use the printed Self-Test Sheet to confirm firmware version, interface type, and Bluetooth pairing mode.",
+                    de: "Nutze die gedruckte Selbsttestseite, um Firmware-Version, Schnittstelle und Bluetooth-Kopplungsmodus zu prüfen.",
+                    ru: "Используйте лист самотестирования для проверки версии прошивки, интерфейса и режима Bluetooth.",
+                    language: lang
+                )
+            )
         }
     }
 
     private var statusSheetGuideSection: some View {
         Section {
-            ForEach(PrinterDiagnosticsService.tmm30StatusSheetSteps) { step in
+            ForEach(L10n.tmm30StatusSheetSteps(for: lang)) { step in
                 troubleshootingStepRow(step, accent: .indigo)
             }
         } header: {
-            Text("Network Status Sheet (Find IP Address)")
+            Text(
+                L10n.pick(
+                    en: "Network Status Sheet (Find IP Address)",
+                    de: "Netzwerkstatusblatt (IP-Adresse finden)",
+                    ru: "Лист состояния сети (узнать IP-адрес)",
+                    language: lang
+                )
+            )
         } footer: {
-            Text("Prints the current Ethernet/Wi-Fi IP address, subnet mask, gateway, and DHCP state directly from the TM-m30.")
+            Text(
+                L10n.pick(
+                    en: "Prints the current Ethernet/Wi-Fi IP address, subnet mask, gateway, and DHCP state directly from the TM-m30.",
+                    de: "Druckt die aktuelle Ethernet-/WLAN-IP-Adresse, Subnetzmaske, Gateway und DHCP-Status direkt aus dem TM-m30.",
+                    ru: "Печатает текущий IP-адрес Ethernet/Wi-Fi, маску подсети, шлюз и статус DHCP прямо с TM-m30.",
+                    language: lang
+                )
+            )
         }
     }
 
-    private func troubleshootingStepRow(_ step: TroubleshootingStep, accent: Color) -> some View {
+    private func troubleshootingStepRow(_ step: LocalizedTroubleshootingStep, accent: Color) -> some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
                 Circle()
@@ -218,12 +303,34 @@ public struct TroubleshooterSheet: View {
     }
 
     private var hardwareReferenceSection: some View {
-        Section("TM-m30 Quick Reference") {
-            referenceRow(label: "Target Model", value: "Epson TM-m30 (M335B / 112)")
-            referenceRow(label: "LAN Raw Socket", value: "TCP Port 9100")
-            referenceRow(label: "Bluetooth MFi", value: "com.epson.escpos")
-            referenceRow(label: "Real-Time Status", value: "DLE EOT 1..4")
-            referenceRow(label: "Paper Widths", value: "80mm (576) / 58mm (420)")
+        Section(
+            L10n.pick(
+                en: "TM-m30 Quick Reference",
+                de: "TM-m30 Kurzübersicht",
+                ru: "Справка по TM-m30",
+                language: lang
+            )
+        ) {
+            referenceRow(
+                label: L10n.pick(en: "Target Model", de: "Zielmodell", ru: "Модель", language: lang),
+                value: "Epson TM-m30 (M335B / 112)"
+            )
+            referenceRow(
+                label: L10n.pick(en: "LAN Raw Socket", de: "LAN-Rohsocket", ru: "LAN-сокет", language: lang),
+                value: "TCP Port 9100"
+            )
+            referenceRow(
+                label: "Bluetooth MFi",
+                value: "com.epson.escpos"
+            )
+            referenceRow(
+                label: L10n.pick(en: "Real-Time Status", de: "Echtzeit-Status", ru: "Статус в реал. времени", language: lang),
+                value: "DLE EOT 1..4"
+            )
+            referenceRow(
+                label: L10n.pick(en: "Paper Widths", de: "Papierbreiten", ru: "Ширина бумаги", language: lang),
+                value: "80mm (576) / 58mm (420)"
+            )
         }
     }
 
@@ -243,15 +350,26 @@ public struct TroubleshooterSheet: View {
 
     private var targetDetailText: String {
         guard let endpoint = appState.activeEndpoint else {
-            return "Runs general permission and Bluetooth checks; connect a printer to test TCP 9100 and DLE EOT."
+            return L10n.pick(
+                en: "Runs general permission and Bluetooth checks; connect a printer to test TCP 9100 and DLE EOT.",
+                de: "Führt allgemeine Berechtigungs- und Bluetooth-Prüfungen aus; verbinde einen Drucker für TCP 9100 und DLE EOT.",
+                ru: "Выполняет общую проверку разрешений и Bluetooth; подключите принтер для проверки TCP 9100 и DLE EOT.",
+                language: lang
+            )
         }
         switch endpoint.transportType {
         case .lanTCP:
-            return "LAN TCP • \(endpoint.host ?? "Unknown"):\(endpoint.port ?? 9100)"
+            let host = endpoint.host ?? L10n.pick(en: "Unknown", de: "Unbekannt", ru: "Неизвестно", language: lang)
+            return "\(endpoint.transportType.displayName(for: lang)) • \(host):\(endpoint.port ?? 9100)"
         case .bluetoothMFi:
-            return "Bluetooth MFi • com.epson.escpos"
+            return "\(endpoint.transportType.displayName(for: lang)) • com.epson.escpos"
         case .simulatorMock:
-            return "Simulator Mock Printer • Simulated \(appState.simulatedBadge.displayTitle)"
+            return L10n.pick(
+                en: "Simulator Mock Printer • Simulated \(appState.simulatedBadge.displayTitle(for: lang))",
+                de: "Simulator-Testdrucker • Simuliert: \(appState.simulatedBadge.displayTitle(for: lang))",
+                ru: "Виртуальный принтер • Имитация: \(appState.simulatedBadge.displayTitle(for: lang))",
+                language: lang
+            )
         }
     }
 
@@ -259,30 +377,70 @@ public struct TroubleshooterSheet: View {
         [
             DiagnosticsCheckResult(
                 id: "local-network",
-                title: "Local Network Permission",
+                title: L10n.pick(
+                    en: "Local Network Permission",
+                    de: "Berechtigung für lokales Netzwerk",
+                    ru: "Доступ к локальной сети",
+                    language: lang
+                ),
                 status: .pending,
-                detail: "Verifies iOS allows Bonjour and TCP 9100 discovery on your Wi-Fi network.",
+                detail: L10n.pick(
+                    en: "Verifies iOS allows Bonjour and TCP 9100 discovery on your Wi-Fi network.",
+                    de: "Prüft, ob iOS Bonjour und TCP-9100-Suche im WLAN erlaubt.",
+                    ru: "Проверяет, разрешён ли в iOS поиск через Bonjour и TCP 9100 по Wi-Fi.",
+                    language: lang
+                ),
                 remediation: nil
             ),
             DiagnosticsCheckResult(
                 id: "bluetooth-mfi",
-                title: "Bluetooth MFi Pairing",
+                title: L10n.pick(
+                    en: "Bluetooth MFi Pairing",
+                    de: "Bluetooth-MFi-Kopplung",
+                    ru: "Сопряжение Bluetooth MFi",
+                    language: lang
+                ),
                 status: .pending,
-                detail: "Checks connected accessories supporting com.epson.escpos.",
+                detail: L10n.pick(
+                    en: "Checks connected accessories supporting com.epson.escpos.",
+                    de: "Prüft verbundene Zubehörteile mit com.epson.escpos.",
+                    ru: "Проверяет подключённые аксессуары с поддержкой com.epson.escpos.",
+                    language: lang
+                ),
                 remediation: nil
             ),
             DiagnosticsCheckResult(
                 id: "tcp-reachability",
-                title: "TCP 9100 Reachability",
+                title: L10n.pick(
+                    en: "TCP 9100 Reachability",
+                    de: "TCP-9100-Erreichbarkeit",
+                    ru: "Доступность TCP 9100",
+                    language: lang
+                ),
                 status: .pending,
-                detail: "Tests raw socket connectivity to the selected TM-m30 IP address.",
+                detail: L10n.pick(
+                    en: "Tests raw socket connectivity to the selected TM-m30 IP address.",
+                    de: "Testet die direkte Socket-Verbindung zur gewählten TM-m30-IP-Adresse.",
+                    ru: "Проверяет прямое сокет-подключение к выбранному IP-адресу TM-m30.",
+                    language: lang
+                ),
                 remediation: nil
             ),
             DiagnosticsCheckResult(
                 id: "dle-eot-ping",
-                title: "DLE EOT 1..4 Status Ping",
+                title: L10n.pick(
+                    en: "DLE EOT 1..4 Status Ping",
+                    de: "DLE EOT 1..4 Statusabfrage",
+                    ru: "Опрос статуса DLE EOT 1..4",
+                    language: lang
+                ),
                 status: .pending,
-                detail: "Queries live cover, paper, cutter, and error sensors directly via ESC/POS.",
+                detail: L10n.pick(
+                    en: "Queries live cover, paper, cutter, and error sensors directly via ESC/POS.",
+                    de: "Fragt Deckel-, Papier-, Schneider- und Fehlersensoren direkt über ESC/POS ab.",
+                    ru: "Запрашивает датчики крышки, бумаги, резака и ошибок напрямую по ESC/POS.",
+                    language: lang
+                ),
                 remediation: nil
             )
         ]
@@ -291,13 +449,13 @@ public struct TroubleshooterSheet: View {
     private func statusVisual(for status: DiagnosticsStatus) -> (icon: String, color: Color, label: String) {
         switch status {
         case .pass:
-            return ("checkmark.circle.fill", .green, "Passed")
+            return ("checkmark.circle.fill", .green, L10n.pick(en: "Passed", de: "Bestanden", ru: "Пройдено", language: lang))
         case .warning:
-            return ("exclamationmark.triangle.fill", .orange, "Warning")
+            return ("exclamationmark.triangle.fill", .orange, L10n.pick(en: "Warning", de: "Warnung", ru: "Предупреждение", language: lang))
         case .fail:
-            return ("xmark.octagon.fill", .red, "Failed")
+            return ("xmark.octagon.fill", .red, L10n.pick(en: "Failed", de: "Fehlgeschlagen", ru: "Ошибка", language: lang))
         case .pending:
-            return ("clock.circle", .secondary, "Pending")
+            return ("clock.circle", .secondary, L10n.pick(en: "Pending", de: "Ausstehend", ru: "Ожидание", language: lang))
         }
     }
 }

@@ -110,8 +110,8 @@ jobs:
               print("  CFBundleVersion:", pl.get("CFBundleVersion"))
               print("  CFBundleIcons:", pl.get("CFBundleIcons"))
               print("  UISupportedExternalAccessoryProtocols:", pl.get("UISupportedExternalAccessoryProtocols"))
-              assert pl.get("CFBundleShortVersionString") == "2.0.0", "Unexpected version"
-              assert pl.get("CFBundleVersion") == "2", "Unexpected build number"
+              assert pl.get("CFBundleShortVersionString") == "2.1.0", "Unexpected version"
+              assert pl.get("CFBundleVersion") == "3", "Unexpected build number"
               assert pl.get("CFBundleIcons"), "Missing CFBundleIcons (AppIcon did not compile)"
               assert "com.epson.escpos" in (pl.get("UISupportedExternalAccessoryProtocols") or []), "Missing com.epson.escpos"
           print("IPA plist verification passed.")
@@ -145,7 +145,7 @@ jobs:
           Automated **GlassPrint** iOS build from GitHub Actions (`macos-26` / Xcode 26).
 
           ### Which unsigned `.ipa` should I download?
-          GlassPrint publishes **unsigned `.ipa` packages** (**v2.0.0, build 2**) ready for 3rd-party iOS signers (Feather, ESign, KSign, Scarlet, Sideloadly, SideStore, AltStore, or TrollStore):
+          GlassPrint publishes **unsigned `.ipa` packages** (**v2.1.0, build 3**) ready for 3rd-party iOS signers (Feather, ESign, KSign, Scarlet, Sideloadly, SideStore, AltStore, or TrollStore) — now with full **English / German / Russian** localization and **PC866 Cyrillic / WPC1252 German** thermal encoding:
 
           - **`GlassPrint-SideloadLite-Unsigned.ipa`** — **Recommended for Feather / ESign / Sideloadly / AltStore / SideStore** (**1 App ID**, standalone app with no extensions — includes in-app **Creative → Files** PDF/text import!).
           - **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**).

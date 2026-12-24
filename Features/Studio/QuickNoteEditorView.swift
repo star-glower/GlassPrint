@@ -4,6 +4,7 @@ import UIKit
 #endif
 
 public struct QuickNoteEditorView: View {
+    @Environment(\.appLanguage) private var lang
     @Binding var note: QuickNoteModel
     @FocusState private var focusedField: Field?
     @State private var clipboardHint: String?
@@ -20,13 +21,40 @@ public struct QuickNoteEditorView: View {
         let snippet: String
     }
 
-    private static let quickChips: [QuickChip] = [
-        QuickChip(id: "heading", label: "# Heading", systemImage: "textformat.size", snippet: "# Heading"),
-        QuickChip(id: "task", label: "- [ ] Task", systemImage: "checklist", snippet: "- [ ] Task item"),
-        QuickChip(id: "bullet", label: "- Bullet", systemImage: "list.bullet", snippet: "- Bullet point"),
-        QuickChip(id: "total", label: "Total: $0.00", systemImage: "dollarsign.circle", snippet: "Total: $0.00"),
-        QuickChip(id: "rule", label: "--- Rule", systemImage: "minus", snippet: "---")
-    ]
+    private func quickChips(for language: AppLanguage) -> [QuickChip] {
+        [
+            QuickChip(
+                id: "heading",
+                label: L10n.pick(en: "# Heading", de: "# Überschrift", ru: "# Заголовок", language: language),
+                systemImage: "textformat.size",
+                snippet: L10n.pick(en: "# Heading", de: "# Überschrift", ru: "# Заголовок", language: language)
+            ),
+            QuickChip(
+                id: "task",
+                label: L10n.pick(en: "- [ ] Task", de: "- [ ] Aufgabe", ru: "- [ ] Задача", language: language),
+                systemImage: "checklist",
+                snippet: L10n.pick(en: "- [ ] Task item", de: "- [ ] Neue Aufgabe", ru: "- [ ] Новая задача", language: language)
+            ),
+            QuickChip(
+                id: "bullet",
+                label: L10n.pick(en: "- Bullet", de: "- Punkt", ru: "- Пункт", language: language),
+                systemImage: "list.bullet",
+                snippet: L10n.pick(en: "- Bullet point", de: "- Listenpunkt", ru: "- Пункт списка", language: language)
+            ),
+            QuickChip(
+                id: "total",
+                label: L10n.pick(en: "Total: $0.00", de: "Gesamt: 0,00 €", ru: "Итого: 0 ₽", language: language),
+                systemImage: "dollarsign.circle",
+                snippet: L10n.pick(en: "Total: $0.00", de: "Gesamt: 0,00 €", ru: "Итого: 0 ₽", language: language)
+            ),
+            QuickChip(
+                id: "rule",
+                label: L10n.pick(en: "--- Rule", de: "--- Linie", ru: "--- Линия", language: language),
+                systemImage: "minus",
+                snippet: "---"
+            )
+        ]
+    }
 
     public init(note: Binding<QuickNoteModel>) {
         self._note = note
@@ -35,12 +63,15 @@ public struct QuickNoteEditorView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Title")
+                Text(L10n.pick(en: "Title", de: "Titel", ru: "Заголовок", language: lang))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
 
-                TextField("Note title", text: $note.title)
+                TextField(
+                    L10n.pick(en: "Note title", de: "Notiztitel", ru: "Заголовок заметки", language: lang),
+                    text: $note.title
+                )
                     .textFieldStyle(.plain)
                     .font(.body.weight(.semibold))
                     .padding(.horizontal, 12)
@@ -54,13 +85,16 @@ public struct QuickNoteEditorView: View {
             }
 
             Toggle(isOn: $note.includeTimestamp) {
-                Label("Include timestamp", systemImage: "clock")
+                Label(
+                    L10n.pick(en: "Include timestamp", de: "Zeitstempel einfügen", ru: "Добавить дату и время", language: lang),
+                    systemImage: "clock"
+                )
                     .font(.subheadline.weight(.medium))
             }
             .tint(.accentColor)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Quick Insert")
+                Text(L10n.pick(en: "Quick Insert", de: "Schnelleinfügen", ru: "Быстрая вставка", language: lang))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -73,7 +107,7 @@ public struct QuickNoteEditorView: View {
                             HStack(spacing: 5) {
                                 Image(systemName: "doc.on.clipboard")
                                     .font(.caption2.weight(.semibold))
-                                Text("Paste")
+                                Text(L10n.t(.paste, lang))
                                     .font(.caption.weight(.semibold))
                             }
                             .foregroundStyle(Color.accentColor)
@@ -87,9 +121,16 @@ public struct QuickNoteEditorView: View {
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Paste from clipboard")
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "Paste from clipboard",
+                                de: "Aus Zwischenablage einfügen",
+                                ru: "Вставить из буфера",
+                                language: lang
+                            )
+                        )
 
-                        ForEach(Self.quickChips) { chip in
+                        ForEach(quickChips(for: lang)) { chip in
                             Button {
                                 insertSnippet(chip.snippet)
                             } label: {
@@ -110,7 +151,14 @@ public struct QuickNoteEditorView: View {
                                 .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Insert \(chip.label)")
+                            .accessibilityLabel(
+                                L10n.pick(
+                                    en: "Insert \(chip.label)",
+                                    de: "\(chip.label) einfügen",
+                                    ru: "Вставить \(chip.label)",
+                                    language: lang
+                                )
+                            )
                         }
                     }
                     .padding(.vertical, 2)
@@ -125,7 +173,7 @@ public struct QuickNoteEditorView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Body (Markdown-lite)")
+                    Text(L10n.pick(en: "Body (Markdown-lite)", de: "Inhalt (Markdown-lite)", ru: "Текст (Markdown-lite)", language: lang))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .textCase(.uppercase)
@@ -133,7 +181,7 @@ public struct QuickNoteEditorView: View {
                     Spacer()
 
                     if !note.body.isEmpty {
-                        Button("Clear") {
+                        Button(L10n.t(.clear, lang)) {
                             HapticEngine.impactLight()
                             note.body = ""
                         }
@@ -152,7 +200,14 @@ public struct QuickNoteEditorView: View {
                         .focused($focusedField, equals: .body)
 
                     if note.body.isEmpty {
-                        Text("# Heading\n- [ ] Write a task\n- Bullet item\nTotal: $0.00")
+                        Text(
+                            L10n.pick(
+                                en: "# Heading\n- [ ] Write a task\n- Bullet item\nTotal: $0.00",
+                                de: "# Überschrift\n- [ ] Aufgabe schreiben\n- Listenpunkt\nGesamt: 0,00 €",
+                                ru: "# Заголовок\n- [ ] Написать задачу\n- Пункт списка\nИтого: 0 ₽",
+                                language: lang
+                            )
+                        )
                             .font(.system(.callout, design: .monospaced))
                             .foregroundStyle(.tertiary)
                             .padding(.horizontal, 13)
@@ -170,14 +225,14 @@ public struct QuickNoteEditorView: View {
                 )
 
                 HStack {
-                    Text("\(lineCount) \(lineCount == 1 ? "line" : "lines") · \(note.body.count) chars")
+                    Text(counterLabel)
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
 
                     Spacer()
 
                     if focusedField != nil {
-                        Button("Done") {
+                        Button(L10n.t(.done, lang)) {
                             focusedField = nil
                         }
                         .font(.caption.weight(.semibold))
@@ -191,12 +246,21 @@ public struct QuickNoteEditorView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") {
+                Button(L10n.t(.done, lang)) {
                     focusedField = nil
                 }
                 .fontWeight(.semibold)
             }
         }
+    }
+
+    private var counterLabel: String {
+        L10n.pick(
+            en: "\(lineCount) \(lineCount == 1 ? "line" : "lines") · \(note.body.count) chars",
+            de: "\(lineCount) \(lineCount == 1 ? "Zeile" : "Zeilen") · \(note.body.count) Zeichen",
+            ru: "\(lineCount) стр. · \(note.body.count) симв.",
+            language: lang
+        )
     }
 
     private var lineCount: Int {
@@ -226,11 +290,21 @@ public struct QuickNoteEditorView: View {
         #if canImport(UIKit)
         case .image:
             HapticEngine.warning()
-            clipboardHint = "Clipboard contains an image. Switch to Photo mode to paste it."
+            clipboardHint = L10n.pick(
+                en: "Clipboard contains an image. Switch to Photo mode to paste it.",
+                de: "Zwischenablage enthält ein Bild. Für das Einfügen in den Fotomodus wechseln.",
+                ru: "В буфере изображение. Перейдите в режим «Фото», чтобы вставить его.",
+                language: lang
+            )
         #endif
         case .empty:
             HapticEngine.warning()
-            clipboardHint = "Clipboard is empty."
+            clipboardHint = L10n.pick(
+                en: "Clipboard is empty.",
+                de: "Zwischenablage ist leer.",
+                ru: "Буфер обмена пуст.",
+                language: lang
+            )
         }
     }
 }

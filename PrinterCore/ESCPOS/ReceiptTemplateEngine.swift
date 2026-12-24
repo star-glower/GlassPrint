@@ -15,45 +15,127 @@ public enum BuiltInTemplateKind: String, CaseIterable, Identifiable, Codable, Se
     public var id: String { rawValue }
 
     public var category: String {
+        category(for: .english)
+    }
+
+    public func category(for language: AppLanguage) -> String {
         switch self {
         case .dailyTodo, .pomodoroSprint, .habitTracker, .blankReceipt:
-            "Productivity"
+            L10n.pick(en: "Productivity", de: "Produktivität", ru: "Продуктивность", language: language)
         case .kitchenTicket, .wifiGuestCard:
-            "Hospitality"
+            L10n.pick(en: "Hospitality", de: "Gastgewerbe", ru: "Гостеприимство", language: language)
         case .shippingLabel:
-            "Labels"
+            L10n.pick(en: "Labels", de: "Etiketten", ru: "Этикетки", language: language)
         case .boardingPass, .recipeCard, .packingList:
-            "Lifestyle"
+            L10n.pick(en: "Lifestyle", de: "Alltag", ru: "Повседневное", language: language)
         }
     }
 
     public var title: String {
+        title(for: .english)
+    }
+
+    public func title(for language: AppLanguage) -> String {
         switch self {
-        case .dailyTodo: "Daily To-Do"
-        case .kitchenTicket: "Kitchen Ticket"
-        case .wifiGuestCard: "Wi-Fi Guest Card"
-        case .blankReceipt: "Blank Receipt"
-        case .boardingPass: "Boarding Pass"
-        case .pomodoroSprint: "Pomodoro Sprint"
-        case .recipeCard: "Recipe Card"
-        case .packingList: "Packing List"
-        case .shippingLabel: "Shipping Label"
-        case .habitTracker: "Habit Tracker"
+        case .dailyTodo:
+            L10n.pick(en: "Daily To-Do", de: "Tagesaufgaben", ru: "Задачи на день", language: language)
+        case .kitchenTicket:
+            L10n.pick(en: "Kitchen Ticket", de: "Küchenbon", ru: "Заказ на кухню", language: language)
+        case .wifiGuestCard:
+            L10n.pick(en: "Wi-Fi Guest Card", de: "WLAN-Gästekarte", ru: "Гостевой Wi-Fi", language: language)
+        case .blankReceipt:
+            L10n.pick(en: "Blank Receipt", de: "Leerer Bon", ru: "Пустой чек", language: language)
+        case .boardingPass:
+            L10n.pick(en: "Boarding Pass", de: "Bordkarte", ru: "Посадочный талон", language: language)
+        case .pomodoroSprint:
+            L10n.pick(en: "Pomodoro Sprint", de: "Pomodoro-Sprint", ru: "Помодоро-спринт", language: language)
+        case .recipeCard:
+            L10n.pick(en: "Recipe Card", de: "Rezeptkarte", ru: "Карточка рецепта", language: language)
+        case .packingList:
+            L10n.pick(en: "Packing List", de: "Packliste", ru: "Список вещей", language: language)
+        case .shippingLabel:
+            L10n.pick(en: "Shipping Label", de: "Versandetikett", ru: "Этикетка доставки", language: language)
+        case .habitTracker:
+            L10n.pick(en: "Habit Tracker", de: "Gewohnheitstracker", ru: "Трекер привычек", language: language)
         }
     }
 
     public var subtitle: String {
+        subtitle(for: .english)
+    }
+
+    public func subtitle(for language: AppLanguage) -> String {
         switch self {
-        case .dailyTodo: "Tear-off desk checklist"
-        case .kitchenTicket: "Bold order & prep slip"
-        case .wifiGuestCard: "Scannable network login"
-        case .blankReceipt: "Start from a clean roll"
-        case .boardingPass: "Flight, gate & QR pass"
-        case .pomodoroSprint: "25m deep-focus rounds"
-        case .recipeCard: "Ingredients & prep steps"
-        case .packingList: "Grouped travel checklist"
-        case .shippingLabel: "TO/FROM box & tracking"
-        case .habitTracker: "Weekly M–S check grid"
+        case .dailyTodo:
+            L10n.pick(
+                en: "Tear-off desk checklist",
+                de: "Abreißbare Tages-Checkliste",
+                ru: "Отрывной список дел",
+                language: language
+            )
+        case .kitchenTicket:
+            L10n.pick(
+                en: "Bold order & prep slip",
+                de: "Fettgedruckter Bestellzettel",
+                ru: "Крупный чек заказа",
+                language: language
+            )
+        case .wifiGuestCard:
+            L10n.pick(
+                en: "Scannable network login",
+                de: "QR-Code zum Verbinden",
+                ru: "Вход в сеть по QR-коду",
+                language: language
+            )
+        case .blankReceipt:
+            L10n.pick(
+                en: "Start from a clean roll",
+                de: "Auf leerem Bon starten",
+                ru: "Начать с чистого листа",
+                language: language
+            )
+        case .boardingPass:
+            L10n.pick(
+                en: "Flight, gate & QR pass",
+                de: "Flug, Gate & QR-Code",
+                ru: "Рейс, выход и QR-код",
+                language: language
+            )
+        case .pomodoroSprint:
+            L10n.pick(
+                en: "25m deep-focus rounds",
+                de: "25-Min.-Fokusblöcke",
+                ru: "Блоки фокуса по 25 мин",
+                language: language
+            )
+        case .recipeCard:
+            L10n.pick(
+                en: "Ingredients & prep steps",
+                de: "Zutaten & Zubereitung",
+                ru: "Ингредиенты и шаги",
+                language: language
+            )
+        case .packingList:
+            L10n.pick(
+                en: "Grouped travel checklist",
+                de: "Sortierte Reisecheckliste",
+                ru: "Список вещей по группам",
+                language: language
+            )
+        case .shippingLabel:
+            L10n.pick(
+                en: "TO/FROM box & tracking",
+                de: "Absender, Empfänger & Tracking",
+                ru: "Отправитель, получатель и трек",
+                language: language
+            )
+        case .habitTracker:
+            L10n.pick(
+                en: "Weekly M–S check grid",
+                de: "Wochenraster Mo–So",
+                ru: "Сетка привычек Пн–Вс",
+                language: language
+            )
         }
     }
 
@@ -134,10 +216,43 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
         self.qrPayload = qrPayload
     }
 
-    public static func preset(_ kind: BuiltInTemplateKind) -> ReceiptTemplateDocument {
-        switch kind {
-        case .dailyTodo:
-            ReceiptTemplateDocument(
+    public static func preset(
+        _ kind: BuiltInTemplateKind,
+        language: AppLanguage = .english
+    ) -> ReceiptTemplateDocument {
+        switch (kind, language) {
+        case (.dailyTodo, .german):
+            return ReceiptTemplateDocument(
+                kind: .dailyTodo,
+                title: "TAGESFOKUS",
+                subtitle: "Wichtigste Aufgaben heute",
+                items: [
+                    ReceiptLineItem(label: "Tagesplan prüfen", value: "09:00", isChecked: false),
+                    ReceiptLineItem(label: "Dringende Mails erledigen", value: "P1", isChecked: false),
+                    ReceiptLineItem(label: "Konzentrierter Arbeitsblock", value: "2 Std", isChecked: false),
+                    ReceiptLineItem(label: "Tagesrückblick senden", value: "16:30", isChecked: false)
+                ],
+                footerNote: "Schritt für Schritt.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.dailyTodo, .russian):
+            return ReceiptTemplateDocument(
+                kind: .dailyTodo,
+                title: "ФОКУС ДНЯ",
+                subtitle: "Главные задачи на сегодня",
+                items: [
+                    ReceiptLineItem(label: "Проверить план на утро", value: "09:00", isChecked: false),
+                    ReceiptLineItem(label: "Разобрать срочную почту", value: "P1", isChecked: false),
+                    ReceiptLineItem(label: "Блок глубокой работы", value: "2 ч", isChecked: false),
+                    ReceiptLineItem(label: "Подвести итоги дня", value: "16:30", isChecked: false)
+                ],
+                footerNote: "Одна задача за раз.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.dailyTodo, .english):
+            return ReceiptTemplateDocument(
                 kind: .dailyTodo,
                 title: "DAILY FOCUS",
                 subtitle: "Top priorities for today",
@@ -151,8 +266,39 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeTimestamp: true,
                 includeQRCode: false
             )
-        case .kitchenTicket:
-            ReceiptTemplateDocument(
+
+        case (.kitchenTicket, .german):
+            return ReceiptTemplateDocument(
+                kind: .kitchenTicket,
+                title: "BESTELLUNG #042",
+                subtitle: "Tisch 4 - Im Haus",
+                items: [
+                    ReceiptLineItem(label: "2x Espresso Tonic", value: "BAR"),
+                    ReceiptLineItem(label: "1x Sauerteig-Toast", value: "WARM"),
+                    ReceiptLineItem(label: "1x Mandelcroissant", value: "OFEN"),
+                    ReceiptLineItem(label: "Ohne Eis bei Tonic #2", value: "INFO")
+                ],
+                footerNote: "Bitte zügig zubereiten.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.kitchenTicket, .russian):
+            return ReceiptTemplateDocument(
+                kind: .kitchenTicket,
+                title: "ЗАКАЗ №042",
+                subtitle: "Стол 4 — В зале",
+                items: [
+                    ReceiptLineItem(label: "2x Эспрессо-тоник", value: "БАР"),
+                    ReceiptLineItem(label: "1x Тост на закваске", value: "ГОРЯЧ."),
+                    ReceiptLineItem(label: "1x Миндальный круассан", value: "ТЁПЛ."),
+                    ReceiptLineItem(label: "Тоник №2 без льда", value: "ПРИМ.")
+                ],
+                footerNote: "Подать по готовности.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.kitchenTicket, .english):
+            return ReceiptTemplateDocument(
                 kind: .kitchenTicket,
                 title: "ORDER #042",
                 subtitle: "Table 4 - Dine In",
@@ -166,8 +312,35 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeTimestamp: true,
                 includeQRCode: false
             )
-        case .wifiGuestCard:
-            ReceiptTemplateDocument(
+
+        case (.wifiGuestCard, .german):
+            return ReceiptTemplateDocument(
+                kind: .wifiGuestCard,
+                title: "GAST-WLAN",
+                subtitle: "Zum Verbinden scannen",
+                items: [],
+                footerNote: "Willkommen! Bei Fragen einfach melden.",
+                wifiSSID: "StudioGast",
+                wifiPassword: "Willkommen24",
+                wifiSecurity: .wpa,
+                includeTimestamp: false,
+                includeQRCode: true
+            )
+        case (.wifiGuestCard, .russian):
+            return ReceiptTemplateDocument(
+                kind: .wifiGuestCard,
+                title: "ГОСТЕВОЙ WI-FI",
+                subtitle: "Сканируйте для входа",
+                items: [],
+                footerNote: "Добро пожаловать!",
+                wifiSSID: "StudioGuest",
+                wifiPassword: "WarmWelcome24",
+                wifiSecurity: .wpa,
+                includeTimestamp: false,
+                includeQRCode: true
+            )
+        case (.wifiGuestCard, .english):
+            return ReceiptTemplateDocument(
                 kind: .wifiGuestCard,
                 title: "GUEST WI-FI",
                 subtitle: "Scan below to join",
@@ -179,8 +352,29 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeTimestamp: false,
                 includeQRCode: true
             )
-        case .blankReceipt:
-            ReceiptTemplateDocument(
+
+        case (.blankReceipt, .german):
+            return ReceiptTemplateDocument(
+                kind: .blankReceipt,
+                title: "NEUE NOTIZ",
+                subtitle: "",
+                items: [],
+                footerNote: "",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.blankReceipt, .russian):
+            return ReceiptTemplateDocument(
+                kind: .blankReceipt,
+                title: "НОВАЯ ЗАМЕТКА",
+                subtitle: "",
+                items: [],
+                footerNote: "",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.blankReceipt, .english):
+            return ReceiptTemplateDocument(
                 kind: .blankReceipt,
                 title: "NEW NOTE",
                 subtitle: "",
@@ -189,8 +383,45 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeTimestamp: true,
                 includeQRCode: false
             )
-        case .boardingPass:
-            ReceiptTemplateDocument(
+
+        case (.boardingPass, .german):
+            return ReceiptTemplateDocument(
+                kind: .boardingPass,
+                title: "BORDKARTE",
+                subtitle: "GP 408 | BER -> HND",
+                items: [
+                    ReceiptLineItem(label: "PASSAGIER", value: "ALEX MÜLLER"),
+                    ReceiptLineItem(label: "FLUG", value: "GP 408"),
+                    ReceiptLineItem(label: "GATE", value: "B12"),
+                    ReceiptLineItem(label: "SITZ", value: "14A"),
+                    ReceiptLineItem(label: "BOARDING", value: "10:15"),
+                    ReceiptLineItem(label: "GRUPPE", value: "2")
+                ],
+                footerNote: "Gate schließt 15 Min. vor Abflug.",
+                includeTimestamp: true,
+                includeQRCode: true,
+                qrPayload: "M1MUELLER/ALEX EGP408 BERHND 0408 358Y014A0012"
+            )
+        case (.boardingPass, .russian):
+            return ReceiptTemplateDocument(
+                kind: .boardingPass,
+                title: "ПОСАДОЧНЫЙ ТАЛОН",
+                subtitle: "GP 408 | SVO -> HND",
+                items: [
+                    ReceiptLineItem(label: "ПАССАЖИР", value: "АЛЕКСАНДР ИВАНОВ"),
+                    ReceiptLineItem(label: "РЕЙС", value: "GP 408"),
+                    ReceiptLineItem(label: "ВЫХОД", value: "B12"),
+                    ReceiptLineItem(label: "МЕСТО", value: "14A"),
+                    ReceiptLineItem(label: "ПОСАДКА", value: "10:15"),
+                    ReceiptLineItem(label: "ГРУППА", value: "2")
+                ],
+                footerNote: "Посадка закрывается за 15 мин до вылета.",
+                includeTimestamp: true,
+                includeQRCode: true,
+                qrPayload: "M1IVANOV/ALEXANDER EGP408 SVOHND 0408 358Y014A0012"
+            )
+        case (.boardingPass, .english):
+            return ReceiptTemplateDocument(
                 kind: .boardingPass,
                 title: "BOARDING PASS",
                 subtitle: "GP 408 | SFO -> HND",
@@ -207,8 +438,41 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeQRCode: true,
                 qrPayload: "M1RIVERA/ALEX EGP408 SFOHND 0408 358Y014A0012"
             )
-        case .pomodoroSprint:
-            ReceiptTemplateDocument(
+
+        case (.pomodoroSprint, .german):
+            return ReceiptTemplateDocument(
+                kind: .pomodoroSprint,
+                title: "POMODORO-SPRINT",
+                subtitle: "4 x 25 Min. Fokus / 5 Min. Pause",
+                items: [
+                    ReceiptLineItem(label: "Runde 1: Plan & Skizze", value: "25m", isChecked: false),
+                    ReceiptLineItem(label: "Runde 2: Hauptarbeit", value: "25m", isChecked: false),
+                    ReceiptLineItem(label: "Runde 3: Feinschliff", value: "25m", isChecked: false),
+                    ReceiptLineItem(label: "Runde 4: Prüfen & Abschluss", value: "25m", isChecked: false),
+                    ReceiptLineItem(label: "Lange Pause & Wasser", value: "15m", isChecked: false)
+                ],
+                footerNote: "Handy weg. Eine Aufgabe nach der anderen.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.pomodoroSprint, .russian):
+            return ReceiptTemplateDocument(
+                kind: .pomodoroSprint,
+                title: "ПОМОДОРО-СПРИНТ",
+                subtitle: "4 x 25 мин фокус / 5 мин пауза",
+                items: [
+                    ReceiptLineItem(label: "Раунд 1: План и набросок", value: "25м", isChecked: false),
+                    ReceiptLineItem(label: "Раунд 2: Основная работа", value: "25м", isChecked: false),
+                    ReceiptLineItem(label: "Раунд 3: Доработка", value: "25м", isChecked: false),
+                    ReceiptLineItem(label: "Раунд 4: Проверка и выпуск", value: "25м", isChecked: false),
+                    ReceiptLineItem(label: "Длинный перерыв и вода", value: "15м", isChecked: false)
+                ],
+                footerNote: "Телефон в сторону. Только одна задача.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.pomodoroSprint, .english):
+            return ReceiptTemplateDocument(
                 kind: .pomodoroSprint,
                 title: "POMODORO SPRINT",
                 subtitle: "4 x 25m Focus / 5m Break",
@@ -223,8 +487,45 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeTimestamp: true,
                 includeQRCode: false
             )
-        case .recipeCard:
-            ReceiptTemplateDocument(
+
+        case (.recipeCard, .german):
+            return ReceiptTemplateDocument(
+                kind: .recipeCard,
+                title: "FILTERKAFFEE V60",
+                subtitle: "1 Tasse | 3:00 Min.",
+                items: [
+                    ReceiptLineItem(label: "Kaffeebohnen (mittel-fein)", value: "18g"),
+                    ReceiptLineItem(label: "Gefiltertes Wasser (93°C)", value: "300g"),
+                    ReceiptLineItem(label: "V60-Papierfilter", value: "1 Stk"),
+                    ReceiptLineItem(label: "1. Filter spülen & vorwärmen", value: "0:00"),
+                    ReceiptLineItem(label: "2. Sanft aufquellen lassen", value: "45g"),
+                    ReceiptLineItem(label: "3. Spiralförmig bis 1:30", value: "180g"),
+                    ReceiptLineItem(label: "4. Rest aufgießen & ziehen", value: "300g")
+                ],
+                footerNote: "Verhältnis 1:16,7. Heiß genießen.",
+                includeTimestamp: false,
+                includeQRCode: false
+            )
+        case (.recipeCard, .russian):
+            return ReceiptTemplateDocument(
+                kind: .recipeCard,
+                title: "ВОРОНКА V60",
+                subtitle: "1 порция | 3:00 мин",
+                items: [
+                    ReceiptLineItem(label: "Кофе (средне-мелкий помол)", value: "18г"),
+                    ReceiptLineItem(label: "Фильтрованная вода (93°C)", value: "300г"),
+                    ReceiptLineItem(label: "Бумажный фильтр V60", value: "1 шт"),
+                    ReceiptLineItem(label: "1. Смочить фильтр и прогреть", value: "0:00"),
+                    ReceiptLineItem(label: "2. Предсмачивание", value: "45г"),
+                    ReceiptLineItem(label: "3. Пролив по спирали до 1:30", value: "180г"),
+                    ReceiptLineItem(label: "4. Финальный пролив", value: "300г")
+                ],
+                footerNote: "Пропорция 1:16,7. Приятного кофепития!",
+                includeTimestamp: false,
+                includeQRCode: false
+            )
+        case (.recipeCard, .english):
+            return ReceiptTemplateDocument(
                 kind: .recipeCard,
                 title: "POUR-OVER COFFEE",
                 subtitle: "1 Serving | 3:00 Brew",
@@ -241,8 +542,45 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeTimestamp: false,
                 includeQRCode: false
             )
-        case .packingList:
-            ReceiptTemplateDocument(
+
+        case (.packingList, .german):
+            return ReceiptTemplateDocument(
+                kind: .packingList,
+                title: "PACKLISTE",
+                subtitle: "Wochenend-Handgepäck",
+                items: [
+                    ReceiptLineItem(label: "Reisepass & Geldbörse", value: "DOK", isChecked: false),
+                    ReceiptLineItem(label: "Handy & USB-C-Kabel", value: "TECH", isChecked: false),
+                    ReceiptLineItem(label: "Powerbank & Kopfhörer", value: "TECH", isChecked: false),
+                    ReceiptLineItem(label: "2x T-Shirt, 1x Hoodie", value: "KLEID", isChecked: false),
+                    ReceiptLineItem(label: "Socken & Unterwäsche", value: "KLEID", isChecked: false),
+                    ReceiptLineItem(label: "Zahnbürste & Kulturbeutel", value: "PFLEGE", isChecked: false),
+                    ReceiptLineItem(label: "Trinkflasche", value: "AUSR.", isChecked: false)
+                ],
+                footerNote: "Ladegeräte & Schlüssel prüfen.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.packingList, .russian):
+            return ReceiptTemplateDocument(
+                kind: .packingList,
+                title: "СПИСОК ВЕЩЕЙ",
+                subtitle: "Поездка на выходные",
+                items: [
+                    ReceiptLineItem(label: "Паспорт и кошелёк", value: "ДОК", isChecked: false),
+                    ReceiptLineItem(label: "Телефон и кабель USB-C", value: "ТЕХ", isChecked: false),
+                    ReceiptLineItem(label: "Пауэрбанк и наушники", value: "ТЕХ", isChecked: false),
+                    ReceiptLineItem(label: "2 футболки, 1 худи", value: "ОДЕЖДА", isChecked: false),
+                    ReceiptLineItem(label: "Носки и бельё", value: "ОДЕЖДА", isChecked: false),
+                    ReceiptLineItem(label: "Зубная щётка и набор", value: "УХОД", isChecked: false),
+                    ReceiptLineItem(label: "Бутылка для воды", value: "РАЗНОЕ", isChecked: false)
+                ],
+                footerNote: "Проверьте зарядки и ключи.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.packingList, .english):
+            return ReceiptTemplateDocument(
                 kind: .packingList,
                 title: "PACKING LIST",
                 subtitle: "Weekend Carry-On",
@@ -259,8 +597,45 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeTimestamp: true,
                 includeQRCode: false
             )
-        case .shippingLabel:
-            ReceiptTemplateDocument(
+
+        case (.shippingLabel, .german):
+            return ReceiptTemplateDocument(
+                kind: .shippingLabel,
+                title: "PRIORITÄTSPAKET",
+                subtitle: "ZERBRECHLICH - VORSICHT",
+                items: [
+                    ReceiptLineItem(label: "VON", value: "GlassPrint Studio, Musterstr. 10"),
+                    ReceiptLineItem(label: "AN", value: "Hannah Weber"),
+                    ReceiptLineItem(label: "ADR", value: "Lindenallee 24, 3. OG"),
+                    ReceiptLineItem(label: "STADT", value: "10115 Berlin"),
+                    ReceiptLineItem(label: "GEWICHT", value: "1,4 kg"),
+                    ReceiptLineItem(label: "TRACKING", value: "GP904827165DE")
+                ],
+                footerNote: "Vielen Dank für Ihre Sendung.",
+                includeTimestamp: true,
+                includeQRCode: true,
+                qrPayload: "GP904827165DE"
+            )
+        case (.shippingLabel, .russian):
+            return ReceiptTemplateDocument(
+                kind: .shippingLabel,
+                title: "ПРИОРИТЕТНАЯ ПОСЫЛКА",
+                subtitle: "ХРУПКОЕ — ОСТОРОЖНО",
+                items: [
+                    ReceiptLineItem(label: "ОТ", value: "GlassPrint Студия, ул. Ленина 10"),
+                    ReceiptLineItem(label: "КОМУ", value: "Анна Соколова"),
+                    ReceiptLineItem(label: "АДРЕС", value: "пр. Мира 24, кв. 15"),
+                    ReceiptLineItem(label: "ГОРОД", value: "Москва, 129110"),
+                    ReceiptLineItem(label: "ВЕС", value: "1,4 кг"),
+                    ReceiptLineItem(label: "ТРЕК", value: "GP904827165RU")
+                ],
+                footerNote: "Спасибо за отправку с нами!",
+                includeTimestamp: true,
+                includeQRCode: true,
+                qrPayload: "GP904827165RU"
+            )
+        case (.shippingLabel, .english):
+            return ReceiptTemplateDocument(
                 kind: .shippingLabel,
                 title: "PRIORITY PARCEL",
                 subtitle: "FRAGILE - HANDLE WITH CARE",
@@ -277,8 +652,41 @@ public struct ReceiptTemplateDocument: Identifiable, Codable, Equatable, Sendabl
                 includeQRCode: true,
                 qrPayload: "GP904827165US"
             )
-        case .habitTracker:
-            ReceiptTemplateDocument(
+
+        case (.habitTracker, .german):
+            return ReceiptTemplateDocument(
+                kind: .habitTracker,
+                title: "WOCHENGEWOHNHEITEN",
+                subtitle: "Jeden Tag abhaken",
+                items: [
+                    ReceiptLineItem(label: "8.000 Schritte gehen", value: ""),
+                    ReceiptLineItem(label: "20 Seiten lesen", value: ""),
+                    ReceiptLineItem(label: "2L Wasser trinken", value: ""),
+                    ReceiptLineItem(label: "Kein spätes Koffein", value: ""),
+                    ReceiptLineItem(label: "5 Min. Tagebuch", value: "")
+                ],
+                footerNote: "Kleine Schritte zahlen sich aus.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.habitTracker, .russian):
+            return ReceiptTemplateDocument(
+                kind: .habitTracker,
+                title: "ПРИВЫЧКИ НЕДЕЛИ",
+                subtitle: "Отмечайте каждый день",
+                items: [
+                    ReceiptLineItem(label: "Пройти 8 тыс. шагов", value: ""),
+                    ReceiptLineItem(label: "Прочитать 20 страниц", value: ""),
+                    ReceiptLineItem(label: "Выпить 2 л воды", value: ""),
+                    ReceiptLineItem(label: "Без кофеина вечером", value: ""),
+                    ReceiptLineItem(label: "Дневник 5 минут", value: "")
+                ],
+                footerNote: "Маленькие шаги дают большой результат.",
+                includeTimestamp: true,
+                includeQRCode: false
+            )
+        case (.habitTracker, .english):
+            return ReceiptTemplateDocument(
                 kind: .habitTracker,
                 title: "WEEKLY HABITS",
                 subtitle: "Mark each day complete",
@@ -305,6 +713,7 @@ public enum ReceiptTemplateEngine {
     ) -> Data {
         ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
             configureHeader(&builder, settings: settings)
+            let lang = settings.appLanguage
 
             let title = document.title.trimmingCharacters(in: .whitespacesAndNewlines)
             let subtitle = document.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -409,10 +818,20 @@ public enum ReceiptTemplateEngine {
                 builder.alignment(.left)
                 builder.horizontalRule(character: "=")
 
-                builder.columns(left: "Network", right: document.wifiSSID)
-                let displayedPassword = document.wifiSecurity == .none ? "(Open)" : document.wifiPassword
-                builder.columns(left: "Password", right: displayedPassword)
-                builder.columns(left: "Security", right: document.wifiSecurity.displayName)
+                builder.columns(
+                    left: L10n.pick(en: "Network", de: "Netzwerk", ru: "Сеть", language: lang),
+                    right: document.wifiSSID
+                )
+                let openText = L10n.pick(en: "(Open)", de: "(Offen)", ru: "(Открытая)", language: lang)
+                let displayedPassword = document.wifiSecurity == .none ? openText : document.wifiPassword
+                builder.columns(
+                    left: L10n.pick(en: "Password", de: "Passwort", ru: "Пароль", language: lang),
+                    right: displayedPassword
+                )
+                builder.columns(
+                    left: L10n.pick(en: "Security", de: "Sicherheit", ru: "Защита", language: lang),
+                    right: localizedWiFiSecurity(document.wifiSecurity, language: lang)
+                )
 
                 builder.horizontalRule(character: "-")
 
@@ -428,6 +847,14 @@ public enum ReceiptTemplateEngine {
                     builder.alignment(.center)
                     builder.feed(lines: 1)
                     builder.qrCode(payload, moduleSize: 6, errorCorrection: .medium)
+                    builder.font(.fontB)
+                    builder.line(L10n.pick(
+                        en: "Scan with Camera to Join",
+                        de: "Mit Kamera scannen",
+                        ru: "Сканируйте камерой для входа",
+                        language: lang
+                    ))
+                    builder.font(.fontA)
                     builder.feed(lines: 1)
                 }
 
@@ -512,7 +939,9 @@ public enum ReceiptTemplateEngine {
 
                 for item in document.items {
                     let upper = item.label.uppercased()
-                    let emphasize = upper == "SEAT" || upper == "GATE" || upper == "BOARDING"
+                    let emphasize = upper == "SEAT" || upper == "SITZ" || upper == "МЕСТО"
+                        || upper == "GATE" || upper == "ВЫХОД"
+                        || upper == "BOARDING" || upper == "ПОСАДКА"
                     builder.bold(emphasize)
                     if item.value.isEmpty {
                         builder.line(item.label)
@@ -583,7 +1012,12 @@ public enum ReceiptTemplateEngine {
                 }
 
                 builder.horizontalRule(character: "-")
-                builder.line("Completed: ____ / \(document.items.count)")
+                builder.line(L10n.pick(
+                    en: "Completed: ____ / \(document.items.count)",
+                    de: "Erledigt: ____ / \(document.items.count)",
+                    ru: "Выполнено: ____ / \(document.items.count)",
+                    language: lang
+                ))
                 appendOptionalQR(document: document, builder: &builder)
                 if !footer.isEmpty {
                     builder.alignment(.center)
@@ -615,7 +1049,12 @@ public enum ReceiptTemplateEngine {
                 var startedMethodSection = false
                 if let first = document.items.first, !isNumberedStep(first.label) {
                     builder.bold(true)
-                    builder.line("INGREDIENTS")
+                    builder.line(L10n.pick(
+                        en: "INGREDIENTS",
+                        de: "ZUTATEN",
+                        ru: "ИНГРЕДИЕНТЫ",
+                        language: lang
+                    ))
                     builder.bold(false)
                 }
 
@@ -624,7 +1063,12 @@ public enum ReceiptTemplateEngine {
                         startedMethodSection = true
                         builder.horizontalRule(character: "-")
                         builder.bold(true)
-                        builder.line("METHOD")
+                        builder.line(L10n.pick(
+                            en: "METHOD",
+                            de: "ZUBEREITUNG",
+                            ru: "ПРИГОТОВЛЕНИЕ",
+                            language: lang
+                        ))
                         builder.bold(false)
                     }
                     if item.value.isEmpty {
@@ -665,9 +1109,15 @@ public enum ReceiptTemplateEngine {
 
                 var groupOrder: [String] = []
                 var groupedItems: [String: [ReceiptLineItem]] = [:]
+                let defaultGroup = L10n.pick(
+                    en: "GENERAL",
+                    de: "ALLGEMEIN",
+                    ru: "ОБЩЕЕ",
+                    language: lang
+                )
                 for item in document.items {
                     let rawGroup = item.value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                    let group = rawGroup.isEmpty ? "GENERAL" : rawGroup
+                    let group = rawGroup.isEmpty ? defaultGroup : rawGroup
                     if groupedItems[group] == nil {
                         groupOrder.append(group)
                         groupedItems[group] = []
@@ -717,20 +1167,27 @@ public enum ReceiptTemplateEngine {
                 builder.alignment(.left)
                 builder.horizontalRule(character: "=")
 
-                let fromItems = document.items.filter { $0.label.uppercased() == "FROM" }
-                let toItems = document.items.filter {
-                    let upper = $0.label.uppercased()
-                    return upper == "TO" || upper == "ADDR" || upper == "CITY"
-                }
+                let fromKeys: Set<String> = ["FROM", "VON", "ОТ"]
+                let toPrimaryKeys: Set<String> = ["TO", "AN", "КОМУ"]
+                let toKeys: Set<String> = ["TO", "AN", "КОМУ", "ADDR", "ADR", "АДРЕС", "CITY", "STADT", "ГОРОД"]
+                let trackKeys: Set<String> = ["TRACK", "TRACKING", "ТРЕК"]
+
+                let fromItems = document.items.filter { fromKeys.contains($0.label.uppercased()) }
+                let toItems = document.items.filter { toKeys.contains($0.label.uppercased()) }
                 let metaItems = document.items.filter {
                     let upper = $0.label.uppercased()
-                    return upper != "FROM" && upper != "TO" && upper != "ADDR" && upper != "CITY"
+                    return !fromKeys.contains(upper) && !toKeys.contains(upper)
                 }
 
                 if !fromItems.isEmpty {
                     builder.font(.fontB)
                     builder.bold(true)
-                    builder.line("FROM:")
+                    builder.line(L10n.pick(
+                        en: "FROM:",
+                        de: "ABSENDER:",
+                        ru: "ОТ КОГО:",
+                        language: lang
+                    ))
                     builder.bold(false)
                     for item in fromItems {
                         builder.line(item.value.isEmpty ? item.label : item.value)
@@ -741,10 +1198,15 @@ public enum ReceiptTemplateEngine {
 
                 if !toItems.isEmpty {
                     builder.bold(true)
-                    builder.line("SHIP TO:")
+                    builder.line(L10n.pick(
+                        en: "SHIP TO:",
+                        de: "EMPFÄNGER:",
+                        ru: "ПОЛУЧАТЕЛЬ:",
+                        language: lang
+                    ))
                     for item in toItems {
                         let content = item.value.isEmpty ? item.label : item.value
-                        if item.label.uppercased() == "TO" {
+                        if toPrimaryKeys.contains(item.label.uppercased()) {
                             builder.textSize(width: .x1, height: .x2)
                             builder.line(content)
                             builder.textSize(width: .x1, height: .x1)
@@ -764,7 +1226,7 @@ public enum ReceiptTemplateEngine {
                     }
                 }
 
-                let trackItem = document.items.first { $0.label.uppercased() == "TRACK" }?.value
+                let trackItem = document.items.first { trackKeys.contains($0.label.uppercased()) }?.value
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 let trimmedQR = document.qrPayload.trimmingCharacters(in: .whitespacesAndNewlines)
                 let trackingCode = !trimmedQR.isEmpty ? trimmedQR : (trackItem ?? "")
@@ -824,12 +1286,20 @@ public enum ReceiptTemplateEngine {
                 builder.alignment(.left)
                 builder.horizontalRule(character: "=")
 
-                let weekHeader = " M  T  W  T  F  S  S "
+                let weekHeader = L10n.pick(
+                    en: " M  T  W  T  F  S  S ",
+                    de: "MO DI MI DO FR SA SO ",
+                    ru: "ПН ВТ СР ЧТ ПТ СБ ВС ",
+                    language: lang
+                )
                 let weekBoxes = "[ ][ ][ ][ ][ ][ ][ ]"
                 let maxInlineLabelWidth = max(0, settings.paperWidth.charactersPerLineFontA - weekBoxes.count - 1)
 
                 builder.bold(true)
-                builder.columns(left: "HABIT", right: weekHeader)
+                builder.columns(
+                    left: L10n.pick(en: "HABIT", de: "GEWOHNHEIT", ru: "ПРИВЫЧКА", language: lang),
+                    right: weekHeader
+                )
                 builder.bold(false)
                 builder.horizontalRule(character: "-")
 
@@ -881,7 +1351,13 @@ public enum ReceiptTemplateEngine {
             if includeTimestamp {
                 builder.alignment(.center)
                 builder.font(.fontB)
-                builder.line(formatTimestamp(now))
+                let label = L10n.pick(
+                    en: "Printed",
+                    de: "Gedruckt",
+                    ru: "Печать",
+                    language: settings.appLanguage
+                )
+                builder.line("\(label): \(formatTimestamp(now))")
                 builder.font(.fontA)
                 builder.feed(lines: 1)
             }
@@ -994,6 +1470,7 @@ public enum ReceiptTemplateEngine {
             configureHeader(&builder, settings: settings)
             builder.alignment(.center)
 
+            let lang = settings.appLanguage
             let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedTitle.isEmpty {
                 builder.bold(true)
@@ -1007,6 +1484,15 @@ public enum ReceiptTemplateEngine {
             }
 
             builder.rasterImage(bitmap, mode: .normal, maxBandHeight: 256)
+            builder.feed(lines: 1)
+            builder.font(.fontB)
+            builder.line(L10n.pick(
+                en: "GLASSPRINT SKETCH",
+                de: "GLASSPRINT SKIZZE",
+                ru: "GLASSPRINT РИСУНОК",
+                language: lang
+            ))
+            builder.font(.fontA)
             finalize(&builder, settings: settings)
         }
     }
@@ -1021,7 +1507,12 @@ public enum ReceiptTemplateEngine {
             builder.rasterImage(bitmap, mode: .normal, maxBandHeight: 256)
             builder.feed(lines: 1)
             builder.font(.fontB)
-            builder.line("GLASSPRINT PHOTOBOOTH")
+            builder.line(L10n.pick(
+                en: "GLASSPRINT PHOTOBOOTH",
+                de: "GLASSPRINT FOTOBOX",
+                ru: "GLASSPRINT ФОТОБУДКА",
+                language: settings.appLanguage
+            ))
             builder.font(.fontA)
             finalize(&builder, settings: settings)
         }
@@ -1035,6 +1526,7 @@ public enum ReceiptTemplateEngine {
     ) -> Data {
         ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
             configureHeader(&builder, settings: settings)
+            let lang = settings.appLanguage
 
             builder.alignment(.center)
             builder.inverse(true)
@@ -1044,41 +1536,99 @@ public enum ReceiptTemplateEngine {
             builder.textSize(width: .x1, height: .x1)
             builder.bold(false)
             builder.inverse(false)
-            builder.line("Diagnostic Test Slip")
+            builder.line(L10n.pick(
+                en: "Diagnostic Test Slip",
+                de: "Diagnose-Testbon",
+                ru: "Диагностический тест",
+                language: lang
+            ))
             builder.alignment(.left)
             builder.horizontalRule(character: "=")
 
-            builder.columns(left: "Printer", right: printerName)
-            builder.columns(left: "Endpoint", right: endpointSummary)
-            builder.columns(left: "Paper", right: settings.paperWidth.displayName)
             builder.columns(
-                left: "Columns A/B",
+                left: L10n.pick(en: "Printer", de: "Drucker", ru: "Принтер", language: lang),
+                right: printerName
+            )
+            builder.columns(
+                left: L10n.pick(en: "Endpoint", de: "Ziel", ru: "Подключение", language: lang),
+                right: endpointSummary
+            )
+            builder.columns(
+                left: L10n.pick(en: "Paper", de: "Papier", ru: "Бумага", language: lang),
+                right: settings.paperWidth.displayName(for: lang)
+            )
+            builder.columns(
+                left: L10n.pick(en: "Columns A/B", de: "Spalten A/B", ru: "Символов A/B", language: lang),
                 right: "\(settings.paperWidth.charactersPerLineFontA)/\(settings.paperWidth.charactersPerLineFontB)"
             )
-            builder.columns(left: "Code Page", right: settings.codePage.displayName)
-            builder.columns(left: "Auto Cut", right: settings.autoCut ? settings.cutMode.displayName : "Off")
-            builder.columns(left: "Dithering", right: settings.defaultDithering.displayName)
-            builder.columns(left: "Density Hint", right: "\(settings.printDensityHint)%")
-            builder.columns(left: "Timestamp", right: formatTimestamp(now))
+            builder.columns(
+                left: L10n.pick(en: "Language", de: "Sprache", ru: "Язык", language: lang),
+                right: lang.nativeDisplayName
+            )
+            builder.columns(
+                left: L10n.pick(en: "Code Page", de: "Codepage", ru: "Кодировка", language: lang),
+                right: settings.codePage.displayName(for: lang)
+            )
+            let offText = L10n.pick(en: "Off", de: "Aus", ru: "Выкл.", language: lang)
+            builder.columns(
+                left: L10n.pick(en: "Auto Cut", de: "Auto-Schnitt", ru: "Автоотрез", language: lang),
+                right: settings.autoCut ? settings.cutMode.displayName(for: lang) : offText
+            )
+            builder.columns(
+                left: L10n.pick(en: "Dithering", de: "Rasterung", ru: "Дизеринг", language: lang),
+                right: settings.defaultDithering.displayName(for: lang)
+            )
+            builder.columns(
+                left: L10n.pick(en: "Darkness", de: "Schwärzung", ru: "Плотность", language: lang),
+                right: settings.printDarkness.displayName(for: lang)
+            )
+            builder.columns(
+                left: L10n.pick(en: "Density Hint", de: "Dichtehinweis", ru: "Интенсивность", language: lang),
+                right: "\(settings.printDensityHint)%"
+            )
+            builder.columns(
+                left: L10n.pick(en: "Timestamp", de: "Zeitstempel", ru: "Дата и время", language: lang),
+                right: formatTimestamp(now)
+            )
 
             builder.horizontalRule(character: "-")
-            builder.line("Font A Normal")
+            builder.line(L10n.pick(
+                en: "Font A Normal",
+                de: "Schrift A Normal",
+                ru: "Шрифт A обычный",
+                language: lang
+            ))
             builder.bold(true)
-            builder.line("Font A Bold")
+            builder.line(L10n.pick(
+                en: "Font A Bold",
+                de: "Schrift A Fett",
+                ru: "Шрифт A жирный",
+                language: lang
+            ))
             builder.bold(false)
             builder.underline(.single)
-            builder.line("Font A Underline")
+            builder.line(L10n.pick(
+                en: "Font A Underline",
+                de: "Schrift A Unterstrichen",
+                ru: "Шрифт A подчёркнутый",
+                language: lang
+            ))
             builder.underline(.none)
             builder.font(.fontB)
-            builder.line("Font B Compact Text Sample")
+            builder.line(L10n.pick(
+                en: "Font B Compact Text Sample",
+                de: "Schrift B Kompaktbeispiel",
+                ru: "Шрифт B компактный текст",
+                language: lang
+            ))
             builder.font(.fontA)
 
             builder.alignment(.left)
-            builder.line("Left")
+            builder.line(L10n.pick(en: "Left", de: "Links", ru: "Слева", language: lang))
             builder.alignment(.center)
-            builder.line("Center")
+            builder.line(L10n.pick(en: "Center", de: "Zentriert", ru: "По центру", language: lang))
             builder.alignment(.right)
-            builder.line("Right")
+            builder.line(L10n.pick(en: "Right", de: "Rechts", ru: "Справа", language: lang))
 
             builder.alignment(.left)
             builder.horizontalRule(character: "-")
@@ -1087,7 +1637,12 @@ public enum ReceiptTemplateEngine {
             builder.qrCode("GLASSPRINT|\(settings.paperWidth.rawValue)|OK", moduleSize: 5, errorCorrection: .medium)
             builder.feed(lines: 1)
             builder.font(.fontB)
-            builder.line("If this slip is crisp, printing works.")
+            builder.line(L10n.pick(
+                en: "If this slip is crisp, printing works.",
+                de: "Wenn dieser Bon scharf ist, funktioniert der Druck.",
+                ru: "Если этот чек чёткий, печать работает.",
+                language: lang
+            ))
             builder.font(.fontA)
 
             finalize(&builder, settings: settings)
@@ -1118,6 +1673,22 @@ public enum ReceiptTemplateEngine {
         builder.feed(lines: 1)
         builder.qrCode(payload, moduleSize: 6, errorCorrection: .medium)
         builder.feed(lines: 1)
+    }
+
+    private static func localizedWiFiSecurity(_ security: WiFiSecurityType, language: AppLanguage) -> String {
+        switch security {
+        case .wpa:
+            "WPA/WPA2/WPA3"
+        case .wep:
+            "WEP"
+        case .none:
+            L10n.pick(
+                en: "Open (No Password)",
+                de: "Offen (ohne Passwort)",
+                ru: "Открытая (без пароля)",
+                language: language
+            )
+        }
     }
 
     private static func formatTimestamp(_ date: Date) -> String {

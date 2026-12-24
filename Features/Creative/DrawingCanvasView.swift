@@ -31,12 +31,16 @@ public struct DrawingCanvasView: View {
 
         var id: CGFloat { rawValue }
 
-        var label: String {
+        func label(for language: AppLanguage) -> String {
             switch self {
-            case .thin: return "Thin 2pt"
-            case .medium: return "Medium 5pt"
-            case .bold: return "Bold 10pt"
-            case .marker: return "Marker 18pt"
+            case .thin:
+                return L10n.pick(en: "Thin 2pt", de: "Fein 2 pt", ru: "Тонко 2pt", language: language)
+            case .medium:
+                return L10n.pick(en: "Medium 5pt", de: "Mittel 5 pt", ru: "Средне 5pt", language: language)
+            case .bold:
+                return L10n.pick(en: "Bold 10pt", de: "Kräftig 10 pt", ru: "Жирно 10pt", language: language)
+            case .marker:
+                return L10n.pick(en: "Marker 18pt", de: "Marker 18 pt", ru: "Маркер 18pt", language: language)
             }
         }
 
@@ -57,11 +61,14 @@ public struct DrawingCanvasView: View {
 
         var id: String { rawValue }
 
-        var title: String {
+        func title(for language: AppLanguage) -> String {
             switch self {
-            case .blank: return "Blank"
-            case .grid: return "Grid"
-            case .ruled: return "Ruled"
+            case .blank:
+                return L10n.pick(en: "Blank", de: "Leer", ru: "Пусто", language: language)
+            case .grid:
+                return L10n.pick(en: "Grid", de: "Raster", ru: "Сетка", language: language)
+            case .ruled:
+                return L10n.pick(en: "Ruled", de: "Liniert", ru: "Линии", language: language)
             }
         }
     }
@@ -74,12 +81,16 @@ public struct DrawingCanvasView: View {
 
         var id: String { rawValue }
 
-        var title: String {
+        func title(for language: AppLanguage) -> String {
             switch self {
-            case .star: return "Star"
-            case .checkmark: return "Checkmark"
-            case .signatureLine: return "Signature Line"
-            case .arrow: return "Arrow"
+            case .star:
+                return L10n.pick(en: "Star", de: "Stern", ru: "Звезда", language: language)
+            case .checkmark:
+                return L10n.pick(en: "Checkmark", de: "Häkchen", ru: "Галочка", language: language)
+            case .signatureLine:
+                return L10n.pick(en: "Signature Line", de: "Unterschrift", ru: "Подпись", language: language)
+            case .arrow:
+                return L10n.pick(en: "Arrow", de: "Pfeil", ru: "Стрелка", language: language)
             }
         }
 
@@ -96,6 +107,7 @@ public struct DrawingCanvasView: View {
     private static let maxUndoSteps = 40
     private static let canvasHeight: CGFloat = 276
 
+    @Environment(\.appLanguage) private var lang
     @Binding private var model: DrawingPrintModel
     private let paperWidth: PaperWidth
 
@@ -143,13 +155,21 @@ public struct DrawingCanvasView: View {
 
     private var titleCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Title")
+            Text(L10n.pick(en: "Title", de: "Titel", ru: "Заголовок", language: lang))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
 
             HStack(spacing: 8) {
-                TextField("Quick Doodle or Signature", text: $model.title)
+                TextField(
+                    L10n.pick(
+                        en: "Quick Doodle or Signature",
+                        de: "Skizze oder Unterschrift",
+                        ru: "Набросок или подпись",
+                        language: lang
+                    ),
+                    text: $model.title
+                )
                     .textFieldStyle(.plain)
                     .font(.body.weight(.semibold))
                     .focused($isTitleFocused)
@@ -159,7 +179,7 @@ public struct DrawingCanvasView: View {
                     }
 
                 if isTitleFocused {
-                    Button("Done") {
+                    Button(L10n.t(.done, lang)) {
                         isTitleFocused = false
                     }
                     .font(.caption.weight(.semibold))
@@ -174,7 +194,7 @@ public struct DrawingCanvasView: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Clear title")
+                    .accessibilityLabel(L10n.pick(en: "Clear title", de: "Titel löschen", ru: "Очистить заголовок", language: lang))
                 }
             }
             .padding(.horizontal, 12)
@@ -190,8 +210,15 @@ public struct DrawingCanvasView: View {
     private var canvasCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Label(isEraser ? "Eraser Active" : "Draw or Sign", systemImage: isEraser ? "eraser.fill" : "scribble.variable")
+                Label(
+                    isEraser
+                        ? L10n.pick(en: "Eraser Active", de: "Radierer aktiv", ru: "Ластик активен", language: lang)
+                        : L10n.pick(en: "Draw or Sign", de: "Zeichnen / Signieren", ru: "Рисунок / подпись", language: lang),
+                    systemImage: isEraser ? "eraser.fill" : "scribble.variable"
+                )
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
                 Spacer()
 
@@ -200,13 +227,16 @@ public struct DrawingCanvasView: View {
                         .controlSize(.mini)
                 }
 
-                Picker("Guide Overlay", selection: $selectedGuide) {
+                Picker(
+                    L10n.pick(en: "Guide Overlay", de: "Hilfslinien", ru: "Сетка-подложка", language: lang),
+                    selection: $selectedGuide
+                ) {
                     ForEach(GuideOverlay.allCases) { guide in
-                        Text(guide.title).tag(guide)
+                        Text(guide.title(for: lang)).tag(guide)
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 186)
+                .frame(maxWidth: 210)
                 .onChange(of: selectedGuide) { _, _ in
                     HapticEngine.impactLight()
                 }
@@ -228,11 +258,13 @@ public struct DrawingCanvasView: View {
                 Text(statusSummaryText)
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 actionPillButton(
-                    title: "Undo",
+                    title: L10n.pick(en: "Undo", de: "Zurück", ru: "Отмена", language: lang),
                     systemImage: "arrow.uturn.backward",
                     isEnabled: !undoStack.isEmpty,
                     tint: .primary,
@@ -240,7 +272,7 @@ public struct DrawingCanvasView: View {
                 )
 
                 actionPillButton(
-                    title: "Redo",
+                    title: L10n.pick(en: "Redo", de: "Erneut", ru: "Повтор", language: lang),
                     systemImage: "arrow.uturn.forward",
                     isEnabled: !redoStack.isEmpty,
                     tint: .primary,
@@ -248,7 +280,7 @@ public struct DrawingCanvasView: View {
                 )
 
                 actionPillButton(
-                    title: "Clear",
+                    title: L10n.t(.clear, lang),
                     systemImage: "trash",
                     isEnabled: !committedStrokes.isEmpty || activeStroke != nil,
                     tint: .red,
@@ -274,9 +306,18 @@ public struct DrawingCanvasView: View {
                     Image(systemName: "scribble.variable")
                         .font(.title2)
                         .foregroundStyle(Color.black.opacity(0.24))
-                    Text("Sign or doodle with your finger")
+                    Text(
+                        L10n.pick(
+                            en: "Sign or doodle with your finger",
+                            de: "Mit dem Finger zeichnen oder signieren",
+                            ru: "Рисуйте или распишитесь пальцем",
+                            language: lang
+                        )
+                    )
                         .font(.caption.weight(.medium))
                         .foregroundStyle(Color.black.opacity(0.32))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
                 }
                 .allowsHitTesting(false)
             }
@@ -314,8 +355,15 @@ public struct DrawingCanvasView: View {
         }
         .highPriorityGesture(drawingGesture)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Drawing canvas")
-        .accessibilityHint("Drag to draw a freehand doodle or signature. Current tool: \(isEraser ? "Eraser" : selectedThickness.label).")
+        .accessibilityLabel(L10n.pick(en: "Drawing canvas", de: "Zeichenfläche", ru: "Холст для рисования", language: lang))
+        .accessibilityHint(
+            L10n.pick(
+                en: "Drag to draw a freehand doodle or signature. Current tool: \(activeToolAccessibilityName).",
+                de: "Ziehen zum Zeichnen oder Signieren. Aktuelles Werkzeug: \(activeToolAccessibilityName).",
+                ru: "Проведите пальцем для рисунка или подписи. Инструмент: \(activeToolAccessibilityName).",
+                language: lang
+            )
+        )
     }
 
     private var drawingGesture: some Gesture {
@@ -371,14 +419,23 @@ public struct DrawingCanvasView: View {
     private var toolsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Brush & Eraser")
+                Text(L10n.pick(en: "Brush & Eraser", de: "Stift & Radierer", ru: "Кисть и ластик", language: lang))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
 
                 Spacer()
 
-                Text(isEraser ? "Erasing (\(Int(effectiveLineWidth))pt)" : "\(selectedThickness.label)")
+                Text(
+                    isEraser
+                        ? L10n.pick(
+                            en: "Erasing (\(Int(effectiveLineWidth))pt)",
+                            de: "Radieren (\(Int(effectiveLineWidth)) pt)",
+                            ru: "Ластик (\(Int(effectiveLineWidth))pt)",
+                            language: lang
+                        )
+                        : selectedThickness.label(for: lang)
+                )
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -387,6 +444,7 @@ public struct DrawingCanvasView: View {
                 HStack(spacing: 8) {
                     ForEach(PenThickness.allCases) { thickness in
                         let isSelected = !isEraser && selectedThickness == thickness
+                        let thicknessLabel = thickness.label(for: lang)
                         Button {
                             HapticEngine.impactLight()
                             selectedThickness = thickness
@@ -398,7 +456,7 @@ public struct DrawingCanvasView: View {
                                     .frame(width: thickness.dotPreviewSize, height: thickness.dotPreviewSize)
                                     .frame(width: 16, height: 16)
 
-                                Text(thickness.label)
+                                Text(thicknessLabel)
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(1)
                             }
@@ -419,10 +477,11 @@ public struct DrawingCanvasView: View {
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(thickness.label)
+                        .accessibilityLabel(thicknessLabel)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
 
+                    let eraserLabel = L10n.pick(en: "Eraser", de: "Radierer", ru: "Ластик", language: lang)
                     Button {
                         HapticEngine.impactLight()
                         isEraser.toggle()
@@ -430,7 +489,7 @@ public struct DrawingCanvasView: View {
                         HStack(spacing: 6) {
                             Image(systemName: isEraser ? "eraser.fill" : "eraser")
                                 .font(.caption.weight(.semibold))
-                            Text("Eraser")
+                            Text(eraserLabel)
                                 .font(.caption.weight(.semibold))
                                 .lineLimit(1)
                         }
@@ -451,7 +510,7 @@ public struct DrawingCanvasView: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Eraser")
+                    .accessibilityLabel(eraserLabel)
                     .accessibilityAddTraits(isEraser ? .isSelected : [])
                 }
                 .padding(.vertical, 2)
@@ -465,7 +524,7 @@ public struct DrawingCanvasView: View {
 
     private var stampsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Quick Preset Stamps")
+            Text(L10n.pick(en: "Quick Preset Stamps", de: "Schnell-Stempel", ru: "Быстрые штампы", language: lang))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
@@ -473,13 +532,14 @@ public struct DrawingCanvasView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(PresetStamp.allCases) { stamp in
+                        let stampTitle = stamp.title(for: lang)
                         Button {
                             insertStamp(stamp)
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: stamp.systemImage)
                                     .font(.caption.weight(.semibold))
-                                Text(stamp.title)
+                                Text(stampTitle)
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(1)
                             }
@@ -494,7 +554,14 @@ public struct DrawingCanvasView: View {
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Insert \(stamp.title) stamp")
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "Insert \(stampTitle) stamp",
+                                de: "Stempel \(stampTitle) einfügen",
+                                ru: "Вставить штамп: \(stampTitle)",
+                                language: lang
+                            )
+                        )
                     }
                 }
                 .padding(.vertical, 2)
@@ -544,6 +611,7 @@ public struct DrawingCanvasView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
         .disabled(!isEnabled)
         .accessibilityLabel(title)
     }
@@ -554,11 +622,36 @@ public struct DrawingCanvasView: View {
         isEraser ? max(selectedThickness.rawValue * 2.0, 14.0) : selectedThickness.rawValue
     }
 
+    private var activeToolAccessibilityName: String {
+        isEraser
+            ? L10n.pick(en: "Eraser", de: "Radierer", ru: "Ластик", language: lang)
+            : selectedThickness.label(for: lang)
+    }
+
+    private var localizedPaperWidthLabel: String {
+        switch paperWidth {
+        case .mm80:
+            return L10n.pick(en: paperWidth.displayName, de: "80 mm (576 Pkt.)", ru: "80 мм (576 т.)", language: lang)
+        case .mm58:
+            return L10n.pick(en: paperWidth.displayName, de: "58 mm (420 Pkt.)", ru: "58 мм (420 т.)", language: lang)
+        }
+    }
+
     private var statusSummaryText: String {
         if let bitmap = model.renderedBitmap {
-            return "\(bitmap.width)×\(bitmap.height) dots • \(paperWidth.displayName)"
+            return L10n.pick(
+                en: "\(bitmap.width)×\(bitmap.height) dots • \(localizedPaperWidthLabel)",
+                de: "\(bitmap.width)×\(bitmap.height) Pkt. • \(localizedPaperWidthLabel)",
+                ru: "\(bitmap.width)×\(bitmap.height) т. • \(localizedPaperWidthLabel)",
+                language: lang
+            )
         }
-        return "\(paperWidth.displayName) • Threshold 1-bit"
+        return L10n.pick(
+            en: "\(localizedPaperWidthLabel) • Threshold 1-bit",
+            de: "\(localizedPaperWidthLabel) • Schwellenwert 1-Bit",
+            ru: "\(localizedPaperWidthLabel) • Порог 1-бит",
+            language: lang
+        )
     }
 
     private func clampedPoint(_ point: CGPoint) -> CGPoint {

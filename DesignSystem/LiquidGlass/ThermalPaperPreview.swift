@@ -30,6 +30,7 @@ public enum ThermalPreviewContent: Sendable {
 
 public struct ThermalPaperPreview: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appLanguage) private var lang
 
     private let paperWidth: PaperWidth
     private let content: ThermalPreviewContent
@@ -42,13 +43,21 @@ public struct ThermalPaperPreview: View {
     // MARK: - Cached Static Assets
 
     @MainActor
-    private static let timestampFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .autoupdatingCurrent
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return formatter
+    private static let timestampFormatters: [AppLanguage: DateFormatter] = {
+        func makeFormatter(localeID: String, format: String) -> DateFormatter {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: localeID)
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.timeZone = .autoupdatingCurrent
+            formatter.dateFormat = format
+            return formatter
+        }
+
+        return [
+            .english: makeFormatter(localeID: "en_US_POSIX", format: "yyyy-MM-dd HH:mm"),
+            .german: makeFormatter(localeID: "de_DE", format: "dd.MM.yyyy HH:mm"),
+            .russian: makeFormatter(localeID: "ru_RU", format: "dd.MM.yyyy HH:mm")
+        ]
     }()
 
     @MainActor
@@ -143,7 +152,14 @@ public struct ThermalPaperPreview: View {
             paperSheet
                 .frame(maxWidth: idealPaperWidth)
 
-            Text("\(paperWidth.millimeterWidth)mm · \(paperWidth.dotWidth) dots · \(columns) cols")
+            Text(
+                L10n.pick(
+                    en: "\(paperWidth.millimeterWidth)mm · \(paperWidth.dotWidth) dots · \(columns) cols",
+                    de: "\(paperWidth.millimeterWidth) mm · \(paperWidth.dotWidth) Punkte · \(columns) Sp.",
+                    ru: "\(paperWidth.millimeterWidth) мм · \(paperWidth.dotWidth) тчк · \(columns) симв.",
+                    language: lang
+                )
+            )
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary.opacity(0.8))
                 .accessibilityHidden(true)
@@ -208,7 +224,14 @@ public struct ThermalPaperPreview: View {
             y: 8
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Thermal receipt preview, \(paperWidth.millimeterWidth) millimeter paper")
+        .accessibilityLabel(
+            L10n.pick(
+                en: "Thermal receipt preview, \(paperWidth.millimeterWidth) millimeter paper",
+                de: "Thermobon-Vorschau, \(paperWidth.millimeterWidth)-Millimeter-Papier",
+                ru: "Предпросмотр термочека, бумага \(paperWidth.millimeterWidth) мм",
+                language: lang
+            )
+        )
     }
 
     private var paperGrainOverlay: some View {
@@ -282,7 +305,14 @@ public struct ThermalPaperPreview: View {
             }
 
             if blocks.isEmpty {
-                Text("Type a note to see a live thermal preview.")
+                Text(
+                    L10n.pick(
+                        en: "Type a note to see a live thermal preview.",
+                        de: "Notiz eingeben, um die Live-Vorschau zu sehen.",
+                        ru: "Введите заметку, чтобы увидеть предпросмотр.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -361,12 +391,29 @@ public struct ThermalPaperPreview: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Dithered thermal image preview")
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "Dithered thermal image preview",
+                            de: "Gerasterte Thermobild-Vorschau",
+                            ru: "Предпросмотр растрового термоизображения",
+                            language: lang
+                        )
+                    )
             } else {
                 dashedPlaceholder(
                     systemImage: "photo.on.rectangle.angled",
-                    title: "SELECT A PHOTO",
-                    subtitle: "1-bit dithered preview\nrenders here at \(paperWidth.dotWidth) dots."
+                    title: L10n.pick(
+                        en: "SELECT A PHOTO",
+                        de: "FOTO AUSWÄHLEN",
+                        ru: "ВЫБЕРИТЕ ФОТО",
+                        language: lang
+                    ),
+                    subtitle: L10n.pick(
+                        en: "1-bit dithered preview\nrenders here at \(paperWidth.dotWidth) dots.",
+                        de: "1-Bit-Rastervorschau\nwird mit \(paperWidth.dotWidth) Punkten gerendert.",
+                        ru: "1-битный предпросмотр\nв ширину \(paperWidth.dotWidth) тчк.",
+                        language: lang
+                    )
                 )
             }
 
@@ -406,12 +453,29 @@ public struct ThermalPaperPreview: View {
                             .strokeBorder(thermalInk.opacity(0.16), lineWidth: 0.8)
                     }
                     .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Freehand drawing thermal preview")
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "Freehand drawing thermal preview",
+                            de: "Freihandzeichnung-Thermovorschau",
+                            ru: "Предпросмотр рисунка для печати",
+                            language: lang
+                        )
+                    )
             } else {
                 dashedPlaceholder(
                     systemImage: "scribble.variable",
-                    title: "DRAW SOMETHING",
-                    subtitle: "Freehand ink renders crisp\nat \(paperWidth.dotWidth) dots."
+                    title: L10n.pick(
+                        en: "DRAW SOMETHING",
+                        de: "ETWAS ZEICHNEN",
+                        ru: "НАРИСУЙТЕ ЧТО-НИБУДЬ",
+                        language: lang
+                    ),
+                    subtitle: L10n.pick(
+                        en: "Freehand ink renders crisp\nat \(paperWidth.dotWidth) dots.",
+                        de: "Freihandlinien erscheinen scharf\nmit \(paperWidth.dotWidth) Punkten.",
+                        ru: "Штрихи рисуются чётко\nв ширину \(paperWidth.dotWidth) тчк.",
+                        language: lang
+                    )
                 )
             }
         }
@@ -421,8 +485,9 @@ public struct ThermalPaperPreview: View {
 
     @ViewBuilder
     private func bannerPreview(document: BannerDocument, bitmapImage: UIImage?) -> some View {
+        let fallbackTitle = L10n.pick(en: "BANNER", de: "BANNER", ru: "БАННЕР", language: lang)
         let trimmedText = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let displayText = trimmedText.isEmpty ? "BANNER" : trimmedText.uppercased()
+        let displayText = trimmedText.isEmpty ? fallbackTitle : trimmedText.uppercased()
         let trimmedSubtitle = document.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if document.orientation == .sideways, let bitmapImage {
@@ -433,12 +498,22 @@ public struct ThermalPaperPreview: View {
                     .scaledToFit()
                     .blendMode(.multiply)
                     .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Sideways thermal banner preview for \(displayText)")
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "Sideways thermal banner preview for \(displayText)",
+                            de: "Querbanner-Thermovorschau für \(displayText)",
+                            ru: "Предпросмотр горизонтального баннера: \(displayText)",
+                            language: lang
+                        )
+                    )
 
                 ruleText()
 
-                let flags = document.invertColors ? " · INVERTED" : ""
-                Text("SIDEWAYS · \(document.decoration.displayName.uppercased())\(flags)")
+                let flags = document.invertColors
+                    ? L10n.pick(en: " · INVERTED", de: " · INVERTIERT", ru: " · ИНВЕРСИЯ", language: lang)
+                    : ""
+                let orientationTag = L10n.pick(en: "SIDEWAYS", de: "QUER", ru: "ГОРИЗ.", language: lang)
+                Text("\(orientationTag) · \(document.decoration.displayName(for: lang).uppercased())\(flags)")
                     .font(.system(size: baseFontSize - 1.5, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .multilineTextAlignment(.center)
@@ -448,7 +523,7 @@ public struct ThermalPaperPreview: View {
             let fg = document.invertColors ? paperLightInk : thermalInk
             let subFg = document.invertColors ? paperLightInk.opacity(0.85) : secondaryInk
             let bg = document.invertColors ? thermalInk : Color.clear
-            let stackedLines = bannerStackedLines(from: displayText)
+            let stackedLines = bannerStackedLines(from: displayText, fallback: fallbackTitle)
 
             VStack(spacing: 8) {
                 bannerDecorationBand(document.decoration, color: fg)
@@ -476,7 +551,14 @@ public struct ThermalPaperPreview: View {
                 bannerDecorationBand(document.decoration, color: fg)
 
                 if document.orientation == .sideways {
-                    Text("RENDERING SIDEWAYS STRIP…")
+                    Text(
+                        L10n.pick(
+                            en: "RENDERING SIDEWAYS STRIP…",
+                            de: "QUERBANNER WIRD GERENDERT…",
+                            ru: "ПОДГОТОВКА ЛЕНТЫ…",
+                            language: lang
+                        )
+                    )
                         .font(.system(size: baseFontSize - 1.8, design: .monospaced))
                         .foregroundStyle(subFg)
                         .padding(.top, 2)
@@ -486,11 +568,18 @@ public struct ThermalPaperPreview: View {
             .padding(.vertical, document.invertColors ? 12 : 4)
             .frame(maxWidth: .infinity)
             .background(bg)
-            .accessibilityLabel("\(document.orientation.displayName) banner preview for \(displayText)")
+            .accessibilityLabel(
+                L10n.pick(
+                    en: "\(document.orientation.displayName(for: lang)) banner preview for \(displayText)",
+                    de: "\(document.orientation.displayName(for: lang))-Banner-Vorschau für \(displayText)",
+                    ru: "Предпросмотр баннера (\(document.orientation.displayName(for: lang))): \(displayText)",
+                    language: lang
+                )
+            )
         }
     }
 
-    private func bannerStackedLines(from text: String) -> [String] {
+    private func bannerStackedLines(from text: String, fallback: String) -> [String] {
         let explicit = text
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -501,7 +590,7 @@ public struct ThermalPaperPreview: View {
         let words = text
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
-        return words.isEmpty ? ["BANNER"] : words
+        return words.isEmpty ? [fallback] : words
     }
 
     @ViewBuilder
@@ -572,7 +661,14 @@ public struct ThermalPaperPreview: View {
                 .lineSpacing(1.5)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel("\(puzzle.title) puzzle grid")
+                .accessibilityLabel(
+                    L10n.pick(
+                        en: "\(puzzle.title) puzzle grid",
+                        de: "Rätselgitter: \(puzzle.title)",
+                        ru: "Сетка головоломки: \(puzzle.title)",
+                        language: lang
+                    )
+                )
 
             if !puzzle.hintLines.isEmpty {
                 ruleText()
@@ -594,7 +690,14 @@ public struct ThermalPaperPreview: View {
                 ruleText(character: "-")
                     .padding(.top, 4)
 
-                Text("CUT · ANSWER KEY (UPSIDE DOWN)")
+                Text(
+                    L10n.pick(
+                        en: "CUT · ANSWER KEY (UPSIDE DOWN)",
+                        de: "ABTRENNEN · LÖSUNG (ÜBER KOPF)",
+                        ru: "ОТРЕЗАТЬ · ОТВЕТЫ (ПЕРЕВЁРНУТО)",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize - 2, weight: .semibold, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -607,7 +710,14 @@ public struct ThermalPaperPreview: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .rotationEffect(.degrees(180))
                     .padding(.vertical, 4)
-                    .accessibilityLabel("Answer key, rotated upside down")
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "Answer key, rotated upside down",
+                            de: "Lösung, auf dem Kopf gedreht",
+                            ru: "Ответы, перевёрнуты вверх ногами",
+                            language: lang
+                        )
+                    )
             }
         }
     }
@@ -641,7 +751,14 @@ public struct ThermalPaperPreview: View {
             }
 
             if lines.isEmpty {
-                Text("Nothing to preview yet.")
+                Text(
+                    L10n.pick(
+                        en: "Nothing to preview yet.",
+                        de: "Noch nichts anzuzeigen.",
+                        ru: "Пока нечего показать.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -674,7 +791,15 @@ public struct ThermalPaperPreview: View {
                 HStack(spacing: 5) {
                     Image(systemName: isPDF ? "doc.richtext" : "doc.plaintext")
                         .font(.system(size: baseFontSize + 1, weight: .semibold))
-                    Text(trimmedName.isEmpty ? (isPDF ? "PDF DOCUMENT" : "TEXT DOCUMENT") : trimmedName)
+                    Text(
+                        trimmedName.isEmpty
+                            ? (
+                                isPDF
+                                    ? L10n.pick(en: "PDF DOCUMENT", de: "PDF-DOKUMENT", ru: "ДОКУМЕНТ PDF", language: lang)
+                                    : L10n.pick(en: "TEXT DOCUMENT", de: "TEXTDOKUMENT", ru: "ТЕКСТОВЫЙ ДОКУМЕНТ", language: lang)
+                            )
+                            : trimmedName
+                    )
                         .font(.system(size: baseFontSize + 1.2, weight: .bold, design: .monospaced))
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
@@ -704,14 +829,33 @@ public struct ThermalPaperPreview: View {
                                 .strokeBorder(thermalInk.opacity(0.24), lineWidth: 1)
                         }
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel("Dithered PDF preview for \(trimmedName)")
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "Dithered PDF preview for \(trimmedName)",
+                                de: "Gerasterte PDF-Vorschau für \(trimmedName)",
+                                ru: "Предпросмотр PDF: \(trimmedName)",
+                                language: lang
+                            )
+                        )
                 } else {
                     dashedPlaceholder(
                         systemImage: "doc.richtext",
-                        title: trimmedName.isEmpty ? "SELECT A PDF" : "PDF READY",
+                        title: trimmedName.isEmpty
+                            ? L10n.pick(en: "SELECT A PDF", de: "PDF AUSWÄHLEN", ru: "ВЫБЕРИТЕ PDF", language: lang)
+                            : L10n.pick(en: "PDF READY", de: "PDF BEREIT", ru: "PDF ГОТОВ", language: lang),
                         subtitle: trimmedName.isEmpty
-                            ? "Import a PDF to preview\ndithered thermal pages."
-                            : "Dithered page preview\nwill render at \(paperWidth.dotWidth) dots."
+                            ? L10n.pick(
+                                en: "Import a PDF to preview\ndithered thermal pages.",
+                                de: "PDF importieren, um gerasterte\nThermoseiten zu sehen.",
+                                ru: "Импортируйте PDF для\nпредпросмотра страниц.",
+                                language: lang
+                            )
+                            : L10n.pick(
+                                en: "Dithered page preview\nwill render at \(paperWidth.dotWidth) dots.",
+                                de: "Gerasterte Seitenvorschau\nmit \(paperWidth.dotWidth) Punkten.",
+                                ru: "Предпросмотр страницы\nв ширину \(paperWidth.dotWidth) тчк.",
+                                language: lang
+                            )
                     )
                 }
             } else {
@@ -719,8 +863,18 @@ public struct ThermalPaperPreview: View {
                 if trimmedText.isEmpty {
                     dashedPlaceholder(
                         systemImage: "doc.plaintext",
-                        title: "SELECT A TEXT FILE",
-                        subtitle: "TXT, RTF, JSON, and CSV files\nwrap to \(columns) columns."
+                        title: L10n.pick(
+                            en: "SELECT A TEXT FILE",
+                            de: "TEXTDATEI AUSWÄHLEN",
+                            ru: "ВЫБЕРИТЕ ТЕКСТОВЫЙ ФАЙЛ",
+                            language: lang
+                        ),
+                        subtitle: L10n.pick(
+                            en: "TXT, RTF, JSON, and CSV files\nwrap to \(columns) columns.",
+                            de: "TXT-, RTF-, JSON- und CSV-Dateien\nwerden auf \(columns) Spalten umbrochen.",
+                            ru: "Файлы TXT, RTF, JSON и CSV\nформатируются по \(columns) симв.",
+                            language: lang
+                        )
                     )
                 } else {
                     let previewCharCap = 2400
@@ -739,7 +893,14 @@ public struct ThermalPaperPreview: View {
 
                     if wasCharTruncated || wasLineTruncated {
                         ruleText()
-                        Text("Excerpt shown · full file prints")
+                        Text(
+                            L10n.pick(
+                                en: "Excerpt shown · full file prints",
+                                de: "Auszug · vollständige Datei wird gedruckt",
+                                ru: "Показан фрагмент · печатается весь файл",
+                                language: lang
+                            )
+                        )
                             .font(.system(size: baseFontSize - 1.5, design: .monospaced))
                             .foregroundStyle(secondaryInk)
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -795,7 +956,14 @@ public struct ThermalPaperPreview: View {
             }
 
             if trimmedQR.isEmpty && trimmedBarcode.isEmpty {
-                Text("Enter a QR or barcode payload\nto generate a preview.")
+                Text(
+                    L10n.pick(
+                        en: "Enter a QR or barcode payload\nto generate a preview.",
+                        de: "QR- oder Barcode-Inhalt eingeben,\num eine Vorschau zu erzeugen.",
+                        ru: "Введите данные QR или штрихкода\nдля предпросмотра.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize - 0.5, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .multilineTextAlignment(.center)
@@ -853,7 +1021,14 @@ public struct ThermalPaperPreview: View {
             ruleText()
 
             if document.items.isEmpty {
-                Text("No checklist items yet.")
+                Text(
+                    L10n.pick(
+                        en: "No checklist items yet.",
+                        de: "Noch keine Aufgaben.",
+                        ru: "Пока нет пунктов.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity)
@@ -941,7 +1116,7 @@ public struct ThermalPaperPreview: View {
                 if !trimmedSSID.isEmpty {
                     Text(
                         TextLayoutEngine.formatColumns(
-                            left: "Network",
+                            left: L10n.pick(en: "Network", de: "Netzwerk", ru: "Сеть", language: lang),
                             right: trimmedSSID,
                             totalColumns: columns
                         )
@@ -953,8 +1128,8 @@ public struct ThermalPaperPreview: View {
 
                 Text(
                     TextLayoutEngine.formatColumns(
-                        left: "Security",
-                        right: document.wifiSecurity.displayName,
+                        left: L10n.pick(en: "Security", de: "Sicherheit", ru: "Защита", language: lang),
+                        right: localizedWiFiSecurity(document.wifiSecurity),
                         totalColumns: columns
                     )
                 )
@@ -965,7 +1140,7 @@ public struct ThermalPaperPreview: View {
                 if document.wifiSecurity != .none && !trimmedPassword.isEmpty {
                     Text(
                         TextLayoutEngine.formatColumns(
-                            left: "Password",
+                            left: L10n.pick(en: "Password", de: "Passwort", ru: "Пароль", language: lang),
                             right: trimmedPassword,
                             totalColumns: columns
                         )
@@ -980,7 +1155,14 @@ public struct ThermalPaperPreview: View {
             if document.includeQRCode && !resolvedWiFiQR.isEmpty {
                 qrCodeBlock(payload: resolvedWiFiQR, size: paperWidth == .mm80 ? 150 : 124)
                     .padding(.top, 2)
-                Text("Scan with Camera to Join")
+                Text(
+                    L10n.pick(
+                        en: "Scan with Camera to Join",
+                        de: "Mit Kamera scannen zum Verbinden",
+                        ru: "Наведите камеру для подключения",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize - 1, design: .monospaced))
                     .foregroundStyle(secondaryInk)
             }
@@ -1045,7 +1227,13 @@ public struct ThermalPaperPreview: View {
                 HStack(spacing: 6) {
                     Image(systemName: "airplane")
                         .font(.system(size: baseFontSize + 3, weight: .bold))
-                    Text((trimmedTitle.isEmpty ? "BOARDING PASS" : trimmedTitle).uppercased())
+                    Text(
+                        (
+                            trimmedTitle.isEmpty
+                                ? L10n.pick(en: "BOARDING PASS", de: "BOARDKARTE", ru: "ПОСАДОЧНЫЙ ТАЛОН", language: lang)
+                                : trimmedTitle
+                        ).uppercased()
+                    )
                         .font(.system(size: baseFontSize + 3.5, weight: .black, design: .monospaced))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -1112,7 +1300,13 @@ public struct ThermalPaperPreview: View {
             HStack(spacing: 5) {
                 Image(systemName: "timer")
                     .font(.system(size: baseFontSize + 2, weight: .bold))
-                Text((document.title.isEmpty ? "POMODORO SPRINT" : document.title).uppercased())
+                Text(
+                    (
+                        document.title.isEmpty
+                            ? L10n.pick(en: "POMODORO SPRINT", de: "POMODORO-SPRINT", ru: "ПОМОДОРО-СПРИНТ", language: lang)
+                            : document.title
+                    ).uppercased()
+                )
                     .font(.system(size: baseFontSize + 3, weight: .bold, design: .monospaced))
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
@@ -1134,7 +1328,14 @@ public struct ThermalPaperPreview: View {
             ruleText(character: "=")
 
             if document.items.isEmpty {
-                Text("No sprint blocks configured.")
+                Text(
+                    L10n.pick(
+                        en: "No sprint blocks configured.",
+                        de: "Keine Sprint-Blöcke vorhanden.",
+                        ru: "Блоки спринта не добавлены.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity)
@@ -1184,7 +1385,14 @@ public struct ThermalPaperPreview: View {
             ruleText(character: "=")
 
             if document.items.isEmpty {
-                Text("Add ingredients or steps.")
+                Text(
+                    L10n.pick(
+                        en: "Add ingredients or steps.",
+                        de: "Zutaten oder Schritte hinzufügen.",
+                        ru: "Добавьте ингредиенты или шаги.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity)
@@ -1238,7 +1446,14 @@ public struct ThermalPaperPreview: View {
             ruleText(character: "=")
 
             if document.items.isEmpty {
-                Text("No packing items yet.")
+                Text(
+                    L10n.pick(
+                        en: "No packing items yet.",
+                        de: "Noch keine Packliste.",
+                        ru: "Список вещей пуст.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity)
@@ -1264,7 +1479,7 @@ public struct ThermalPaperPreview: View {
                 ruleText()
                 Text(
                     TextLayoutEngine.formatColumns(
-                        left: "PACKED",
+                        left: L10n.pick(en: "PACKED", de: "GEPACKT", ru: "СОБРАНО", language: lang),
                         right: "\(checkedCount)/\(document.items.count)",
                         totalColumns: columns
                     )
@@ -1286,7 +1501,13 @@ public struct ThermalPaperPreview: View {
 
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 2) {
-                Text((trimmedTitle.isEmpty ? "SHIPPING LABEL" : trimmedTitle).uppercased())
+                Text(
+                    (
+                        trimmedTitle.isEmpty
+                            ? L10n.pick(en: "SHIPPING LABEL", de: "VERSANDETIKETT", ru: "ПОЧТОВАЯ ЭТИКЕТКА", language: lang)
+                            : trimmedTitle
+                    ).uppercased()
+                )
                     .font(.system(size: baseFontSize + 4, weight: .black, design: .monospaced))
                     .foregroundStyle(paperLightInk)
                     .multilineTextAlignment(.center)
@@ -1370,7 +1591,13 @@ public struct ThermalPaperPreview: View {
 
     @ViewBuilder
     private func habitTrackerPreview(_ document: ReceiptTemplateDocument) -> some View {
-        let dayLabels = ["M", "T", "W", "T", "F", "S", "S"]
+        let dayLabels: [String] = {
+            switch lang {
+            case .english: return ["M", "T", "W", "T", "F", "S", "S"]
+            case .german: return ["M", "D", "M", "D", "F", "S", "S"]
+            case .russian: return ["П", "В", "С", "Ч", "П", "С", "В"]
+            }
+        }()
         let boxSize: CGFloat = paperWidth == .mm80 ? 12 : 9.5
         let boxSpacing: CGFloat = paperWidth == .mm80 ? 4 : 2.5
 
@@ -1384,14 +1611,21 @@ public struct ThermalPaperPreview: View {
             ruleText(character: "=")
 
             if document.items.isEmpty {
-                Text("No habits added yet.")
+                Text(
+                    L10n.pick(
+                        en: "No habits added yet.",
+                        de: "Noch keine Gewohnheiten.",
+                        ru: "Привычки пока не добавлены.",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
             } else {
                 HStack(spacing: 4) {
-                    Text("HABIT")
+                    Text(L10n.pick(en: "HABIT", de: "GEWOHNHEIT", ru: "ПРИВЫЧКА", language: lang))
                         .font(.system(size: baseFontSize - 1, weight: .bold, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -1449,10 +1683,26 @@ public struct ThermalPaperPreview: View {
     // MARK: - Shared Fragments
 
     private var timestampLine: some View {
-        Text(Self.timestampFormatter.string(from: Date()))
+        let formatter = Self.timestampFormatters[lang] ?? Self.timestampFormatters[.english]
+        let text = formatter?.string(from: Date()) ?? ""
+        return Text(text)
             .font(.system(size: baseFontSize - 0.5, design: .monospaced))
             .foregroundStyle(secondaryInk)
             .frame(maxWidth: .infinity)
+    }
+
+    private func localizedWiFiSecurity(_ security: WiFiSecurityType) -> String {
+        switch security {
+        case .wpa, .wep:
+            return security.displayName
+        case .none:
+            return L10n.pick(
+                en: "Open (No Password)",
+                de: "Offen (ohne Passwort)",
+                ru: "Открытая (без пароля)",
+                language: lang
+            )
+        }
     }
 
     @ViewBuilder
@@ -1547,7 +1797,14 @@ public struct ThermalPaperPreview: View {
                 .blendMode(.multiply)
                 .padding(.vertical, 4)
                 .frame(maxWidth: .infinity)
-                .accessibilityLabel("QR code for \(payload)")
+                .accessibilityLabel(
+                    L10n.pick(
+                        en: "QR code for \(payload)",
+                        de: "QR-Code für \(payload)",
+                        ru: "QR-код для \(payload)",
+                        language: lang
+                    )
+                )
         }
     }
 
@@ -1561,9 +1818,23 @@ public struct ThermalPaperPreview: View {
                     .scaledToFit()
                     .frame(maxWidth: printableWidth - 8, maxHeight: 72)
                     .blendMode(.multiply)
-                    .accessibilityLabel("\(symbology.displayName) barcode for \(payload)")
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "\(symbology.displayName) barcode for \(payload)",
+                            de: "\(symbology.displayName)-Barcode für \(payload)",
+                            ru: "Штрихкод \(symbology.displayName): \(payload)",
+                            language: lang
+                        )
+                    )
             } else {
-                Text("Invalid barcode characters")
+                Text(
+                    L10n.pick(
+                        en: "Invalid barcode characters",
+                        de: "Ungültige Barcode-Zeichen",
+                        ru: "Недопустимые символы штрихкода",
+                        language: lang
+                    )
+                )
                     .font(.system(size: baseFontSize - 0.5, design: .monospaced))
                     .foregroundStyle(secondaryInk)
                     .padding(.vertical, 12)
@@ -1574,7 +1845,16 @@ public struct ThermalPaperPreview: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
-            Text(symbology == .code128 ? symbology.displayName : "\(symbology.displayName) · visual preview")
+            Text(
+                symbology == .code128
+                    ? symbology.displayName
+                    : L10n.pick(
+                        en: "\(symbology.displayName) · visual preview",
+                        de: "\(symbology.displayName) · Vorschau",
+                        ru: "\(symbology.displayName) · предпросмотр",
+                        language: lang
+                    )
+            )
                 .font(.system(size: baseFontSize - 2, design: .monospaced))
                 .foregroundStyle(secondaryInk)
         }

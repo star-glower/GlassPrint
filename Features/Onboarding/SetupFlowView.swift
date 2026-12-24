@@ -10,6 +10,7 @@ import ExternalAccessory
 /// `PrintStudioView`'s `.sheet` modifiers.
 public struct SetupFlowView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
     @Namespace private var setupNamespace
 
     @State private var currentStep: SetupStep = .welcome
@@ -71,6 +72,7 @@ public struct SetupFlowView: View {
         }
         .sheet(isPresented: $showLocalTroubleshooter) {
             TroubleshooterSheet()
+                .environment(\.appLanguage, lang)
         }
         .task {
             await appState.autoDetectAndConnectIfAvailable()
@@ -81,43 +83,103 @@ public struct SetupFlowView: View {
     // MARK: - Navigation Chrome (Floating Liquid Glass)
 
     private var topProgressBar: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Text("Step \(currentStep.rawValue + 1) of \(SetupStep.allCases.count)")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.secondary)
+        let stepNumber = currentStep.rawValue + 1
+        let totalSteps = SetupStep.allCases.count
 
-                HStack(spacing: 5) {
+        return HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Text(
+                    L10n.pick(
+                        en: "Step \(stepNumber) of \(totalSteps)",
+                        de: "Schritt \(stepNumber) von \(totalSteps)",
+                        ru: "Шаг \(stepNumber) из \(totalSteps)",
+                        language: lang
+                    )
+                )
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+                HStack(spacing: 4) {
                     ForEach(SetupStep.allCases) { step in
                         Capsule()
                             .fill(step == currentStep ? Color.blue : (step.rawValue < currentStep.rawValue ? Color.green.opacity(0.75) : Color.primary.opacity(0.18)))
-                            .frame(width: step == currentStep ? 22 : 8, height: 6)
+                            .frame(width: step == currentStep ? 16 : 6, height: 6)
                             .animation(.spring(response: 0.32, dampingFraction: 0.8), value: currentStep)
                     }
                 }
                 .accessibilityHidden(true)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
             .adaptiveGlassEffect(.regular, in: Capsule(), interactive: false)
             .adaptiveGlassID("setupStepPill", in: setupNamespace)
+            .accessibilityElement(children: .combine)
 
-            Spacer()
+            Spacer(minLength: 4)
+
+            languageMenuButton
 
             Button {
                 HapticEngine.impactLight()
                 appState.completeSetup()
             } label: {
-                Text("Skip")
+                Text(L10n.t(.skip, lang))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 14)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 8)
             }
             .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
             .adaptiveGlassEffect(.regular, in: Capsule(), interactive: true)
-            .accessibilityLabel("Skip setup flow")
+            .accessibilityLabel(
+                L10n.pick(
+                    en: "Skip setup flow",
+                    de: "Einrichtung überspringen",
+                    ru: "Пропустить настройку",
+                    language: lang
+                )
+            )
         }
+    }
+
+    private var languageMenuButton: some View {
+        Menu {
+            ForEach(AppLanguage.allCases) { language in
+                Button {
+                    HapticEngine.impactLight()
+                    appState.setLanguage(language)
+                } label: {
+                    HStack {
+                        Text("\(language.flag) \(language.nativeDisplayName)")
+                        if language == lang {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "globe")
+                    .font(.caption.weight(.semibold))
+                Text(lang.shortCode)
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 8)
+            .contentShape(Capsule())
+            .adaptiveGlassEffect(.regular, in: Capsule(), interactive: false)
+        }
+        .menuOrder(.fixed)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel(L10n.t(.chooseLanguage, lang))
+        .accessibilityValue(lang.nativeDisplayName)
     }
 
     private var bottomNavigationBar: some View {
@@ -127,8 +189,10 @@ public struct SetupFlowView: View {
                     HapticEngine.impactLight()
                     goToStep(currentStep.previous)
                 } label: {
-                    Label("Back", systemImage: "chevron.left")
+                    Label(L10n.t(.back, lang), systemImage: "chevron.left")
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                 }
@@ -143,8 +207,10 @@ public struct SetupFlowView: View {
                     HapticEngine.success()
                     appState.completeSetup()
                 } label: {
-                    Label("Start Printing", systemImage: "printer.fill")
+                    Label(L10n.t(.startPrinting, lang), systemImage: "printer.fill")
                         .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
                         .padding(.horizontal, 16)
@@ -156,8 +222,10 @@ public struct SetupFlowView: View {
                     goToStep(currentStep.next)
                 } label: {
                     HStack(spacing: 6) {
-                        Text("Continue")
+                        Text(L10n.t(.continueAction, lang))
                             .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.bold))
                     }
@@ -194,10 +262,27 @@ public struct SetupFlowView: View {
     private var welcomeStep: some View {
         VStack(alignment: .leading, spacing: 18) {
             stepHeader(
-                eyebrow: "GlassPrint Setup",
-                title: "Welcome to GlassPrint",
-                subtitle: "Direct native ESC/POS printing for Epson TM-m30 (M335B / 112) with zero proprietary SDKs."
+                eyebrow: L10n.pick(
+                    en: "GlassPrint Setup",
+                    de: "GlassPrint Einrichtung",
+                    ru: "Настройка GlassPrint",
+                    language: lang
+                ),
+                title: L10n.pick(
+                    en: "Welcome to GlassPrint",
+                    de: "Willkommen bei GlassPrint",
+                    ru: "Добро пожаловать в GlassPrint",
+                    language: lang
+                ),
+                subtitle: L10n.pick(
+                    en: "Direct native ESC/POS printing for Epson TM-m30 (M335B / 112) with zero proprietary SDKs.",
+                    de: "Direkter nativer ESC/POS-Druck für Epson TM-m30 (M335B / 112) ohne proprietäre SDKs.",
+                    ru: "Прямая нативная печать ESC/POS для Epson TM-m30 (M335B / 112) без проприетарных SDK.",
+                    language: lang
+                )
             )
+
+            languageSelectorCard
 
             if case .connected(let endpoint) = appState.connectionState {
                 connectedHeroCard(endpoint: endpoint)
@@ -215,6 +300,90 @@ public struct SetupFlowView: View {
         }
     }
 
+    private var languageSelectorCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "globe")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.blue)
+                Text(L10n.t(.languageTitle, lang))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                Spacer()
+                Text(lang.nativeDisplayName)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.blue)
+            }
+
+            HStack(spacing: 10) {
+                ForEach(AppLanguage.allCases) { language in
+                    languageCard(language)
+                }
+            }
+
+            Text(L10n.t(.languageSubtitle, lang))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(cardBackground(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(cardStroke)
+    }
+
+    private func languageCard(_ language: AppLanguage) -> some View {
+        let isSelected = language == lang
+
+        return Button {
+            HapticEngine.impactLight()
+            appState.setLanguage(language)
+        } label: {
+            VStack(spacing: 6) {
+                Text(language.flag)
+                    .font(.title2)
+                    .accessibilityHidden(true)
+
+                Text(language.nativeDisplayName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                ZStack {
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.blue)
+                    } else {
+                        Text(language.shortCode)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .frame(height: 14)
+            }
+            .padding(.vertical, 10)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .background(
+                isSelected ? Color.blue.opacity(0.14) : Color.primary.opacity(0.04),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Color.blue.opacity(0.70) : Color.primary.opacity(0.10),
+                        lineWidth: isSelected ? 1.6 : 1
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(language.nativeDisplayName) (\(language.shortCode))")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
     private func connectedHeroCard(endpoint: PrinterEndpoint) -> some View {
         let severityColor = colorForSeverity(appState.healthStatus.badge.severity)
 
@@ -230,13 +399,20 @@ public struct SetupFlowView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Epson TM-m30 Already Connected")
+                    Text(L10n.t(.alreadyConnectedTitle, lang))
                         .font(.headline)
                         .foregroundStyle(.primary)
 
-                    Text("Live connection detected and ready to verify or configure.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        L10n.pick(
+                            en: "Live connection detected and ready to verify or configure.",
+                            de: "Live-Verbindung erkannt und bereit zum Prüfen oder Konfigurieren.",
+                            ru: "Обнаружено активное подключение — можно проверить или настроить.",
+                            language: lang
+                        )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
 
@@ -251,14 +427,14 @@ public struct SetupFlowView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(endpoint.name)
                         .font(.subheadline.weight(.semibold))
-                    Text(endpoint.endpointSummary)
+                    Text(localizedEndpointSummary(for: endpoint))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                Text(transportBadgeTitle(for: endpoint.transportType))
+                Text(endpoint.transportType.displayName(for: lang))
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.green)
                     .padding(.horizontal, 9)
@@ -271,14 +447,14 @@ public struct SetupFlowView: View {
                     .fill(severityColor)
                     .frame(width: 8, height: 8)
 
-                Text(appState.healthStatus.badge.displayTitle)
+                Text(appState.healthStatus.badge.displayTitle(for: lang))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(severityColor)
 
                 Text("•")
                     .foregroundStyle(.tertiary)
 
-                Text(appState.healthStatus.summaryMessage)
+                Text(appState.healthStatus.summaryMessage(for: lang))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -292,7 +468,7 @@ public struct SetupFlowView: View {
                     HapticEngine.impactMedium()
                     goToStep(.paperAndTest)
                 } label: {
-                    Label("Continue with Connected Printer", systemImage: "arrow.right.circle.fill")
+                    Label(L10n.t(.continueWithConnected, lang), systemImage: "arrow.right.circle.fill")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -304,7 +480,7 @@ public struct SetupFlowView: View {
                     HapticEngine.impactLight()
                     goToStep(.connectVerify)
                 } label: {
-                    Label("Choose Different Printer", systemImage: "arrow.left.arrow.right")
+                    Label(L10n.t(.chooseDifferentPrinter, lang), systemImage: "arrow.left.arrow.right")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -326,11 +502,25 @@ public struct SetupFlowView: View {
                 .controlSize(.regular)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("Detecting \(endpoint.name)...")
-                    .font(.headline)
-                Text("Checking \(endpoint.endpointSummary) and polling DLE EOT status.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    L10n.pick(
+                        en: "Detecting \(endpoint.name)...",
+                        de: "Suche \(endpoint.name) ...",
+                        ru: "Поиск \(endpoint.name)...",
+                        language: lang
+                    )
+                )
+                .font(.headline)
+                Text(
+                    L10n.pick(
+                        en: "Checking \(localizedEndpointSummary(for: endpoint)) and polling DLE EOT status.",
+                        de: "Prüfe \(localizedEndpointSummary(for: endpoint)) und frage DLE-EOT-Status ab.",
+                        ru: "Проверка \(localizedEndpointSummary(for: endpoint)) и опрос статуса DLE EOT.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
         }
@@ -341,17 +531,29 @@ public struct SetupFlowView: View {
 
     private var quickTransportPickerCards: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Choose How to Connect")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
-                .padding(.horizontal, 4)
+            Text(
+                L10n.pick(
+                    en: "Choose How to Connect",
+                    de: "Verbindungsart wählen",
+                    ru: "Выберите способ подключения",
+                    language: lang
+                )
+            )
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+            .padding(.horizontal, 4)
 
             transportOptionCard(
                 icon: PrinterTransportType.bluetoothMFi.systemImageName,
                 accent: .blue,
-                title: "Bluetooth MFi (com.epson.escpos)",
-                subtitle: "Best for direct iPhone/iPad pairing with your TM-m30."
+                title: "\(PrinterTransportType.bluetoothMFi.displayName(for: lang)) (com.epson.escpos)",
+                subtitle: L10n.pick(
+                    en: "Best for direct iPhone/iPad pairing with your TM-m30.",
+                    de: "Ideal für die direkte iPhone-/iPad-Kopplung mit Ihrem TM-m30.",
+                    ru: "Лучший вариант для прямого сопряжения iPhone/iPad с TM-m30.",
+                    language: lang
+                )
             ) {
                 HapticEngine.impactLight()
                 goToStep(.connectVerify)
@@ -360,8 +562,13 @@ public struct SetupFlowView: View {
             transportOptionCard(
                 icon: PrinterTransportType.lanTCP.systemImageName,
                 accent: .indigo,
-                title: "Wi-Fi / Ethernet (TCP 9100)",
-                subtitle: "Fast Bonjour discovery, subnet scan, or manual IP entry."
+                title: "\(PrinterTransportType.lanTCP.displayName(for: lang)) (TCP 9100)",
+                subtitle: L10n.pick(
+                    en: "Fast Bonjour discovery, subnet scan, or manual IP entry.",
+                    de: "Schnelle Bonjour-Suche, Subnetz-Scan oder manuelle IP-Eingabe.",
+                    ru: "Быстрый поиск Bonjour, сканирование подсети или ввод IP вручную.",
+                    language: lang
+                )
             ) {
                 HapticEngine.impactLight()
                 goToStep(.connectVerify)
@@ -370,8 +577,18 @@ public struct SetupFlowView: View {
             transportOptionCard(
                 icon: PrinterTransportType.simulatorMock.systemImageName,
                 accent: .purple,
-                title: "Simulator Mock Printer",
-                subtitle: "Try every template, receipt preview, and status badge without hardware."
+                title: L10n.pick(
+                    en: "Simulator Mock Printer",
+                    de: "Simulationsdrucker",
+                    ru: "Виртуальный принтер",
+                    language: lang
+                ),
+                subtitle: L10n.pick(
+                    en: "Try every template, receipt preview, and status badge without hardware.",
+                    de: "Testen Sie alle Vorlagen, Belegvorschauen und Statusanzeigen ohne Hardware.",
+                    ru: "Проверьте все шаблоны, предпросмотр чеков и статусы без оборудования.",
+                    language: lang
+                )
             ) {
                 HapticEngine.impactLight()
                 Task {
@@ -424,9 +641,36 @@ public struct SetupFlowView: View {
 
     private var featureHighlightsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            highlightRow(icon: "bolt.horizontal.fill", color: .blue, text: "Raw ESC/POS commands — zero third-party SDK bloat")
-            highlightRow(icon: "waveform.path.ecg", color: .green, text: "Live DLE EOT 1..4 cover, paper & cutter monitoring")
-            highlightRow(icon: "square.and.arrow.up", color: .indigo, text: "Print PDFs & text files directly from the iOS Share Sheet")
+            highlightRow(
+                icon: "bolt.horizontal.fill",
+                color: .blue,
+                text: L10n.pick(
+                    en: "Raw ESC/POS commands — zero third-party SDK bloat",
+                    de: "Reine ESC/POS-Befehle – ohne Drittanbieter-SDK",
+                    ru: "Чистые команды ESC/POS — без сторонних SDK",
+                    language: lang
+                )
+            )
+            highlightRow(
+                icon: "waveform.path.ecg",
+                color: .green,
+                text: L10n.pick(
+                    en: "Live DLE EOT 1..4 cover, paper & cutter monitoring",
+                    de: "Live-Überwachung von Deckel, Papier & Cutter (DLE EOT 1..4)",
+                    ru: "Мониторинг крышки, бумаги и ножа (DLE EOT 1..4) в реальном времени",
+                    language: lang
+                )
+            )
+            highlightRow(
+                icon: "square.and.arrow.up",
+                color: .indigo,
+                text: L10n.pick(
+                    en: "Print PDFs & text files directly from the iOS Share Sheet",
+                    de: "PDFs & Textdateien direkt über das iOS-Teilen-Menü drucken",
+                    ru: "Печать PDF и текстовых файлов прямо из меню «Поделиться» iOS",
+                    language: lang
+                )
+            )
         }
         .padding(16)
         .background(cardBackground(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -451,9 +695,24 @@ public struct SetupFlowView: View {
     private var connectVerifyStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             stepHeader(
-                eyebrow: "Connection",
-                title: "Connect & Verify TM-m30",
-                subtitle: "Pick your Bluetooth MFi or LAN printer, run a subnet scan, or check live hardware status."
+                eyebrow: L10n.pick(
+                    en: "Connection",
+                    de: "Verbindung",
+                    ru: "Подключение",
+                    language: lang
+                ),
+                title: L10n.pick(
+                    en: "Connect & Verify TM-m30",
+                    de: "TM-m30 verbinden & prüfen",
+                    ru: "Подключение и проверка TM-m30",
+                    language: lang
+                ),
+                subtitle: L10n.pick(
+                    en: "Pick your Bluetooth MFi or LAN printer, run a subnet scan, or check live hardware status.",
+                    de: "Wählen Sie Ihren Bluetooth-MFi- oder LAN-Drucker, starten Sie einen Subnetz-Scan oder prüfen Sie den Gerätestatus.",
+                    ru: "Выберите Bluetooth MFi или сетевой принтер, просканируйте подсеть или проверьте статус.",
+                    language: lang
+                )
             )
 
             liveHealthStripCard
@@ -475,14 +734,21 @@ public struct SetupFlowView: View {
                     .fill(color)
                     .frame(width: 9, height: 9)
 
-                Text("DLE EOT 1..4 Health")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
+                Text(
+                    L10n.pick(
+                        en: "DLE EOT 1..4 Health",
+                        de: "DLE EOT 1..4 Status",
+                        ru: "Состояние DLE EOT 1..4",
+                        language: lang
+                    )
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
 
                 Spacer()
 
-                Text(appState.healthStatus.badge.displayTitle)
+                Text(appState.healthStatus.badge.displayTitle(for: lang))
                     .font(.caption.weight(.bold))
                     .foregroundStyle(color)
                     .padding(.horizontal, 8)
@@ -492,9 +758,16 @@ public struct SetupFlowView: View {
 
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(appState.activeEndpoint?.name ?? "No printer selected")
-                        .font(.subheadline.weight(.semibold))
-                    Text(appState.healthStatus.summaryMessage)
+                    Text(
+                        appState.activeEndpoint?.name ?? L10n.pick(
+                            en: "No printer selected",
+                            de: "Kein Drucker ausgewählt",
+                            ru: "Принтер не выбран",
+                            language: lang
+                        )
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    Text(appState.healthStatus.summaryMessage(for: lang))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -505,8 +778,16 @@ public struct SetupFlowView: View {
                     HapticEngine.impactLight()
                     showLocalTroubleshooter = true
                 } label: {
-                    Label("Open Troubleshooter", systemImage: "wrench.and.screwdriver")
-                        .font(.caption.weight(.semibold))
+                    Label(
+                        L10n.pick(
+                            en: "Open Troubleshooter",
+                            de: "Diagnose öffnen",
+                            ru: "Открыть диагностику",
+                            language: lang
+                        ),
+                        systemImage: "wrench.and.screwdriver"
+                    )
+                    .font(.caption.weight(.semibold))
                 }
                 .buttonStyle(.bordered)
             }
@@ -522,8 +803,11 @@ public struct SetupFlowView: View {
     private var bluetoothSetupCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Bluetooth MFi (com.epson.escpos)", systemImage: PrinterTransportType.bluetoothMFi.systemImageName)
-                    .font(.subheadline.weight(.semibold))
+                Label(
+                    "\(PrinterTransportType.bluetoothMFi.displayName(for: lang)) (com.epson.escpos)",
+                    systemImage: PrinterTransportType.bluetoothMFi.systemImageName
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button {
                     HapticEngine.impactLight()
@@ -535,13 +819,27 @@ public struct SetupFlowView: View {
                         .font(.caption.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel("Refresh Bluetooth printers")
+                .accessibilityLabel(
+                    L10n.pick(
+                        en: "Refresh Bluetooth printers",
+                        de: "Bluetooth-Drucker aktualisieren",
+                        ru: "Обновить список Bluetooth-принтеров",
+                        language: lang
+                    )
+                )
             }
 
             if appState.discoveredBluetoothPrinters.isEmpty {
-                Text("No paired TM-m30 accessories currently connected.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    L10n.pick(
+                        en: "No paired TM-m30 accessories currently connected.",
+                        de: "Derzeit ist kein gekoppelter TM-m30 verbunden.",
+                        ru: "Нет подключённых сопряжённых принтеров TM-m30.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 8) {
                     ForEach(appState.discoveredBluetoothPrinters) { printer in
@@ -561,8 +859,15 @@ public struct SetupFlowView: View {
                     } else {
                         Image(systemName: "plus.circle")
                     }
-                    Text("Pair Bluetooth Printer")
-                        .fontWeight(.semibold)
+                    Text(
+                        L10n.pick(
+                            en: "Pair Bluetooth Printer",
+                            de: "Bluetooth-Drucker koppeln",
+                            ru: "Подключить Bluetooth-принтер",
+                            language: lang
+                        )
+                    )
+                    .fontWeight(.semibold)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
@@ -575,9 +880,16 @@ public struct SetupFlowView: View {
                 inlineNotice(message: bluetoothErrorMessage, icon: "exclamationmark.circle.fill", color: .orange)
             }
 
-            Text("iOS pairing: Settings > Bluetooth > TM-m30. Confirm the printer is in MFi Bluetooth mode.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.pick(
+                    en: "iOS pairing: Settings > Bluetooth > TM-m30. Confirm the printer is in MFi Bluetooth mode.",
+                    de: "iOS-Kopplung: Einstellungen > Bluetooth > TM-m30. Prüfen Sie, ob der MFi-Bluetooth-Modus aktiv ist.",
+                    ru: "Сопряжение в iOS: Настройки > Bluetooth > TM-m30. Убедитесь, что включён режим Bluetooth MFi.",
+                    language: lang
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(16)
         .background(cardBackground(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -587,8 +899,11 @@ public struct SetupFlowView: View {
     private var lanDiscoverySetupCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("LAN / Wi-Fi (TCP 9100)", systemImage: PrinterTransportType.lanTCP.systemImageName)
-                    .font(.subheadline.weight(.semibold))
+                Label(
+                    "\(PrinterTransportType.lanTCP.displayName(for: lang)) (TCP 9100)",
+                    systemImage: PrinterTransportType.lanTCP.systemImageName
+                )
+                .font(.subheadline.weight(.semibold))
                 Spacer()
             }
 
@@ -602,10 +917,24 @@ public struct SetupFlowView: View {
                     if appState.isScanningSubnet {
                         ProgressView()
                             .controlSize(.small)
-                        Text("Scanning Wi-Fi Subnet...")
+                        Text(
+                            L10n.pick(
+                                en: "Scanning Wi-Fi Subnet...",
+                                de: "Scanne WLAN-Subnetz ...",
+                                ru: "Сканирование подсети Wi-Fi...",
+                                language: lang
+                            )
+                        )
                     } else {
                         Image(systemName: "dot.radiowaves.left.and.right")
-                        Text("Scan Wi-Fi Subnet")
+                        Text(
+                            L10n.pick(
+                                en: "Scan Wi-Fi Subnet",
+                                de: "WLAN-Subnetz scannen",
+                                ru: "Сканировать подсеть Wi-Fi",
+                                language: lang
+                            )
+                        )
                     }
                     Spacer()
                     if appState.isScanningSubnet {
@@ -625,9 +954,16 @@ public struct SetupFlowView: View {
             }
 
             if appState.discoveredLANPrinters.isEmpty {
-                Text("No Bonjour LAN printers found yet. Scan your subnet or enter an IP address below.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    L10n.pick(
+                        en: "No Bonjour LAN printers found yet. Scan your subnet or enter an IP address below.",
+                        de: "Noch keine Bonjour-LAN-Drucker gefunden. Scannen Sie Ihr Subnetz oder geben Sie unten eine IP-Adresse ein.",
+                        ru: "Принтеры LAN по Bonjour пока не найдены. Просканируйте подсеть или введите IP-адрес ниже.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 8) {
                     ForEach(appState.discoveredLANPrinters) { printer in
@@ -639,14 +975,29 @@ public struct SetupFlowView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Manual IP:9100 Connect")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
+                Text(
+                    L10n.pick(
+                        en: "Manual IP:9100 Connect",
+                        de: "Manuelle IP:9100-Verbindung",
+                        ru: "Ручное подключение IP:9100",
+                        language: lang
+                    )
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
 
-                TextField("Printer Name (optional)", text: $manualName)
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
+                TextField(
+                    L10n.pick(
+                        en: "Printer Name (optional)",
+                        de: "Druckername (optional)",
+                        ru: "Имя принтера (необязательно)",
+                        language: lang
+                    ),
+                    text: $manualName
+                )
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
 
                 HStack(spacing: 8) {
                     TextField("192.168.1.50", text: $manualHost)
@@ -654,6 +1005,14 @@ public struct SetupFlowView: View {
                         .keyboardType(.numbersAndPunctuation)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "IP address or hostname",
+                                de: "IP-Adresse oder Hostname",
+                                ru: "IP-адрес или имя хоста",
+                                language: lang
+                            )
+                        )
 
                     TextField("9100", text: $manualPortText)
                         .textFieldStyle(.roundedBorder)
@@ -661,6 +1020,14 @@ public struct SetupFlowView: View {
                         .multilineTextAlignment(.trailing)
                         .monospacedDigit()
                         .frame(width: 78)
+                        .accessibilityLabel(
+                            L10n.pick(
+                                en: "TCP port",
+                                de: "TCP-Port",
+                                ru: "Порт TCP",
+                                language: lang
+                            )
+                        )
                 }
 
                 if let manualValidationError {
@@ -680,8 +1047,15 @@ public struct SetupFlowView: View {
                         } else {
                             Image(systemName: "network")
                         }
-                        Text("Connect & Save IP")
-                            .fontWeight(.semibold)
+                        Text(
+                            L10n.pick(
+                                en: "Connect & Save IP",
+                                de: "Verbinden & IP speichern",
+                                ru: "Подключить и сохранить IP",
+                                language: lang
+                            )
+                        )
+                        .fontWeight(.semibold)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
@@ -696,23 +1070,37 @@ public struct SetupFlowView: View {
     }
 
     private var simulatorMockSetupCard: some View {
-        HStack(spacing: 12) {
+        let title = L10n.pick(
+            en: "Simulator Mock Printer",
+            de: "Simulationsdrucker",
+            ru: "Виртуальный принтер",
+            language: lang
+        )
+
+        return HStack(spacing: 12) {
             Image(systemName: PrinterTransportType.simulatorMock.systemImageName)
                 .font(.title3)
                 .foregroundStyle(appState.settings.useSimulatorMock ? .blue : .secondary)
                 .frame(width: 28)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Simulator Mock Printer")
+                Text(title)
                     .font(.subheadline.weight(.semibold))
-                Text("Virtual TM-m30 for testing receipts and status states without hardware.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    L10n.pick(
+                        en: "Virtual TM-m30 for testing receipts and status states without hardware.",
+                        de: "Virtueller TM-m30 zum Testen von Belegen und Statusmeldungen ohne Hardware.",
+                        ru: "Виртуальный TM-m30 для проверки чеков и статусов без оборудования.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Spacer()
 
-            Toggle("Simulator Mock Printer", isOn: mockToggleBinding)
+            Toggle(title, isOn: mockToggleBinding)
                 .labelsHidden()
                 .tint(.blue)
         }
@@ -752,7 +1140,7 @@ public struct SetupFlowView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(printer.endpointSummary)
+                    Text(localizedEndpointSummary(for: printer))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -767,9 +1155,16 @@ public struct SetupFlowView: View {
                     ProgressView()
                         .controlSize(.small)
                 } else {
-                    Text("Connect")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.blue)
+                    Text(
+                        L10n.pick(
+                            en: "Connect",
+                            de: "Verbinden",
+                            ru: "Подключить",
+                            language: lang
+                        )
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.blue)
                 }
             }
             .padding(.horizontal, 12)
@@ -780,28 +1175,74 @@ public struct SetupFlowView: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isConnected ? [.isSelected] : [])
+        .accessibilityValue(
+            isConnected
+                ? L10n.t(.statusOnline, lang)
+                : (isConnecting ? L10n.t(.connecting, lang) : "")
+        )
     }
 
     // MARK: - Step 3: Paper Width, Cutter & Test Receipt
 
     private func paperAndTestStep(settings: Binding<PrinterSettings>) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let cutModeLabel = L10n.pick(
+            en: "Cut Mode",
+            de: "Schnittmodus",
+            ru: "Режим отреза",
+            language: lang
+        )
+        let ditheringLabel = L10n.pick(
+            en: "Default Dithering",
+            de: "Standard-Dithering",
+            ru: "Дизеринг по умолчанию",
+            language: lang
+        )
+
+        return VStack(alignment: .leading, spacing: 16) {
             stepHeader(
-                eyebrow: "Calibration",
-                title: "Paper Width, Cutter & Test",
-                subtitle: "Match the roll installed inside your TM-m30 and print a quick verification slip."
+                eyebrow: L10n.pick(
+                    en: "Calibration",
+                    de: "Kalibrierung",
+                    ru: "Калибровка",
+                    language: lang
+                ),
+                title: L10n.pick(
+                    en: "Paper Width, Cutter & Test",
+                    de: "Papierbreite, Cutter & Test",
+                    ru: "Ширина бумаги, отрезчик и тест",
+                    language: lang
+                ),
+                subtitle: L10n.pick(
+                    en: "Match the roll installed inside your TM-m30 and print a quick verification slip.",
+                    de: "Passen Sie die Breite an die eingelegte Rolle im TM-m30 an und drucken Sie einen kurzen Testbon.",
+                    ru: "Выберите ширину установленного рулона TM-m30 и распечатайте проверочный чек.",
+                    language: lang
+                )
             )
 
             VStack(alignment: .leading, spacing: 12) {
-                Text("Paper Roll Width")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
+                Text(
+                    L10n.pick(
+                        en: "Paper Roll Width",
+                        de: "Papierrollenbreite",
+                        ru: "Ширина рулона бумаги",
+                        language: lang
+                    )
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
 
                 HStack(spacing: 12) {
                     paperWidthCard(
                         width: .mm80,
-                        subtitle: "576 dots • 48 cols",
+                        subtitle: L10n.pick(
+                            en: "576 dots • 48 cols",
+                            de: "576 Punkte • 48 Z.",
+                            ru: "576 точек • 48 симв.",
+                            language: lang
+                        ),
                         visualFraction: 1.0,
                         isSelected: settings.wrappedValue.paperWidth == .mm80
                     ) {
@@ -811,7 +1252,12 @@ public struct SetupFlowView: View {
 
                     paperWidthCard(
                         width: .mm58,
-                        subtitle: "420 dots • 35 cols",
+                        subtitle: L10n.pick(
+                            en: "420 dots • 35 cols",
+                            de: "420 Punkte • 35 Z.",
+                            ru: "420 точек • 35 симв.",
+                            language: lang
+                        ),
                         visualFraction: 0.72,
                         isSelected: settings.wrappedValue.paperWidth == .mm58
                     ) {
@@ -822,17 +1268,25 @@ public struct SetupFlowView: View {
             }
 
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("Auto-Cut After Printing", isOn: settings.autoCut)
-                    .font(.subheadline.weight(.medium))
-                    .tint(.blue)
+                Toggle(
+                    L10n.pick(
+                        en: "Auto-Cut After Printing",
+                        de: "Automatisch schneiden",
+                        ru: "Автоотрез после печати",
+                        language: lang
+                    ),
+                    isOn: settings.autoCut
+                )
+                .font(.subheadline.weight(.medium))
+                .tint(.blue)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Cut Mode")
+                    Text(cutModeLabel)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                    Picker("Cut Mode", selection: settings.cutMode) {
+                    Picker(cutModeLabel, selection: settings.cutMode) {
                         ForEach(CutMode.allCases) { mode in
-                            Text(mode.displayName).tag(mode)
+                            Text(mode.displayName(for: lang)).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -841,8 +1295,15 @@ public struct SetupFlowView: View {
 
                 Stepper(value: extraFeedLinesBinding(settings: settings), in: 0...10) {
                     HStack {
-                        Text("Extra Feed Lines")
-                            .font(.subheadline.weight(.medium))
+                        Text(
+                            L10n.pick(
+                                en: "Extra Feed Lines",
+                                de: "Zusätzliche Vorschubzeilen",
+                                ru: "Доп. строки прокрутки",
+                                language: lang
+                            )
+                        )
+                        .font(.subheadline.weight(.medium))
                         Spacer()
                         Text("\(settings.wrappedValue.extraFeedLinesBeforeCut)")
                             .font(.subheadline.monospacedDigit())
@@ -854,12 +1315,12 @@ public struct SetupFlowView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Default Dithering")
+                        Text(ditheringLabel)
                             .font(.subheadline.weight(.medium))
                         Spacer()
-                        Picker("Default Dithering", selection: settings.defaultDithering) {
+                        Picker(ditheringLabel, selection: settings.defaultDithering) {
                             ForEach(DitheringAlgorithm.allCases) { algorithm in
-                                Text(algorithm.displayName).tag(algorithm)
+                                Text(algorithm.displayName(for: lang)).tag(algorithm)
                             }
                         }
                         .pickerStyle(.menu)
@@ -886,10 +1347,24 @@ public struct SetupFlowView: View {
                         if appState.isPrinting {
                             ProgressView()
                                 .controlSize(.small)
-                            Text("Printing Test Receipt...")
+                            Text(
+                                L10n.pick(
+                                    en: "Printing Test Receipt...",
+                                    de: "Testbeleg wird gedruckt ...",
+                                    ru: "Печать тестового чека...",
+                                    language: lang
+                                )
+                            )
                         } else {
                             Image(systemName: "doc.text.magnifyingglass")
-                            Text("Print Test Receipt")
+                            Text(
+                                L10n.pick(
+                                    en: "Print Test Receipt",
+                                    de: "Testbeleg drucken",
+                                    ru: "Напечатать тестовый чек",
+                                    language: lang
+                                )
+                            )
                         }
                     }
                     .font(.subheadline.weight(.semibold))
@@ -905,9 +1380,16 @@ public struct SetupFlowView: View {
                 } else if let toastMessage = appState.statusToastMessage {
                     inlineNotice(message: toastMessage, icon: "checkmark.circle.fill", color: .green)
                 } else {
-                    Text("Prints alignment borders, Font A/B samples, and your active TM-m30 endpoint details.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        L10n.pick(
+                            en: "Prints alignment borders, Font A/B samples, and your active TM-m30 endpoint details.",
+                            de: "Druckt Ausrichtungsrahmen, Font-A/B-Muster und Details zur aktiven TM-m30-Verbindung.",
+                            ru: "Печатает рамку выравнивания, образцы Font A/B и данные активного подключения TM-m30.",
+                            language: lang
+                        )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
             .padding(16)
@@ -946,9 +1428,16 @@ public struct SetupFlowView: View {
 
                 VStack(spacing: 2) {
                     HStack(spacing: 4) {
-                        Text("\(width.millimeterWidth)mm")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
+                        Text(
+                            L10n.pick(
+                                en: "\(width.millimeterWidth)mm",
+                                de: "\(width.millimeterWidth) mm",
+                                ru: "\(width.millimeterWidth) мм",
+                                language: lang
+                            )
+                        )
+                        .font(.headline)
+                        .foregroundStyle(.primary)
                         if isSelected {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.subheadline)
@@ -973,6 +1462,8 @@ public struct SetupFlowView: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(width.displayName(for: lang))
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     // MARK: - Step 4: Share Sheet Menu Setup & Ready
@@ -980,18 +1471,45 @@ public struct SetupFlowView: View {
     private var shareReadyStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             stepHeader(
-                eyebrow: "Share Sheet",
-                title: "Print PDFs & Text Anywhere",
-                subtitle: "Send PDFs and .txt / .md / .rtf files straight to your TM-m30 from the iOS Share Sheet menu."
+                eyebrow: L10n.pick(
+                    en: "Share Sheet",
+                    de: "Teilen-Menü",
+                    ru: "Меню «Поделиться»",
+                    language: lang
+                ),
+                title: L10n.pick(
+                    en: "Print PDFs & Text Anywhere",
+                    de: "PDFs & Texte überall drucken",
+                    ru: "Печатайте PDF и текст откуда угодно",
+                    language: lang
+                ),
+                subtitle: L10n.pick(
+                    en: "Send PDFs and .txt / .md / .rtf files straight to your TM-m30 from the iOS Share Sheet menu.",
+                    de: "Senden Sie PDFs sowie .txt-, .md- und .rtf-Dateien direkt aus dem iOS-Teilen-Menü an Ihren TM-m30.",
+                    ru: "Отправляйте PDF, .txt, .md и .rtf прямо на TM-m30 из меню «Поделиться» iOS.",
+                    language: lang
+                )
             )
 
             // Stylized Share Sheet action mockup
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    appBadge(icon: "folder.fill", title: "Files", color: .blue)
+                    appBadge(
+                        icon: "folder.fill",
+                        title: L10n.pick(en: "Files", de: "Dateien", ru: "Файлы", language: lang),
+                        color: .blue
+                    )
                     appBadge(icon: "safari.fill", title: "Safari", color: .cyan)
-                    appBadge(icon: "envelope.fill", title: "Mail", color: .indigo)
-                    appBadge(icon: "note.text", title: "Notes", color: .orange)
+                    appBadge(
+                        icon: "envelope.fill",
+                        title: L10n.pick(en: "Mail", de: "Mail", ru: "Почта", language: lang),
+                        color: .indigo
+                    )
+                    appBadge(
+                        icon: "note.text",
+                        title: L10n.pick(en: "Notes", de: "Notizen", ru: "Заметки", language: lang),
+                        color: .orange
+                    )
                 }
 
                 HStack(spacing: 12) {
@@ -1004,11 +1522,25 @@ public struct SetupFlowView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Print with GlassPrint")
-                            .font(.subheadline.weight(.semibold))
-                        Text("PDF, .txt, .md, and .rtf files • Auto-detects TM-m30")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        Text(
+                            L10n.pick(
+                                en: "Print with GlassPrint",
+                                de: "Mit GlassPrint drucken",
+                                ru: "Печать через GlassPrint",
+                                language: lang
+                            )
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        Text(
+                            L10n.pick(
+                                en: "PDF, .txt, .md, and .rtf files • Auto-detects TM-m30",
+                                de: "PDF-, .txt-, .md- und .rtf-Dateien • Erkennt TM-m30 automatisch",
+                                ru: "Файлы PDF, .txt, .md и .rtf • Автопоиск TM-m30",
+                                language: lang
+                            )
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                     }
 
                     Spacer()
@@ -1026,13 +1558,45 @@ public struct SetupFlowView: View {
 
             // Pin to favorites instructions
             VStack(alignment: .leading, spacing: 10) {
-                Label("Pin to Share Sheet Favorites", systemImage: "pin.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.blue)
+                Label(
+                    L10n.pick(
+                        en: "Pin to Share Sheet Favorites",
+                        de: "Zu Teilen-Favoriten hinzufügen",
+                        ru: "Закрепить в избранном",
+                        language: lang
+                    ),
+                    systemImage: "pin.fill"
+                )
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.blue)
 
-                instructionStep(number: 1, text: "Open any PDF, .txt, .md, or .rtf file in Files, Safari, Mail, or Notes.")
-                instructionStep(number: 2, text: "Tap Share, then scroll down to the actions list.")
-                instructionStep(number: 3, text: "Tap Edit Actions, then tap + Print with GlassPrint to pin it to your Favorites.")
+                instructionStep(
+                    number: 1,
+                    text: L10n.pick(
+                        en: "Open any PDF, .txt, .md, or .rtf file in Files, Safari, Mail, or Notes.",
+                        de: "Öffnen Sie eine PDF-, .txt-, .md- oder .rtf-Datei in Dateien, Safari, Mail oder Notizen.",
+                        ru: "Откройте любой файл PDF, .txt, .md или .rtf в «Файлах», Safari, «Почте» или «Заметках».",
+                        language: lang
+                    )
+                )
+                instructionStep(
+                    number: 2,
+                    text: L10n.pick(
+                        en: "Tap Share, then scroll down to the actions list.",
+                        de: "Tippen Sie auf Teilen und scrollen Sie zur Aktionsliste.",
+                        ru: "Нажмите «Поделиться» и прокрутите список до действий.",
+                        language: lang
+                    )
+                )
+                instructionStep(
+                    number: 3,
+                    text: L10n.pick(
+                        en: "Tap Edit Actions, then tap + Print with GlassPrint to pin it to your Favorites.",
+                        de: "Tippen Sie auf Aktionen bearbeiten und dann auf + Mit GlassPrint drucken, um es zu den Favoriten hinzuzufügen.",
+                        ru: "Нажмите «Править действия…», затем + «Печать через GlassPrint», чтобы закрепить в избранном.",
+                        language: lang
+                    )
+                )
             }
             .padding(16)
             .background(cardBackground(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -1074,6 +1638,9 @@ public struct SetupFlowView: View {
 
     private var readinessSummaryCard: some View {
         let color = colorForSeverity(appState.healthStatus.badge.severity)
+        let cutSummary = appState.settings.autoCut
+            ? appState.settings.cutMode.displayName(for: lang)
+            : L10n.pick(en: "No Auto-Cut", de: "Kein Auto-Schnitt", ru: "Без автоотреза", language: lang)
 
         return HStack(spacing: 12) {
             Image(systemName: appState.activeEndpoint?.transportType.systemImageName ?? "printer.dotmatrix")
@@ -1082,9 +1649,16 @@ public struct SetupFlowView: View {
                 .frame(width: 30)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(appState.activeEndpoint?.name ?? "Ready to Print")
-                    .font(.subheadline.weight(.semibold))
-                Text("\(appState.settings.paperWidth.displayName) • \(appState.settings.autoCut ? appState.settings.cutMode.displayName : "No Auto-Cut") • \(appState.settings.defaultDithering.displayName)")
+                Text(
+                    appState.activeEndpoint?.name ?? L10n.pick(
+                        en: "Ready to Print",
+                        de: "Druckbereit",
+                        ru: "Готов к печати",
+                        language: lang
+                    )
+                )
+                .font(.subheadline.weight(.semibold))
+                Text("\(appState.settings.paperWidth.displayName(for: lang)) • \(cutSummary) • \(appState.settings.defaultDithering.displayName(for: lang))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1204,7 +1778,12 @@ public struct SetupFlowView: View {
             }
         }
         #else
-        bluetoothErrorMessage = "Bluetooth MFi accessory pairing is only available on iOS devices."
+        bluetoothErrorMessage = L10n.pick(
+            en: "Bluetooth MFi accessory pairing is only available on iOS devices.",
+            de: "Die Bluetooth-MFi-Kopplung ist nur auf iOS-Geräten verfügbar.",
+            ru: "Сопряжение аксессуаров Bluetooth MFi доступно только на iOS.",
+            language: lang
+        )
         #endif
     }
 
@@ -1214,14 +1793,24 @@ public struct SetupFlowView: View {
         let trimmedName = manualName.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !trimmedHost.isEmpty else {
-            manualValidationError = "Enter an IP address or hostname."
+            manualValidationError = L10n.pick(
+                en: "Enter an IP address or hostname.",
+                de: "Bitte geben Sie eine IP-Adresse oder einen Hostnamen ein.",
+                ru: "Введите IP-адрес или имя хоста.",
+                language: lang
+            )
             HapticEngine.warning()
             return
         }
 
         let portString = trimmedPort.isEmpty ? "9100" : trimmedPort
         guard let parsedPort = UInt16(portString), parsedPort > 0 else {
-            manualValidationError = "Port must be between 1 and 65535."
+            manualValidationError = L10n.pick(
+                en: "Port must be between 1 and 65535.",
+                de: "Der Port muss zwischen 1 und 65535 liegen.",
+                ru: "Порт должен быть от 1 до 65535.",
+                language: lang
+            )
             HapticEngine.warning()
             return
         }
@@ -1241,14 +1830,17 @@ public struct SetupFlowView: View {
         }
     }
 
-    private func transportBadgeTitle(for transport: PrinterTransportType) -> String {
-        switch transport {
-        case .bluetoothMFi:
-            return "Bluetooth MFi"
-        case .lanTCP:
-            return "Wi-Fi TCP 9100"
+    private func localizedEndpointSummary(for endpoint: PrinterEndpoint) -> String {
+        switch endpoint.transportType {
         case .simulatorMock:
-            return "Simulator Mock"
+            return L10n.pick(
+                en: "In-App Simulator",
+                de: "App-Simulator",
+                ru: "Встроенный симулятор",
+                language: lang
+            )
+        case .lanTCP, .bluetoothMFi:
+            return endpoint.endpointSummary
         }
     }
 
@@ -1268,15 +1860,40 @@ public struct SetupFlowView: View {
     private func ditheringSummary(_ algorithm: DitheringAlgorithm) -> String {
         switch algorithm {
         case .atkinson:
-            return "Crisp high-contrast detail ideal for thermal receipts and photos."
+            return L10n.pick(
+                en: "Crisp high-contrast detail ideal for thermal receipts and photos.",
+                de: "Scharfe, kontrastreiche Details – ideal für Thermobelege und Fotos.",
+                ru: "Чёткие контрастные детали — идеально для термочеков и фото.",
+                language: lang
+            )
         case .floydSteinberg:
-            return "Smooth tonal gradients across mid-tones."
+            return L10n.pick(
+                en: "Smooth tonal gradients across mid-tones.",
+                de: "Gleichmäßige Tonwertübergänge in den Mitteltönen.",
+                ru: "Плавные градации оттенков в средних тонах.",
+                language: lang
+            )
         case .bayer4x4:
-            return "Ordered retro halftone grid ideal for stylized art and shading."
+            return L10n.pick(
+                en: "Ordered retro halftone grid ideal for stylized art and shading.",
+                de: "Geordnetes Retro-Halbtonraster für Grafiken und Schattierungen.",
+                ru: "Регулярный ретро-растр для графики и стилизации.",
+                language: lang
+            )
         case .sierraLite:
-            return "Fast, clean error diffusion balancing detail and contrast."
+            return L10n.pick(
+                en: "Fast, clean error diffusion balancing detail and contrast.",
+                de: "Schnelle, saubere Fehlerdiffusion mit ausgewogenem Kontrast.",
+                ru: "Быстрое сглаживание с балансом детализации и контраста.",
+                language: lang
+            )
         case .threshold:
-            return "Sharp black-and-white output ideal for PDFs, logos, and text."
+            return L10n.pick(
+                en: "Sharp black-and-white output ideal for PDFs, logos, and text.",
+                de: "Glasklares Schwarz-Weiß – ideal für PDFs, Logos und Text.",
+                ru: "Резкий чёрно-белый вывод — идеально для PDF, логотипов и текста.",
+                language: lang
+            )
         }
     }
 }

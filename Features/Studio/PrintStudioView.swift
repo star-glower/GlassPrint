@@ -5,6 +5,7 @@ import UIKit
 
 public struct PrintStudioView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
     @Namespace private var glassNamespace
 
     @State private var isEditorExpanded: Bool = false
@@ -65,7 +66,14 @@ public struct PrintStudioView: View {
                             appState.showQuickConnectPopover = false
                         }
                     }
-                    .accessibilityLabel("Dismiss printer quick connect")
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "Dismiss printer quick connect",
+                            de: "Schnellverbindung schließen",
+                            ru: "Закрыть быстрое подключение",
+                            language: lang
+                        )
+                    )
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -88,7 +96,7 @@ public struct PrintStudioView: View {
 
                     StudioActionTrayView(
                         isEditorExpanded: isEditorExpanded,
-                        selectedModeTitle: appState.selectedMode.title,
+                        selectedModeTitle: appState.selectedMode.title(for: lang),
                         onToggleEditor: {
                             HapticEngine.impactLight()
                             withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
@@ -130,11 +138,11 @@ public struct PrintStudioView: View {
         HStack(spacing: 6) {
             Image(systemName: "scroll")
                 .font(.caption.weight(.medium))
-            Text(appState.settings.paperWidth.displayName)
+            Text(appState.settings.paperWidth.displayName(for: lang))
                 .font(.caption.weight(.medium))
             if appState.settings.autoCut {
                 Text("·")
-                Text(appState.settings.cutMode.displayName)
+                Text(appState.settings.cutMode.displayName(for: lang))
                     .font(.caption)
             }
         }
@@ -143,7 +151,14 @@ public struct PrintStudioView: View {
         .padding(.vertical, 5)
         .background(Color(.secondarySystemGroupedBackground).opacity(0.75), in: Capsule())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Paper format \(appState.settings.paperWidth.displayName)")
+        .accessibilityLabel(
+            L10n.pick(
+                en: "Paper format \(appState.settings.paperWidth.displayName(for: lang))",
+                de: "Papierformat \(appState.settings.paperWidth.displayName(for: lang))",
+                ru: "Формат бумаги \(appState.settings.paperWidth.displayName(for: lang))",
+                language: lang
+            )
+        )
     }
 
     private var editorCollapsedHint: some View {
@@ -156,7 +171,14 @@ public struct PrintStudioView: View {
             HStack(spacing: 8) {
                 Image(systemName: "slider.horizontal.3")
                     .font(.subheadline.weight(.semibold))
-                Text("Edit \(appState.selectedMode.title)")
+                Text(
+                    L10n.pick(
+                        en: "Edit \(appState.selectedMode.title(for: lang))",
+                        de: "\(appState.selectedMode.title(for: lang)) bearbeiten",
+                        ru: "Изменить: \(appState.selectedMode.title(for: lang))",
+                        language: lang
+                    )
+                )
                     .font(.subheadline.weight(.semibold))
                 Image(systemName: "chevron.down")
                     .font(.caption.weight(.semibold))
@@ -173,7 +195,14 @@ public struct PrintStudioView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Expands the editor for the current studio mode")
+        .accessibilityHint(
+            L10n.pick(
+                en: "Expands the editor for the current studio mode",
+                de: "Öffnet den Editor für den aktuellen Modus",
+                ru: "Открывает редактор текущего режима",
+                language: lang
+            )
+        )
     }
 
     private func editorCard(bindableState: Bindable<AppState>, scrollProxy: ScrollViewProxy) -> some View {
@@ -194,7 +223,7 @@ public struct PrintStudioView: View {
                         scrollProxy.scrollTo(previewAnchorID, anchor: .top)
                     }
                 } label: {
-                    Text("Done")
+                    Text(L10n.t(.done, lang))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 12)
@@ -203,7 +232,14 @@ public struct PrintStudioView: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Collapse editor")
+                .accessibilityLabel(
+                    L10n.pick(
+                        en: "Collapse editor",
+                        de: "Editor schließen",
+                        ru: "Свернуть редактор",
+                        language: lang
+                    )
+                )
             }
 
             Divider()
@@ -259,7 +295,7 @@ public struct PrintStudioView: View {
                     VStack(spacing: 3) {
                         Image(systemName: mode.systemImage)
                             .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
-                        Text(mode.title)
+                        Text(mode.title(for: lang))
                             .font(.caption2.weight(isSelected ? .semibold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.72)
@@ -281,7 +317,7 @@ public struct PrintStudioView: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(mode.title)
+                .accessibilityLabel(mode.title(for: lang))
                 .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
         }
@@ -292,15 +328,15 @@ public struct PrintStudioView: View {
     private var editorTitle: String {
         switch appState.selectedMode {
         case .note:
-            return "Quick Note"
+            return L10n.pick(en: "Quick Note", de: "Kurznotiz", ru: "Быстрая заметка", language: lang)
         case .photo:
-            return "Photo Dithering"
+            return L10n.pick(en: "Photo Dithering", de: "Foto-Rasterung", ru: "Дизеринг фото", language: lang)
         case .qrLabel:
-            return "QR & Barcode Label"
+            return L10n.pick(en: "QR & Barcode Label", de: "QR- & Barcode-Etikett", ru: "QR и штрихкод", language: lang)
         case .templates:
-            return "Receipt Templates"
+            return L10n.pick(en: "Receipt Templates", de: "Belegvorlagen", ru: "Шаблоны чеков", language: lang)
         case .creative:
-            return "Creative Studio"
+            return L10n.pick(en: "Creative Studio", de: "Kreativ-Studio", ru: "Творческая студия", language: lang)
         }
     }
 
@@ -364,20 +400,46 @@ public struct PrintStudioView: View {
             let pageSummary: String
             if isPDF, file.pdfPageCount > 0 {
                 if file.startPage == file.endPage {
-                    pageSummary = "Page \(file.startPage) of \(file.pdfPageCount)"
+                    pageSummary = L10n.pick(
+                        en: "Page \(file.startPage) of \(file.pdfPageCount)",
+                        de: "Seite \(file.startPage) von \(file.pdfPageCount)",
+                        ru: "Стр. \(file.startPage) из \(file.pdfPageCount)",
+                        language: lang
+                    )
                 } else {
-                    pageSummary = "Pages \(file.startPage)–\(file.endPage) of \(file.pdfPageCount)"
+                    pageSummary = L10n.pick(
+                        en: "Pages \(file.startPage)–\(file.endPage) of \(file.pdfPageCount)",
+                        de: "Seiten \(file.startPage)–\(file.endPage) von \(file.pdfPageCount)",
+                        ru: "Стр. \(file.startPage)–\(file.endPage) из \(file.pdfPageCount)",
+                        language: lang
+                    )
                 }
             } else if file.kind == .text {
                 let lineCount = file.textContent.isEmpty
                     ? 0
                     : file.textContent.split(separator: "\n", omittingEmptySubsequences: false).count
-                pageSummary = "\(lineCount) \(lineCount == 1 ? "line" : "lines") · \(file.textContent.count) chars"
+                pageSummary = L10n.pick(
+                    en: "\(lineCount) \(lineCount == 1 ? "line" : "lines") · \(file.textContent.count) chars",
+                    de: "\(lineCount) \(lineCount == 1 ? "Zeile" : "Zeilen") · \(file.textContent.count) Zeichen",
+                    ru: "\(lineCount) стр. · \(file.textContent.count) симв.",
+                    language: lang
+                )
             } else {
-                pageSummary = "No file selected"
+                pageSummary = L10n.pick(
+                    en: "No file selected",
+                    de: "Keine Datei gewählt",
+                    ru: "Файл не выбран",
+                    language: lang
+                )
             }
+            let emptyFileTitle = L10n.pick(
+                en: "No file selected",
+                de: "Keine Datei gewählt",
+                ru: "Файл не выбран",
+                language: lang
+            )
             return .importedFile(
-                fileName: file.fileName.isEmpty ? "No file selected" : file.fileName,
+                fileName: file.fileName.isEmpty ? emptyFileTitle : file.fileName,
                 isPDF: isPDF,
                 previewImage: file.previewImage,
                 textContent: file.textContent,
@@ -396,16 +458,17 @@ public struct PrintStudioView: View {
                 year: model.year,
                 month: model.month,
                 highlightDay: nil,
-                paperWidth: paperWidth
+                paperWidth: paperWidth,
+                language: lang
             )
             if model.includeNotesLines {
                 let rule = String(repeating: "_", count: max(12, columns - 2))
                 lines.append("")
-                lines.append("NOTES:")
+                lines.append(L10n.pick(en: "NOTES:", de: "NOTIZEN:", ru: "ЗАМЕТКИ:", language: lang))
                 lines.append(rule)
                 lines.append(rule)
             }
-            let monthName = Self.monthSymbol(for: model.month)
+            let monthName = Self.monthSymbol(for: model.month, language: lang)
             return .calendarFun(
                 lines: lines,
                 title: model.calendarTitle.isEmpty ? "\(monthName.uppercased()) \(model.year)" : model.calendarTitle,
@@ -413,50 +476,85 @@ public struct PrintStudioView: View {
             )
         case .weeklyPlanner:
             return .calendarFun(
-                lines: ThermalCalendarEngine.weeklyPlannerLines(weekTitle: model.weekTitle, paperWidth: paperWidth),
-                title: model.weekTitle.isEmpty ? "WEEKLY PLANNER" : model.weekTitle,
-                subtitle: "Mon–Sun Checklist"
+                lines: ThermalCalendarEngine.weeklyPlannerLines(
+                    weekTitle: model.weekTitle,
+                    paperWidth: paperWidth,
+                    language: lang
+                ),
+                title: model.weekTitle.isEmpty
+                    ? L10n.pick(en: "WEEKLY PLANNER", de: "WOCHENPLANER", ru: "ПЛАН НЕДЕЛИ", language: lang)
+                    : model.weekTitle,
+                subtitle: L10n.pick(
+                    en: "Mon–Sun Checklist",
+                    de: "Mo–So Checkliste",
+                    ru: "Чек-лист Пн–Вс",
+                    language: lang
+                )
             )
         case .billSplitter:
             let breakdown = ThermalCalendarEngine.computeBillSplit(model.billSplit)
             let safePeople = max(1, model.billSplit.peopleCount)
             var lines: [String] = [
                 TextLayoutEngine.formatColumns(
-                    left: "Subtotal",
-                    right: Self.currencyString(breakdown.subtotal),
+                    left: L10n.pick(en: "Subtotal", de: "Zwischensumme", ru: "Подытог", language: lang),
+                    right: Self.currencyString(breakdown.subtotal, language: lang),
                     totalColumns: columns
                 ),
                 TextLayoutEngine.formatColumns(
-                    left: "Tip (\(Int(max(0, model.billSplit.tipPercent).rounded()))%)",
-                    right: Self.currencyString(breakdown.tipAmount),
+                    left: L10n.pick(
+                        en: "Tip (\(Int(max(0, model.billSplit.tipPercent).rounded()))%)",
+                        de: "Trinkgeld (\(Int(max(0, model.billSplit.tipPercent).rounded()))%)",
+                        ru: "Чаевые (\(Int(max(0, model.billSplit.tipPercent).rounded()))%)",
+                        language: lang
+                    ),
+                    right: Self.currencyString(breakdown.tipAmount, language: lang),
                     totalColumns: columns
                 ),
                 TextLayoutEngine.horizontalRule(columns: columns),
                 TextLayoutEngine.formatColumns(
-                    left: "TOTAL",
-                    right: Self.currencyString(breakdown.total),
+                    left: L10n.pick(en: "TOTAL", de: "GESAMT", ru: "ИТОГО", language: lang),
+                    right: Self.currencyString(breakdown.total, language: lang),
                     totalColumns: columns
                 ),
                 TextLayoutEngine.formatColumns(
-                    left: "Split",
-                    right: "\(safePeople) \(safePeople == 1 ? "person" : "people")",
+                    left: L10n.pick(en: "Split", de: "Aufteilung", ru: "Деление", language: lang),
+                    right: L10n.pick(
+                        en: "\(safePeople) \(safePeople == 1 ? "person" : "people")",
+                        de: "\(safePeople) \(safePeople == 1 ? "Person" : "Personen")",
+                        ru: "\(safePeople) чел.",
+                        language: lang
+                    ),
                     totalColumns: columns
                 ),
                 TextLayoutEngine.formatColumns(
-                    left: "PER PERSON",
-                    right: Self.currencyString(breakdown.perPerson),
+                    left: L10n.pick(en: "PER PERSON", de: "PRO PERSON", ru: "С ЧЕЛОВЕКА", language: lang),
+                    right: Self.currencyString(breakdown.perPerson, language: lang),
                     totalColumns: columns
                 )
             ]
             let payer = model.billSplit.pickedPayerName.trimmingCharacters(in: .whitespacesAndNewlines)
             if !payer.isEmpty {
                 lines.append(TextLayoutEngine.horizontalRule(columns: columns))
-                lines.append("Picked to pay: \(payer)")
+                lines.append(
+                    L10n.pick(
+                        en: "Picked to pay: \(payer)",
+                        de: "Zahlt heute: \(payer)",
+                        ru: "Платит: \(payer)",
+                        language: lang
+                    )
+                )
             }
             return .calendarFun(
                 lines: lines,
-                title: model.billSplit.title.isEmpty ? "BILL SPLIT" : model.billSplit.title,
-                subtitle: "Tip & Split Receipt"
+                title: model.billSplit.title.isEmpty
+                    ? L10n.pick(en: "BILL SPLIT", de: "RECHNUNG TEILEN", ru: "СЧЁТ НА КОМПАНИЮ", language: lang)
+                    : model.billSplit.title,
+                subtitle: L10n.pick(
+                    en: "Tip & Split Receipt",
+                    de: "Trinkgeld- & Teilungsbeleg",
+                    ru: "Расчёт чаевых и счёта",
+                    language: lang
+                )
             )
         case .fortuneSlip:
             let fortune = model.currentFortune
@@ -468,28 +566,50 @@ public struct PrintStudioView: View {
             if !fortune.luckyNumbers.isEmpty {
                 lines.append(TextLayoutEngine.horizontalRule(columns: columns))
                 let nums = fortune.luckyNumbers.map(String.init).joined(separator: "  ")
-                lines.append("Lucky: \(nums)")
+                lines.append(
+                    L10n.pick(
+                        en: "Lucky: \(nums)",
+                        de: "Glückszahlen: \(nums)",
+                        ru: "Счастливые числа: \(nums)",
+                        language: lang
+                    )
+                )
             }
             return .calendarFun(
                 lines: lines,
-                title: "FORTUNE SLIP",
+                title: L10n.pick(en: "FORTUNE SLIP", de: "GLÜCKSZETTEL", ru: "ПРЕДСКАЗАНИЕ", language: lang),
                 subtitle: fortune.mood
             )
         }
     }
 
-    private static let monthNames: [String] = Calendar(identifier: .gregorian).monthSymbols
-
-    private static func monthSymbol(for month: Int) -> String {
-        let clamped = min(12, max(1, month))
-        guard monthNames.indices.contains(clamped - 1) else {
-            return "Month \(clamped)"
+    private static let monthNamesByLanguage: [AppLanguage: [String]] = {
+        var map: [AppLanguage: [String]] = [:]
+        for language in AppLanguage.allCases {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = Locale(identifier: language.localeIdentifier)
+            map[language] = calendar.standaloneMonthSymbols
         }
-        return monthNames[clamped - 1]
+        return map
+    }()
+
+    private static func monthSymbol(for month: Int, language: AppLanguage) -> String {
+        let clamped = min(12, max(1, month))
+        if let names = monthNamesByLanguage[language], names.indices.contains(clamped - 1) {
+            return names[clamped - 1]
+        }
+        return "\(clamped)"
     }
 
-    private static func currencyString(_ amount: Double) -> String {
-        String(format: "$%.2f", amount)
+    private static func currencyString(_ amount: Double, language: AppLanguage) -> String {
+        switch language {
+        case .english:
+            return String(format: "$%.2f", amount)
+        case .german:
+            return String(format: "%.2f €", amount)
+        case .russian:
+            return String(format: "%.2f ₽", amount)
+        }
     }
 
     private var photoPreviewTaskID: String {
@@ -536,6 +656,7 @@ public struct PrintStudioView: View {
 
 private struct StudioStatusHeaderView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
     let namespace: Namespace.ID
     let horizontalSizeClass: UserInterfaceSizeClass?
 
@@ -548,7 +669,7 @@ private struct StudioStatusHeaderView: View {
             } else {
                 HStack(spacing: 6) {
                     GlassStatusPill(
-                        printerName: appState.activeEndpoint?.name ?? "Not Connected",
+                        printerName: appState.activeEndpoint?.name ?? L10n.t(.notConnected, lang),
                         transportType: appState.activeEndpoint?.transportType,
                         health: appState.healthStatus,
                         isConnecting: isConnecting,
@@ -565,7 +686,7 @@ private struct StudioStatusHeaderView: View {
 
                     headerIconButton(
                         systemImage: "clock.arrow.circlepath",
-                        accessibilityLabel: "Print history"
+                        accessibilityLabel: L10n.t(.history, lang)
                     ) {
                         HapticEngine.impactLight()
                         appState.showHistorySheet = true
@@ -573,7 +694,7 @@ private struct StudioStatusHeaderView: View {
 
                     headerIconButton(
                         systemImage: "bolt.fill",
-                        accessibilityLabel: "Quick hardware macros"
+                        accessibilityLabel: L10n.t(.macros, lang)
                     ) {
                         HapticEngine.impactLight()
                         appState.showMacrosSheet = true
@@ -581,7 +702,7 @@ private struct StudioStatusHeaderView: View {
 
                     headerIconButton(
                         systemImage: "gearshape.fill",
-                        accessibilityLabel: "Printer settings"
+                        accessibilityLabel: L10n.t(.settings, lang)
                     ) {
                         HapticEngine.impactLight()
                         appState.showSettingsSheet = true
@@ -619,6 +740,7 @@ private struct StudioStatusHeaderView: View {
 
 private struct StudioToastBannerView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
 
     var body: some View {
         if let errorMessage = appState.lastErrorMessage {
@@ -669,12 +791,20 @@ private struct StudioToastBannerView: View {
         .buttonStyle(.plain)
         .frame(maxWidth: 520)
         .adaptiveGlassEffect(.regular, in: Capsule(), tint: tint.opacity(0.14), interactive: true)
-        .accessibilityLabel("\(message). Tap to dismiss.")
+        .accessibilityLabel(
+            L10n.pick(
+                en: "\(message). Tap to dismiss.",
+                de: "\(message). Tippen zum Schließen.",
+                ru: "\(message). Нажмите, чтобы закрыть.",
+                language: lang
+            )
+        )
     }
 }
 
 private struct StudioActionTrayView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
     let isEditorExpanded: Bool
     let selectedModeTitle: String
     let onToggleEditor: () -> Void
@@ -683,14 +813,30 @@ private struct StudioActionTrayView: View {
         HStack(spacing: 8) {
             Button(action: onToggleEditor) {
                 Label(
-                    isEditorExpanded ? "Preview" : "Edit",
+                    isEditorExpanded
+                        ? L10n.pick(en: "Preview", de: "Vorschau", ru: "Превью", language: lang)
+                        : L10n.pick(en: "Edit", de: "Bearbeiten", ru: "Правка", language: lang),
                     systemImage: isEditorExpanded ? "eye" : "square.and.pencil"
                 )
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 24)
             }
             .adaptiveGlassButton(prominent: false)
-            .accessibilityLabel(isEditorExpanded ? "Hide editor and focus preview" : "Edit \(selectedModeTitle)")
+            .accessibilityLabel(
+                isEditorExpanded
+                    ? L10n.pick(
+                        en: "Hide editor and focus preview",
+                        de: "Editor schließen und Vorschau zeigen",
+                        ru: "Скрыть редактор и открыть превью",
+                        language: lang
+                    )
+                    : L10n.pick(
+                        en: "Edit \(selectedModeTitle)",
+                        de: "\(selectedModeTitle) bearbeiten",
+                        ru: "Изменить: \(selectedModeTitle)",
+                        language: lang
+                    )
+            )
 
             Menu {
                 ForEach(1...10, id: \.self) { count in
@@ -699,7 +845,11 @@ private struct StudioActionTrayView: View {
                         appState.printCopies = count
                     } label: {
                         HStack {
-                            Text(count == 1 ? "1 copy" : "\(count) copies")
+                            Text(
+                                count == 1
+                                    ? L10n.pick(en: "1 copy", de: "1 Kopie", ru: "1 копия", language: lang)
+                                    : L10n.pick(en: "\(count) copies", de: "\(count) Kopien", ru: "\(count) копий", language: lang)
+                            )
                             if appState.printCopies == count {
                                 Image(systemName: "checkmark")
                             }
@@ -717,7 +867,14 @@ private struct StudioActionTrayView: View {
             }
             .disabled(appState.isPrinting)
             .opacity(appState.isPrinting ? 0.48 : 1.0)
-            .accessibilityLabel("Print copies: \(appState.printCopies)")
+            .accessibilityLabel(
+                L10n.pick(
+                    en: "Print copies: \(appState.printCopies)",
+                    de: "Kopien: \(appState.printCopies)",
+                    ru: "Копий: \(appState.printCopies)",
+                    language: lang
+                )
+            )
 
             Button {
                 HapticEngine.impactMedium()
@@ -737,7 +894,9 @@ private struct StudioActionTrayView: View {
                         }
                     } else {
                         Label(
-                            appState.printCopies > 1 ? "Print ×\(appState.printCopies)" : "Print",
+                            appState.printCopies > 1
+                                ? "\(L10n.t(.print, lang)) ×\(appState.printCopies)"
+                                : L10n.t(.print, lang),
                             systemImage: "printer.fill"
                         )
                         .font(.subheadline.weight(.semibold))
@@ -747,7 +906,21 @@ private struct StudioActionTrayView: View {
             }
             .adaptiveGlassButton(prominent: true, tint: .blue)
             .disabled(appState.isPrinting)
-            .accessibilityLabel(appState.isPrinting ? "Printing \(printProgressLabel)" : "Print current document")
+            .accessibilityLabel(
+                appState.isPrinting
+                    ? L10n.pick(
+                        en: "Printing \(printProgressLabel)",
+                        de: "Drucke \(printProgressLabel)",
+                        ru: "Печать \(printProgressLabel)",
+                        language: lang
+                    )
+                    : L10n.pick(
+                        en: "Print current document",
+                        de: "Aktuelles Dokument drucken",
+                        ru: "Печать текущего документа",
+                        language: lang
+                    )
+            )
 
             Button {
                 HapticEngine.impactLight()
@@ -761,13 +934,13 @@ private struct StudioActionTrayView: View {
             }
             .adaptiveGlassButton(prominent: false)
             .disabled(appState.isPrinting)
-            .accessibilityLabel("Feed and cut paper")
+            .accessibilityLabel(L10n.t(.feedAndCut, lang))
         }
     }
 
     private var printProgressLabel: String {
         guard let progress = appState.activeJobProgress, progress.totalBytes > 0 else {
-            return "Printing..."
+            return L10n.t(.printing, lang)
         }
         let percentage = min(100, max(0, Int((progress.fractionCompleted * 100.0).rounded())))
         return "\(percentage)%"

@@ -10,11 +10,21 @@ public enum PuzzleKind: String, CaseIterable, Identifiable, Codable, Sendable {
     public var id: String { rawValue }
 
     public var displayName: String {
-        switch self {
-        case .sudoku4x4: "Sudoku 4×4"
-        case .sudoku9x9: "Sudoku 9×9"
-        case .maze: "Maze"
-        case .wordSearch: "Word Search"
+        displayName(for: .english)
+    }
+
+    public func displayName(for language: AppLanguage) -> String {
+        switch (self, language) {
+        case (.sudoku4x4, .english), (.sudoku4x4, .german): "Sudoku 4×4"
+        case (.sudoku4x4, .russian): "Судоку 4×4"
+        case (.sudoku9x9, .english), (.sudoku9x9, .german): "Sudoku 9×9"
+        case (.sudoku9x9, .russian): "Судоку 9×9"
+        case (.maze, .english): "Maze"
+        case (.maze, .german): "Labyrinth"
+        case (.maze, .russian): "Лабиринт"
+        case (.wordSearch, .english): "Word Search"
+        case (.wordSearch, .german): "Wortsuche"
+        case (.wordSearch, .russian): "Поиск слов"
         }
     }
 
@@ -37,10 +47,20 @@ public enum PuzzleDifficulty: String, CaseIterable, Identifiable, Codable, Senda
     public var id: String { rawValue }
 
     public var displayName: String {
-        switch self {
-        case .easy: "Easy"
-        case .medium: "Medium"
-        case .hard: "Hard"
+        displayName(for: .english)
+    }
+
+    public func displayName(for language: AppLanguage) -> String {
+        switch (self, language) {
+        case (.easy, .english): "Easy"
+        case (.easy, .german): "Leicht"
+        case (.easy, .russian): "Легко"
+        case (.medium, .english): "Medium"
+        case (.medium, .german): "Mittel"
+        case (.medium, .russian): "Средне"
+        case (.hard, .english): "Hard"
+        case (.hard, .german): "Schwer"
+        case (.hard, .russian): "Сложно"
         }
     }
 }
@@ -56,27 +76,70 @@ public enum WordSearchTheme: String, CaseIterable, Identifiable, Codable, Sendab
     public var id: String { rawValue }
 
     public var displayName: String {
-        switch self {
-        case .coffee: "Coffee"
-        case .tech: "Tech"
-        case .travel: "Travel"
-        case .kitchen: "Kitchen"
-        case .animals: "Animals"
+        displayName(for: .english)
+    }
+
+    public func displayName(for language: AppLanguage) -> String {
+        switch (self, language) {
+        case (.coffee, .english): "Coffee"
+        case (.coffee, .german): "Kaffee"
+        case (.coffee, .russian): "Кофе"
+        case (.tech, .english): "Tech"
+        case (.tech, .german): "Technik"
+        case (.tech, .russian): "Технологии"
+        case (.travel, .english): "Travel"
+        case (.travel, .german): "Reisen"
+        case (.travel, .russian): "Путешествия"
+        case (.kitchen, .english): "Kitchen"
+        case (.kitchen, .german): "Küche"
+        case (.kitchen, .russian): "Кухня"
+        case (.animals, .english): "Animals"
+        case (.animals, .german): "Tiere"
+        case (.animals, .russian): "Животные"
         }
     }
 
     public var words: [String] {
-        switch self {
-        case .coffee:
+        words(for: .english)
+    }
+
+    public func words(for language: AppLanguage) -> [String] {
+        switch (self, language) {
+        // English
+        case (.coffee, .english):
             ["ESPRESSO", "LATTE", "MOCHA", "ROAST", "CREMA", "AROMA", "BREW", "BEAN", "STEAM", "FOAM", "DRIP", "MUG"]
-        case .tech:
+        case (.tech, .english):
             ["SWIFT", "PIXEL", "CLOUD", "CACHE", "KERNEL", "TOKEN", "DEBUG", "ARRAY", "STACK", "FIBER", "CODE", "BYTE"]
-        case .travel:
+        case (.travel, .english):
             ["PASSPORT", "COMPASS", "TICKET", "ISLAND", "HARBOR", "ROUTE", "ATLAS", "CABIN", "TRAIN", "HOTEL", "MAP", "JET"]
-        case .kitchen:
+        case (.kitchen, .english):
             ["WHISK", "SKILLET", "PEPPER", "SAUCE", "PASTA", "OVEN", "KNIFE", "LADLE", "SPICE", "APRON", "BAKE", "SIMMER"]
-        case .animals:
+        case (.animals, .english):
             ["PANTHER", "FALCON", "OTTER", "BADGER", "TIGER", "ZEBRA", "KOALA", "RAVEN", "WHALE", "LLAMA", "WOLF", "FOX"]
+
+        // German (includes Ä, Ö, Ü; all <= 8 chars so every word fits 10×10 grids)
+        case (.coffee, .german):
+            ["ESPRESSO", "KAFFEE", "RÖSTUNG", "MOKKA", "BOHNE", "CREMA", "AROMA", "FILTER", "TASSE", "SCHAUM", "LATTE", "BECHER"]
+        case (.tech, .german):
+            ["SWIFT", "PIXEL", "CLOUD", "GERÄT", "LÜFTER", "DATEN", "MODUL", "KABEL", "SERVER", "TASTE", "CODE", "BYTE"]
+        case (.travel, .german):
+            ["KOMPASS", "TICKET", "INSEL", "HAFEN", "ROUTE", "ATLAS", "KABINE", "BAHN", "HOTEL", "KARTE", "FLUG", "BRÜCKE"]
+        case (.kitchen, .german):
+            ["PFANNE", "LÖFFEL", "PFEFFER", "SAUCE", "NUDEL", "OFEN", "MESSER", "KELLE", "GEWÜRZ", "KÜCHE", "TOPF", "TEIG"]
+        case (.animals, .german):
+            ["PANTHER", "FALKE", "OTTER", "DACHS", "TIGER", "ZEBRA", "KOALA", "RABE", "BÄR", "LÖWE", "WOLF", "FUCHS"]
+
+        // Russian Cyrillic (all <= 8 chars so every word fits 10×10 grids)
+        case (.coffee, .russian):
+            ["ЭСПРЕССО", "ЛАТТЕ", "МОККО", "ЗЕРНО", "АРОМАТ", "ПЕНКА", "ЧАШКА", "СЛИВКИ", "ТУРКА", "ОБЖАРКА", "КОФЕ", "ФИЛЬТР"]
+        case (.tech, .russian):
+            ["ПИКСЕЛЬ", "ОБЛАКО", "ПАМЯТЬ", "СЕРВЕР", "МОДУЛЬ", "ЭКРАН", "СИГНАЛ", "КАБЕЛЬ", "ЯДРО", "ПОРТ", "БАЙТ", "КОД"]
+        case (.travel, .russian):
+            ["ПАСПОРТ", "КОМПАС", "БИЛЕТ", "ОСТРОВ", "ГАВАНЬ", "МАРШРУТ", "АТЛАС", "КАЮТА", "ПОЕЗД", "ОТЕЛЬ", "КАРТА", "САМОЛЕТ"]
+        case (.kitchen, .russian):
+            ["ВЕНЧИК", "ПЕРЕЦ", "СОУС", "ПАСТА", "ДУХОВКА", "НОЖ", "ЛОЖКА", "СПЕЦИИ", "ФАРТУК", "ВЫПЕЧКА", "КАСТРЮЛЯ", "БЛЮДО"]
+        case (.animals, .russian):
+            ["ПАНТЕРА", "СОКОЛ", "ВЫДРА", "БАРСУК", "ТИГР", "ЗЕБРА", "КОАЛА", "ВОРОН", "КИТ", "ЛАМА", "ВОЛК", "ЛИСА"]
         }
     }
 }
@@ -119,16 +182,17 @@ public enum ThermalPuzzleEngine {
         theme: WordSearchTheme = .coffee,
         customWords: [String] = [],
         paperWidth: PaperWidth = .mm80,
-        seed: UInt64 = UInt64.random(in: 1...UInt64.max)
+        seed: UInt64 = UInt64.random(in: 1...UInt64.max),
+        language: AppLanguage = .english
     ) -> GeneratedPuzzle {
         var rng = SplitMix64(seed: seed)
         switch kind {
         case .sudoku4x4:
-            return generateSudoku4x4(difficulty: difficulty, seed: seed, rng: &rng)
+            return generateSudoku4x4(difficulty: difficulty, seed: seed, language: language, rng: &rng)
         case .sudoku9x9:
-            return generateSudoku9x9(difficulty: difficulty, paperWidth: paperWidth, seed: seed, rng: &rng)
+            return generateSudoku9x9(difficulty: difficulty, paperWidth: paperWidth, seed: seed, language: language, rng: &rng)
         case .maze:
-            return generateMaze(difficulty: difficulty, paperWidth: paperWidth, seed: seed, rng: &rng)
+            return generateMaze(difficulty: difficulty, paperWidth: paperWidth, seed: seed, language: language, rng: &rng)
         case .wordSearch:
             return generateWordSearch(
                 difficulty: difficulty,
@@ -136,6 +200,7 @@ public enum ThermalPuzzleEngine {
                 customWords: customWords,
                 paperWidth: paperWidth,
                 seed: seed,
+                language: language,
                 rng: &rng
             )
         }
@@ -147,7 +212,22 @@ public enum ThermalPuzzleEngine {
         includeSolution: Bool,
         settings: PrinterSettings
     ) -> Data {
-        ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
+        let language = settings.appLanguage
+        let answerKeyHeader: String
+        let seedLabel: String
+        switch language {
+        case .english:
+            answerKeyHeader = "--- ANSWER KEY ---"
+            seedLabel = "Seed #\(puzzle.seed)"
+        case .german:
+            answerKeyHeader = "--- LÖSUNG ---"
+            seedLabel = "Startwert #\(puzzle.seed)"
+        case .russian:
+            answerKeyHeader = "--- ОТВЕТЫ ---"
+            seedLabel = "Сид #\(puzzle.seed)"
+        }
+
+        return ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
             builder.initialize()
             builder.codePage(settings.codePage)
             builder.defaultLineSpacing()
@@ -163,9 +243,6 @@ public enum ThermalPuzzleEngine {
             if !puzzle.subtitle.isEmpty {
                 builder.line(puzzle.subtitle, wrap: true)
             }
-            builder.font(.fontB)
-            builder.line("Seed #\(puzzle.seed)", wrap: false)
-            builder.font(.fontA)
 
             builder.alignment(.left)
             builder.horizontalRule(character: "=")
@@ -190,13 +267,20 @@ public enum ThermalPuzzleEngine {
                 builder.feed(lines: 2)
                 builder.alignment(.center)
                 builder.bold(true)
-                builder.line("--- ANSWER KEY ---", wrap: false)
+                builder.line(answerKeyHeader, wrap: false)
                 builder.bold(false)
                 builder.feed(lines: 1)
                 for line in puzzle.solutionLines {
                     builder.line(line, wrap: false)
                 }
             }
+
+            // Localized seed footer
+            builder.feed(lines: 1)
+            builder.alignment(.center)
+            builder.font(.fontB)
+            builder.line(seedLabel, wrap: false)
+            builder.font(.fontA)
 
             if settings.extraFeedLinesBeforeCut > 0 {
                 builder.feed(lines: settings.extraFeedLinesBeforeCut)
@@ -247,6 +331,7 @@ public enum ThermalPuzzleEngine {
     private static func generateSudoku4x4(
         difficulty: PuzzleDifficulty,
         seed: UInt64,
+        language: AppLanguage,
         rng: inout SplitMix64
     ) -> GeneratedPuzzle {
         let base: [[Int]] = [
@@ -267,17 +352,42 @@ public enum ThermalPuzzleEngine {
         let puzzleLines = formatSudoku4x4(puzzle)
         let solutionLines = formatSudoku4x4(solution)
         let clues = 16 - removeCount
+        let diffName = difficulty.displayName(for: language)
+
+        let title: String
+        let subtitle: String
+        let hintLines: [String]
+        switch language {
+        case .english:
+            title = "SUDOKU 4x4"
+            subtitle = "\(diffName) - Mini Grid"
+            hintLines = [
+                "Each row, col & 2x2 box: 1-4.",
+                "Clues: \(clues)/16  |  Blanks: \(removeCount)"
+            ]
+        case .german:
+            title = "SUDOKU 4x4"
+            subtitle = "\(diffName) - Mini-Raster"
+            hintLines = [
+                "Zeile, Spalte & 2x2-Box: 1-4.",
+                "Vorgaben: \(clues)/16 | Leer: \(removeCount)"
+            ]
+        case .russian:
+            title = "СУДОКУ 4x4"
+            subtitle = "\(diffName) - мини-сетка"
+            hintLines = [
+                "Строка, столб. и 2x2: 1-4.",
+                "Дано: \(clues)/16 | Пустых: \(removeCount)"
+            ]
+        }
 
         return GeneratedPuzzle(
             kind: .sudoku4x4,
-            title: "SUDOKU 4x4",
-            subtitle: "\(difficulty.displayName) - Mini Grid",
+            title: title,
+            subtitle: subtitle,
             seed: seed,
             puzzleLines: puzzleLines,
-            hintLines: [
-                "Each row, col & 2x2 box: 1-4.",
-                "Clues: \(clues)/16  |  Blanks: \(removeCount)"
-            ],
+            hintLines: hintLines,
             solutionLines: solutionLines
         )
     }
@@ -301,6 +411,7 @@ public enum ThermalPuzzleEngine {
         difficulty: PuzzleDifficulty,
         paperWidth: PaperWidth,
         seed: UInt64,
+        language: AppLanguage,
         rng: inout SplitMix64
     ) -> GeneratedPuzzle {
         var base = [[Int]](repeating: [Int](repeating: 0, count: 9), count: 9)
@@ -321,17 +432,42 @@ public enum ThermalPuzzleEngine {
         let puzzleLines = formatSudoku9x9(puzzle, paperWidth: paperWidth)
         let solutionLines = formatSudoku9x9(solution, paperWidth: paperWidth)
         let clues = 81 - removeCount
+        let diffName = difficulty.displayName(for: language)
+
+        let title: String
+        let subtitle: String
+        let hintLines: [String]
+        switch language {
+        case .english:
+            title = "SUDOKU 9x9"
+            subtitle = "\(diffName) - Classic Grid"
+            hintLines = [
+                "Each row, col & 3x3 box: 1-9.",
+                "Clues: \(clues)/81  |  Blanks: \(removeCount)"
+            ]
+        case .german:
+            title = "SUDOKU 9x9"
+            subtitle = "\(diffName) - Klassik"
+            hintLines = [
+                "Zeile, Spalte & 3x3-Box: 1-9.",
+                "Vorgaben: \(clues)/81 | Leer: \(removeCount)"
+            ]
+        case .russian:
+            title = "СУДОКУ 9x9"
+            subtitle = "\(diffName) - классика"
+            hintLines = [
+                "Строка, столб. и 3x3: 1-9.",
+                "Дано: \(clues)/81 | Пустых: \(removeCount)"
+            ]
+        }
 
         return GeneratedPuzzle(
             kind: .sudoku9x9,
-            title: "SUDOKU 9x9",
-            subtitle: "\(difficulty.displayName) - Classic Grid",
+            title: title,
+            subtitle: subtitle,
             seed: seed,
             puzzleLines: puzzleLines,
-            hintLines: [
-                "Each row, col & 3x3 box: 1-9.",
-                "Clues: \(clues)/81  |  Blanks: \(removeCount)"
-            ],
+            hintLines: hintLines,
             solutionLines: solutionLines
         )
     }
@@ -463,6 +599,7 @@ public enum ThermalPuzzleEngine {
         difficulty: PuzzleDifficulty,
         paperWidth: PaperWidth,
         seed: UInt64,
+        language: AppLanguage,
         rng: inout SplitMix64
     ) -> GeneratedPuzzle {
         let cols: Int
@@ -559,16 +696,42 @@ public enum ThermalPuzzleEngine {
             solutionEdges: pathEdges
         )
 
+        let moves = max(0, pathSteps - 1)
+        let diffName = difficulty.displayName(for: language)
+        let title: String
+        let subtitle: String
+        let hintLines: [String]
+        switch language {
+        case .english:
+            title = "THERMAL MAZE"
+            subtitle = "\(diffName) - \(cols)x\(rows) Cells"
+            hintLines = [
+                "Find the path from S to E.",
+                "Shortest path: \(moves) moves"
+            ]
+        case .german:
+            title = "LABYRINTH"
+            subtitle = "\(diffName) - \(cols)x\(rows) Felder"
+            hintLines = [
+                "Finde den Weg von S nach E.",
+                "Kürzester Weg: \(moves) Züge"
+            ]
+        case .russian:
+            title = "ЛАБИРИНТ"
+            subtitle = "\(diffName) - \(cols)x\(rows) клеток"
+            hintLines = [
+                "Найдите путь от S до E.",
+                "Кратчайший путь: \(moves) ходов"
+            ]
+        }
+
         return GeneratedPuzzle(
             kind: .maze,
-            title: "THERMAL MAZE",
-            subtitle: "\(difficulty.displayName) - \(cols)x\(rows) Cells",
+            title: title,
+            subtitle: subtitle,
             seed: seed,
             puzzleLines: puzzleLines,
-            hintLines: [
-                "Find the path from S to E.",
-                "Shortest path: \(max(0, pathSteps - 1)) moves"
-            ],
+            hintLines: hintLines,
             solutionLines: solutionLines
         )
     }
@@ -649,10 +812,11 @@ public enum ThermalPuzzleEngine {
         customWords: [String],
         paperWidth: PaperWidth,
         seed: UInt64,
+        language: AppLanguage,
         rng: inout SplitMix64
     ) -> GeneratedPuzzle {
         let size = (paperWidth == .mm80) ? 12 : 10
-        let sanitizedCustom = sanitizeWords(customWords, maxLength: size)
+        let sanitizedCustom = sanitizeWords(customWords, maxLength: size, language: language)
         let usingCustom = !sanitizedCustom.isEmpty
 
         let maxWords: Int
@@ -669,7 +833,9 @@ public enum ThermalPuzzleEngine {
             }
         }
 
-        var candidatePool = usingCustom ? sanitizedCustom : sanitizeWords(theme.words, maxLength: size)
+        var candidatePool = usingCustom
+            ? sanitizedCustom
+            : sanitizeWords(theme.words(for: language), maxLength: size, language: language)
         if !usingCustom {
             rng.shuffle(&candidatePool)
         }
@@ -697,8 +863,8 @@ public enum ThermalPuzzleEngine {
             }
         }
 
-        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-        var puzzleGrid = [[Character]](repeating: [Character](repeating: "A", count: size), count: size)
+        let alphabet = fillerAlphabet(for: language)
+        var puzzleGrid = [[Character]](repeating: [Character](repeating: alphabet[0], count: size), count: size)
         var solutionGrid = [[Character]](repeating: [Character](repeating: ".", count: size), count: size)
 
         for r in 0..<size {
@@ -719,22 +885,45 @@ public enum ThermalPuzzleEngine {
 
         let sortedBank = placedWords.sorted()
         let maxCols = paperWidth.charactersPerLineFontA
-        let directionLabel: String
-        switch difficulty {
-        case .easy: directionLabel = "Across/Down"
-        case .medium: directionLabel = "Across/Down/Diag"
-        case .hard: directionLabel = "All 8 Directions"
+        let title: String
+        let customLabel: String
+        let headerText: String
+        switch language {
+        case .english:
+            title = "WORD SEARCH"
+            customLabel = "Custom List"
+            switch difficulty {
+            case .easy: headerText = "Find \(sortedBank.count) words (Across/Down):"
+            case .medium: headerText = "Find \(sortedBank.count) words (Across/Down/Diag):"
+            case .hard: headerText = "Find \(sortedBank.count) words (All 8 Directions):"
+            }
+        case .german:
+            title = "WORTSUCHE"
+            customLabel = "Eigene Liste"
+            switch difficulty {
+            case .easy: headerText = "Finde \(sortedBank.count) Wörter (Waag./Senkr.):"
+            case .medium: headerText = "Finde \(sortedBank.count) Wörter (+Diagonal):"
+            case .hard: headerText = "Finde \(sortedBank.count) Wörter (8 Richtungen):"
+            }
+        case .russian:
+            title = "ПОИСК СЛОВ"
+            customLabel = "Свой список"
+            switch difficulty {
+            case .easy: headerText = "Слов: \(sortedBank.count) (гор./верт.):"
+            case .medium: headerText = "Слов: \(sortedBank.count) (+диагональ):"
+            case .hard: headerText = "Слов: \(sortedBank.count) (8 направлений):"
+            }
         }
 
-        var hintLines: [String] = ["Find \(sortedBank.count) words (\(directionLabel)):"]
+        var hintLines = TextLayoutEngine.wrap(headerText, maxColumns: maxCols)
         let bankText = sortedBank.joined(separator: "  ")
         hintLines.append(contentsOf: TextLayoutEngine.wrap(bankText, maxColumns: maxCols))
 
-        let subtitleTheme = usingCustom ? "Custom List" : theme.displayName
+        let subtitleTheme = usingCustom ? customLabel : theme.displayName(for: language)
         return GeneratedPuzzle(
             kind: .wordSearch,
-            title: "WORD SEARCH",
-            subtitle: "\(subtitleTheme) - \(difficulty.displayName)",
+            title: title,
+            subtitle: "\(subtitleTheme) - \(difficulty.displayName(for: language))",
             seed: seed,
             puzzleLines: puzzleLines,
             hintLines: hintLines,
@@ -742,13 +931,50 @@ public enum ThermalPuzzleEngine {
         )
     }
 
-    private static func sanitizeWords(_ rawWords: [String], maxLength: Int) -> [String] {
+    private static func fillerAlphabet(for language: AppLanguage) -> [Character] {
+        switch language {
+        case .english:
+            Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        case .german:
+            Array("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ")
+        case .russian:
+            Array("АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ")
+        }
+    }
+
+    private static func sanitizeWords(
+        _ rawWords: [String],
+        maxLength: Int,
+        language: AppLanguage
+    ) -> [String] {
         var seen = Set<String>()
         var result: [String] = []
         for raw in rawWords {
+            let normalized: String
+            switch language {
+            case .english:
+                normalized = raw.uppercased()
+            case .german:
+                normalized = raw
+                    .replacingOccurrences(of: "ß", with: "SS")
+                    .replacingOccurrences(of: "ẞ", with: "SS")
+                    .uppercased()
+            case .russian:
+                normalized = raw.uppercased()
+                    .replacingOccurrences(of: "Ё", with: "Е")
+            }
+
             let cleaned = String(
-                raw.uppercased().unicodeScalars.filter { scalar in
-                    scalar.value >= 0x41 && scalar.value <= 0x5A // ASCII A-Z
+                normalized.unicodeScalars.filter { scalar in
+                    let v = scalar.value
+                    switch language {
+                    case .english:
+                        return v >= 0x41 && v <= 0x5A // ASCII A-Z
+                    case .german:
+                        return (v >= 0x41 && v <= 0x5A) || v == 0xC4 || v == 0xD6 || v == 0xDC // A-Z, Ä, Ö, Ü
+                    case .russian:
+                        return v >= 0x410 && v <= 0x42F // Cyrillic А-Я (Ё mapped to Е above)
+                    }
                 }.map(Character.init)
             )
             guard cleaned.count >= 2, cleaned.count <= maxLength, !seen.contains(cleaned) else {

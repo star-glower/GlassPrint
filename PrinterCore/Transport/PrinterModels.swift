@@ -8,10 +8,25 @@ public enum PrinterTransportType: String, Codable, CaseIterable, Sendable, Ident
     public var id: String { rawValue }
 
     public var displayName: String {
+        displayName(for: .english)
+    }
+
+    public func displayName(for language: AppLanguage) -> String {
         switch self {
-        case .lanTCP: "LAN / Wi-Fi (TCP)"
-        case .bluetoothMFi: "Bluetooth (MFi)"
-        case .simulatorMock: "Simulator"
+        case .lanTCP:
+            switch language {
+            case .english: "LAN / Wi-Fi (TCP)"
+            case .german: "LAN / WLAN (TCP)"
+            case .russian: "LAN / Wi-Fi (TCP)"
+            }
+        case .bluetoothMFi:
+            "Bluetooth (MFi)"
+        case .simulatorMock:
+            switch language {
+            case .english: "Simulator"
+            case .german: "Simulator"
+            case .russian: "Симулятор"
+            }
         }
     }
 
@@ -171,6 +186,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
     public var codePage: ESCPOSCodePage
     public var printDensityHint: Int
     public var printDarkness: PrintDarkness
+    public var appLanguage: AppLanguage
 
     private enum CodingKeys: String, CodingKey {
         case paperWidth
@@ -184,6 +200,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         case codePage
         case printDensityHint
         case printDarkness
+        case appLanguage
     }
 
     public init(
@@ -197,7 +214,8 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         useSimulatorMock: Bool = false,
         codePage: ESCPOSCodePage = .cp437,
         printDensityHint: Int = 100,
-        printDarkness: PrintDarkness = .normal
+        printDarkness: PrintDarkness = .normal,
+        appLanguage: AppLanguage = .english
     ) {
         self.paperWidth = paperWidth
         self.autoCut = autoCut
@@ -210,6 +228,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         self.codePage = codePage
         self.printDensityHint = printDensityHint
         self.printDarkness = printDarkness
+        self.appLanguage = appLanguage
     }
 
     public init(from decoder: Decoder) throws {
@@ -225,6 +244,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         self.codePage = try container.decode(ESCPOSCodePage.self, forKey: .codePage)
         self.printDensityHint = try container.decode(Int.self, forKey: .printDensityHint)
         self.printDarkness = try container.decodeIfPresent(PrintDarkness.self, forKey: .printDarkness) ?? .normal
+        self.appLanguage = try container.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .english
     }
 
     public static let `default` = PrinterSettings()

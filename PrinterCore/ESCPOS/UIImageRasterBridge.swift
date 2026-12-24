@@ -202,8 +202,18 @@ public enum UIImageRasterBridge {
 
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedDate = dateText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effectiveDate: String
+        if trimmedDate.isEmpty {
+            let formatter = DateFormatter()
+            formatter.locale = Locale.current
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .none
+            effectiveDate = formatter.string(from: Date())
+        } else {
+            effectiveDate = trimmedDate
+        }
         let headerHeight: CGFloat = trimmedTitle.isEmpty ? 0.0 : (54.0 * unit).rounded()
-        let footerHeight: CGFloat = trimmedDate.isEmpty ? 0.0 : (48.0 * unit).rounded()
+        let footerHeight: CGFloat = effectiveDate.isEmpty ? 0.0 : (48.0 * unit).rounded()
 
         let framesTotalHeight =
             CGFloat(activeImages.count) * frameHeight
@@ -294,18 +304,31 @@ public enum UIImageRasterBridge {
 
             var cursorY = topMargin
             if !trimmedTitle.isEmpty {
-                let titleFont = UIFont.systemFont(ofSize: max(18.0, (30.0 * unit).rounded()), weight: .heavy)
+                let maxTitleWidth = max(1.0, frameInnerWidth - (12.0 * unit))
+                let maxTitleHeight = max(1.0, headerHeight - (8.0 * unit))
+                let titleFont = fittedMonospacedFont(
+                    for: trimmedTitle,
+                    maxWidth: maxTitleWidth,
+                    preferredSize: max(18.0, (28.0 * unit).rounded()),
+                    minSize: max(12.0, (14.0 * unit).rounded()),
+                    weight: .bold,
+                    kern: 1.5 * unit
+                )
                 let titleAttrs: [NSAttributedString.Key: Any] = [
                     .font: titleFont,
                     .foregroundColor: UIColor.black,
-                    .kern: 2.0 * unit,
+                    .kern: 1.5 * unit,
                     .paragraphStyle: centerStyle
                 ]
+                let measuredHeight = min(
+                    maxTitleHeight,
+                    (trimmedTitle as NSString).size(withAttributes: titleAttrs).height
+                )
                 let titleRect = CGRect(
                     x: sideBandWidth + (6.0 * unit),
-                    y: cursorY + (4.0 * unit),
-                    width: max(1.0, frameInnerWidth - (12.0 * unit)),
-                    height: headerHeight - (8.0 * unit)
+                    y: cursorY + (headerHeight - measuredHeight) / 2.0,
+                    width: maxTitleWidth,
+                    height: measuredHeight
                 )
                 (trimmedTitle as NSString).draw(in: titleRect, withAttributes: titleAttrs)
                 cursorY += headerHeight
@@ -346,21 +369,34 @@ public enum UIImageRasterBridge {
                 }
             }
 
-            if !trimmedDate.isEmpty {
-                let dateFont = UIFont.monospacedSystemFont(ofSize: max(14.0, (20.0 * unit).rounded()), weight: .semibold)
+            if !effectiveDate.isEmpty {
+                let maxDateWidth = max(1.0, frameInnerWidth - (12.0 * unit))
+                let maxDateHeight = max(1.0, footerHeight - (10.0 * unit))
+                let dateFont = fittedMonospacedFont(
+                    for: effectiveDate,
+                    maxWidth: maxDateWidth,
+                    preferredSize: max(14.0, (20.0 * unit).rounded()),
+                    minSize: max(10.0, (12.0 * unit).rounded()),
+                    weight: .semibold,
+                    kern: 1.0 * unit
+                )
                 let dateAttrs: [NSAttributedString.Key: Any] = [
                     .font: dateFont,
                     .foregroundColor: UIColor.black,
-                    .kern: 1.5 * unit,
+                    .kern: 1.0 * unit,
                     .paragraphStyle: centerStyle
                 ]
+                let measuredHeight = min(
+                    maxDateHeight,
+                    (effectiveDate as NSString).size(withAttributes: dateAttrs).height
+                )
                 let dateRect = CGRect(
                     x: sideBandWidth + (6.0 * unit),
-                    y: cursorY + (14.0 * unit),
-                    width: max(1.0, frameInnerWidth - (12.0 * unit)),
-                    height: footerHeight - (10.0 * unit)
+                    y: cursorY + (footerHeight - measuredHeight) / 2.0 + (2.0 * unit),
+                    width: maxDateWidth,
+                    height: measuredHeight
                 )
-                (trimmedDate as NSString).draw(in: dateRect, withAttributes: dateAttrs)
+                (effectiveDate as NSString).draw(in: dateRect, withAttributes: dateAttrs)
             }
 
             return true
@@ -372,6 +408,31 @@ public enum UIImageRasterBridge {
 
         let grayscale = DitheringEngine.fromRGBA(width: stripWidth, height: stripHeight, rgba: rgba)
         return DitheringEngine.dither(grayscale, algorithm: algorithm, options: options)
+    }
+
+    /// Selects the largest monospaced system font in `minSize...preferredSize` that fits `maxWidth`.
+    /// Preserves full Unicode (Latin, German umlauts, and Russian Cyrillic via CoreText font fallback).
+    private static func fittedMonospacedFont(
+        for text: String,
+        maxWidth: CGFloat,
+        preferredSize: CGFloat,
+        minSize: CGFloat,
+        weight: UIFont.Weight,
+        kern: CGFloat
+    ) -> UIFont {
+        var size = preferredSize
+        while size > minSize {
+            let candidate = UIFont.monospacedSystemFont(ofSize: size, weight: weight)
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: candidate,
+                .kern: kern
+            ]
+            if (text as NSString).size(withAttributes: attrs).width <= maxWidth {
+                return candidate
+            }
+            size -= 1.0
+        }
+        return UIFont.monospacedSystemFont(ofSize: minSize, weight: weight)
     }
 
     /// Renders a SwiftUI view at exact thermal dot width (`1:1` scale) in light mode on white.

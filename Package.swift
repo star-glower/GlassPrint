@@ -37,6 +37,10 @@ let package = Package(
                 "ESCPOS/ThermalPuzzleEngine.swift",
                 "ESCPOS/ThermalCalendarEngine.swift",
                 "ESCPOS/ThermalBannerEngine.swift",
+                "Localization/L10n.swift",
+                "Localization/StringsEN.swift",
+                "Localization/StringsDE.swift",
+                "Localization/StringsRU.swift",
                 "Transport/PrinterModels.swift",
                 "Transport/PrinterTransportProtocol.swift",
                 "Transport/MockPrinterTransport.swift"

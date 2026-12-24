@@ -34,14 +34,53 @@ public enum PrinterHealthBadge: String, Codable, CaseIterable, Sendable, Identif
     public var id: String { rawValue }
 
     public var displayTitle: String {
+        displayTitle(for: .english)
+    }
+
+    public func displayTitle(for language: AppLanguage) -> String {
         switch self {
-        case .online: "Online"
-        case .paperNearEnd: "Paper Low"
-        case .paperOut: "Paper Out"
-        case .coverOpen: "Cover Open"
-        case .error: "Error"
-        case .offline: "Offline"
-        case .disconnected: "Disconnected"
+        case .online:
+            switch language {
+            case .english: "Online"
+            case .german: "Online"
+            case .russian: "В сети"
+            }
+        case .paperNearEnd:
+            switch language {
+            case .english: "Paper Low"
+            case .german: "Wenig Papier"
+            case .russian: "Мало бумаги"
+            }
+        case .paperOut:
+            switch language {
+            case .english: "Paper Out"
+            case .german: "Kein Papier"
+            case .russian: "Нет бумаги"
+            }
+        case .coverOpen:
+            switch language {
+            case .english: "Cover Open"
+            case .german: "Deckel offen"
+            case .russian: "Крышка открыта"
+            }
+        case .error:
+            switch language {
+            case .english: "Error"
+            case .german: "Fehler"
+            case .russian: "Ошибка"
+            }
+        case .offline:
+            switch language {
+            case .english: "Offline"
+            case .german: "Offline"
+            case .russian: "Не в сети"
+            }
+        case .disconnected:
+            switch language {
+            case .english: "Disconnected"
+            case .german: "Getrennt"
+            case .russian: "Отключено"
+            }
         }
     }
 
@@ -107,6 +146,22 @@ public struct PrinterHealthStatus: Sendable, Equatable, Codable {
         self.timestamp = timestamp
         self.badge = badge
         self.summaryMessage = summaryMessage
+    }
+
+    public func summaryMessage(for language: AppLanguage) -> String {
+        ESCPOSStatusParser.buildSummaryMessage(
+            badge: badge,
+            isCoverOpen: isCoverOpen,
+            isPaperOut: isPaperOut,
+            isStoppedForPaperEnd: isStoppedForPaperEnd,
+            hasCutterError: hasCutterError,
+            hasUnrecoverableError: hasUnrecoverableError,
+            hasAutoRecoverableError: hasAutoRecoverableError,
+            isErrorFlagSet: isErrorFlagSet,
+            isPaperNearEnd: isPaperNearEnd,
+            isFeedButtonPressed: isFeedButtonPressed,
+            language: language
+        )
     }
 
     public static let disconnected = PrinterHealthStatus(
@@ -272,7 +327,7 @@ public enum ESCPOSStatusParser {
         )
     }
 
-    private static func buildSummaryMessage(
+    fileprivate static func buildSummaryMessage(
         badge: PrinterHealthBadge,
         isCoverOpen: Bool,
         isPaperOut: Bool,
@@ -282,32 +337,73 @@ public enum ESCPOSStatusParser {
         hasAutoRecoverableError: Bool,
         isErrorFlagSet: Bool,
         isPaperNearEnd: Bool,
-        isFeedButtonPressed: Bool
+        isFeedButtonPressed: Bool,
+        language: AppLanguage = .english
     ) -> String {
         var issues: [String] = []
         if isCoverOpen {
-            issues.append("Roll cover is open")
+            issues.append(L10n.pick(
+                en: "Roll cover is open",
+                de: "Papierdeckel ist offen",
+                ru: "Крышка отсека бумаги открыта",
+                language: language
+            ))
         }
         if isPaperOut || isStoppedForPaperEnd {
-            issues.append("Paper roll is empty")
+            issues.append(L10n.pick(
+                en: "Paper roll is empty",
+                de: "Papierrolle ist leer",
+                ru: "Рулон бумаги закончился",
+                language: language
+            ))
         }
         if hasCutterError {
-            issues.append("Auto-cutter error")
+            issues.append(L10n.pick(
+                en: "Auto-cutter error",
+                de: "Fehler am Papierschneider",
+                ru: "Ошибка автоотрезчика",
+                language: language
+            ))
         }
         if hasUnrecoverableError {
-            issues.append("Unrecoverable hardware error")
+            issues.append(L10n.pick(
+                en: "Unrecoverable hardware error",
+                de: "Schwerwiegender Hardwarefehler",
+                ru: "Неустранимая аппаратная ошибка",
+                language: language
+            ))
         }
         if hasAutoRecoverableError {
-            issues.append("Auto-recoverable printer error")
+            issues.append(L10n.pick(
+                en: "Auto-recoverable printer error",
+                de: "Automatisch behebbarer Druckerfehler",
+                ru: "Автоматически устранимая ошибка принтера",
+                language: language
+            ))
         }
         if isErrorFlagSet && !hasCutterError && !hasUnrecoverableError && !hasAutoRecoverableError {
-            issues.append("Printer error reported")
+            issues.append(L10n.pick(
+                en: "Printer error reported",
+                de: "Druckerfehler gemeldet",
+                ru: "Зафиксирована ошибка принтера",
+                language: language
+            ))
         }
         if isPaperNearEnd {
-            issues.append("Paper is running low")
+            issues.append(L10n.pick(
+                en: "Paper is running low",
+                de: "Papier geht zur Neige",
+                ru: "Бумага скоро закончится",
+                language: language
+            ))
         }
         if isFeedButtonPressed {
-            issues.append("Feed button is pressed")
+            issues.append(L10n.pick(
+                en: "Feed button is pressed",
+                de: "Vorschubtaste wird gedrückt",
+                ru: "Нажата кнопка подачи бумаги",
+                language: language
+            ))
         }
 
         if !issues.isEmpty {
@@ -316,19 +412,54 @@ public enum ESCPOSStatusParser {
 
         switch badge {
         case .online:
-            return "Ready to print."
+            return L10n.pick(
+                en: "Ready to print.",
+                de: "Druckbereit.",
+                ru: "Готов к печати.",
+                language: language
+            )
         case .offline:
-            return "Printer is offline."
+            return L10n.pick(
+                en: "Printer is offline.",
+                de: "Drucker ist offline.",
+                ru: "Принтер не в сети.",
+                language: language
+            )
         case .disconnected:
-            return "Printer is disconnected."
+            return L10n.pick(
+                en: "Printer is disconnected.",
+                de: "Drucker ist getrennt.",
+                ru: "Принтер отключён.",
+                language: language
+            )
         case .coverOpen:
-            return "Roll cover is open."
+            return L10n.pick(
+                en: "Roll cover is open.",
+                de: "Papierdeckel ist offen.",
+                ru: "Крышка отсека бумаги открыта.",
+                language: language
+            )
         case .paperOut:
-            return "Paper roll is empty."
+            return L10n.pick(
+                en: "Paper roll is empty.",
+                de: "Papierrolle ist leer.",
+                ru: "Рулон бумаги закончился.",
+                language: language
+            )
         case .paperNearEnd:
-            return "Paper is running low."
+            return L10n.pick(
+                en: "Paper is running low.",
+                de: "Papier geht zur Neige.",
+                ru: "Бумага скоро закончится.",
+                language: language
+            )
         case .error:
-            return "Printer error reported."
+            return L10n.pick(
+                en: "Printer error reported.",
+                de: "Druckerfehler gemeldet.",
+                ru: "Зафиксирована ошибка принтера.",
+                language: language
+            )
         }
     }
 }

@@ -13,6 +13,23 @@ public enum BannerOrientation: String, CaseIterable, Identifiable, Codable, Send
         case .stacked: return "Stacked"
         }
     }
+
+    public func displayName(for language: AppLanguage) -> String {
+        switch language {
+        case .english:
+            return displayName
+        case .german:
+            switch self {
+            case .sideways: return "Quer"
+            case .stacked: return "Gestapelt"
+            }
+        case .russian:
+            switch self {
+            case .sideways: return "Вдоль ленты"
+            case .stacked: return "Столбцом"
+            }
+        }
+    }
 }
 
 /// Decorative border pattern rendered on thermal banners.
@@ -32,6 +49,29 @@ public enum BannerDecoration: String, CaseIterable, Identifiable, Codable, Senda
         case .stripes: return "Stripes"
         case .checkered: return "Checkered"
         case .arrows: return "Arrows"
+        }
+    }
+
+    public func displayName(for language: AppLanguage) -> String {
+        switch language {
+        case .english:
+            return displayName
+        case .german:
+            switch self {
+            case .clean: return "Schlicht"
+            case .stars: return "Sterne"
+            case .stripes: return "Streifen"
+            case .checkered: return "Kariert"
+            case .arrows: return "Pfeile"
+            }
+        case .russian:
+            switch self {
+            case .clean: return "Чистый"
+            case .stars: return "Звёзды"
+            case .stripes: return "Полосы"
+            case .checkered: return "Шахматы"
+            case .arrows: return "Стрелки"
+            }
         }
     }
 }
@@ -56,6 +96,26 @@ public struct BannerDocument: Equatable, Codable, Sendable {
         self.orientation = orientation
         self.decoration = decoration
         self.invertColors = invertColors
+    }
+
+    public static func defaultDocument(for language: AppLanguage) -> BannerDocument {
+        switch language {
+        case .english:
+            return BannerDocument(
+                text: "GLASSPRINT",
+                subtitle: "TM-m30 THERMAL BANNER"
+            )
+        case .german:
+            return BannerDocument(
+                text: "WILLKOMMEN",
+                subtitle: "TM-m30 THERMO-BANNER"
+            )
+        case .russian:
+            return BannerDocument(
+                text: "ДОБРО ПОЖАЛОВАТЬ",
+                subtitle: "БАННЕР TM-m30"
+            )
+        }
     }
 }
 
@@ -352,7 +412,7 @@ public enum ThermalBannerEngine {
             .replacingOccurrences(of: "\r", with: " ")
             .replacingOccurrences(of: "\n", with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return foldTypography(collapsed).uppercased()
+        return uppercasePreservingSharpS(foldTypography(collapsed))
     }
 
     private static func normalizeStackedText(_ raw: String) -> String {
@@ -360,7 +420,21 @@ public enum ThermalBannerEngine {
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return foldTypography(normalized).uppercased()
+        return uppercasePreservingSharpS(foldTypography(normalized))
+    }
+
+    private static func uppercasePreservingSharpS(_ input: String) -> String {
+        let precomposed = input.precomposedStringWithCanonicalMapping
+        var result = String()
+        result.reserveCapacity(precomposed.count)
+        for char in precomposed {
+            if char == "ß" || char == "\u{1E9E}" {
+                result.append("ß")
+            } else {
+                result.append(contentsOf: String(char).uppercased())
+            }
+        }
+        return result
     }
 
     private static func foldTypography(_ input: String) -> String {
@@ -649,7 +723,48 @@ public enum ThermalBannerEngine {
         "<": [0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02],
         ">": [0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08],
         "[": [0x0E, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0E],
-        "]": [0x0E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0E]
+        "]": [0x0E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0E],
+
+        // German Umlauts & Sharp S
+        "Ä": [0x0A, 0x00, 0x0E, 0x11, 0x1F, 0x11, 0x11],
+        "Ö": [0x0A, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E],
+        "Ü": [0x0A, 0x00, 0x11, 0x11, 0x11, 0x11, 0x0E],
+        "ß": [0x0E, 0x11, 0x12, 0x14, 0x12, 0x11, 0x16],
+
+        // Russian Cyrillic Uppercase (А-Я + Ё)
+        "А": [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+        "Б": [0x1F, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x1E],
+        "В": [0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E],
+        "Г": [0x1F, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10],
+        "Д": [0x0E, 0x0A, 0x0A, 0x0A, 0x0A, 0x1F, 0x11],
+        "Е": [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F],
+        "Ё": [0x0A, 0x00, 0x1F, 0x10, 0x1E, 0x10, 0x1F],
+        "Ж": [0x15, 0x15, 0x0E, 0x04, 0x0E, 0x15, 0x15],
+        "З": [0x0E, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0E],
+        "И": [0x11, 0x11, 0x13, 0x15, 0x19, 0x11, 0x11],
+        "Й": [0x0A, 0x04, 0x11, 0x13, 0x15, 0x19, 0x11],
+        "К": [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
+        "Л": [0x07, 0x09, 0x09, 0x09, 0x09, 0x09, 0x11],
+        "М": [0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11],
+        "Н": [0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+        "О": [0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+        "П": [0x1F, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11],
+        "Р": [0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10],
+        "С": [0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E],
+        "Т": [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+        "У": [0x11, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
+        "Ф": [0x04, 0x0E, 0x15, 0x15, 0x15, 0x0E, 0x04],
+        "Х": [0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11],
+        "Ц": [0x12, 0x12, 0x12, 0x12, 0x12, 0x1F, 0x01],
+        "Ч": [0x11, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x01],
+        "Ш": [0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x1F],
+        "Щ": [0x15, 0x15, 0x15, 0x15, 0x15, 0x1F, 0x01],
+        "Ъ": [0x18, 0x08, 0x08, 0x0E, 0x09, 0x09, 0x0E],
+        "Ы": [0x11, 0x11, 0x11, 0x1D, 0x15, 0x15, 0x1D],
+        "Ь": [0x10, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x1E],
+        "Э": [0x0E, 0x11, 0x01, 0x07, 0x01, 0x11, 0x0E],
+        "Ю": [0x12, 0x15, 0x15, 0x1D, 0x15, 0x15, 0x12],
+        "Я": [0x0F, 0x11, 0x11, 0x0F, 0x05, 0x09, 0x11]
     ]
 }
 

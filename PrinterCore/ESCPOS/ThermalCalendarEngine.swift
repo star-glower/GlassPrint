@@ -10,11 +10,19 @@ public enum CalendarFunKind: String, CaseIterable, Identifiable, Codable, Sendab
     public var id: String { rawValue }
 
     public var displayName: String {
+        displayName(for: .english)
+    }
+
+    public func displayName(for language: AppLanguage) -> String {
         switch self {
-        case .monthCalendar: "Month Calendar"
-        case .weeklyPlanner: "Weekly Planner"
-        case .billSplitter: "Bill Splitter"
-        case .fortuneSlip: "Fortune Slip"
+        case .monthCalendar:
+            L10n.pick(en: "Month Calendar", de: "Monatskalender", ru: "Календарь", language: language)
+        case .weeklyPlanner:
+            L10n.pick(en: "Weekly Planner", de: "Wochenplaner", ru: "План недели", language: language)
+        case .billSplitter:
+            L10n.pick(en: "Bill Splitter", de: "Rechnung teilen", ru: "Разделить счёт", language: language)
+        case .fortuneSlip:
+            L10n.pick(en: "Fortune Slip", de: "Glückskeks", ru: "Предсказание", language: language)
         }
     }
 
@@ -52,6 +60,32 @@ public struct BillSplitInput: Equatable, Codable, Sendable {
         self.pickedPayerName = pickedPayerName
         self.participantNames = participantNames
     }
+
+    /// Returns a culturally natural sample bill-split configuration for `language`.
+    public static func defaultInput(for language: AppLanguage) -> BillSplitInput {
+        switch language {
+        case .english:
+            BillSplitInput()
+        case .german:
+            BillSplitInput(
+                title: "Abendessen",
+                subtotal: 84.50,
+                tipPercent: 10.0,
+                peopleCount: 4,
+                pickedPayerName: "",
+                participantNames: ["Lukas", "Mia", "Jonas", "Lena"]
+            )
+        case .russian:
+            BillSplitInput(
+                title: "Счёт за ужин",
+                subtotal: 3200.0,
+                tipPercent: 10.0,
+                peopleCount: 4,
+                pickedPayerName: "",
+                participantNames: ["Аня", "Максим", "Оля", "Дима"]
+            )
+        }
+    }
 }
 
 /// Calculated totals for a bill split.
@@ -85,17 +119,19 @@ public struct FortuneSlip: Equatable, Sendable {
 }
 
 /// Pure Foundation generator for monospace calendars, weekly planners,
-/// bill-split receipts, and deterministic fortune slips.
+/// bill-split receipts, and deterministic fortune slips in English, German, and Russian.
 public enum ThermalCalendarEngine {
     // MARK: - Text Line Generators
 
     /// Builds monospace calendar lines strictly fitting `paperWidth.charactersPerLineFontA`
     /// (35 columns on 58mm, 48 columns on 80mm). Uses the proleptic Gregorian calendar.
+    /// Weeks start on Sunday for English and on Monday for German and Russian.
     public static func calendarLines(
         year: Int,
         month: Int,
         highlightDay: Int?,
-        paperWidth: PaperWidth
+        paperWidth: PaperWidth,
+        language: AppLanguage = .english
     ) -> [String] {
         let maxCols = paperWidth.charactersPerLineFontA
         let clampedYear = max(1, min(9999, year))
@@ -112,12 +148,21 @@ public enum ThermalCalendarEngine {
             let firstDay = calendar.date(from: components),
             let dayRange = calendar.range(of: .day, in: .month, for: firstDay)
         else {
-            return [centerLine("INVALID DATE", width: maxCols)]
+            let invalid = L10n.pick(
+                en: "INVALID DATE",
+                de: "UNGÜLTIGES DATUM",
+                ru: "НЕВЕРНАЯ ДАТА",
+                language: language
+            )
+            return [centerLine(invalid, width: maxCols)]
         }
 
         let daysInMonth = dayRange.count
-        let firstWeekdayOffset = calendar.component(.weekday, from: firstDay) - 1 // 0 = Sun ... 6 = Sat
-        let monthTitle = "\(monthNames[clampedMonth - 1]) \(clampedYear)"
+        let weekday = calendar.component(.weekday, from: firstDay) // 1 = Sun ... 7 = Sat
+        let startsOnMonday = (language != .english)
+        let firstWeekdayOffset = startsOnMonday ? ((weekday + 5) % 7) : (weekday - 1)
+
+        let monthTitle = "\(monthNames(for: language)[clampedMonth - 1]) \(clampedYear)"
         let validHighlight: Int?
         if let highlightDay, (1...daysInMonth).contains(highlightDay) {
             validHighlight = highlightDay
@@ -135,11 +180,11 @@ public enum ThermalCalendarEngine {
         if maxCols >= 48 {
             leftMargin = "   "
             cellWidth = 6
-            dayHeaders = [" Sun  ", " Mon  ", " Tue  ", " Wed  ", " Thu  ", " Fri  ", " Sat  "]
+            dayHeaders = wideCalendarHeaders(for: language)
         } else {
             leftMargin = ""
             cellWidth = 5
-            dayHeaders = [" Su  ", " Mo  ", " Tu  ", " We  ", " Th  ", " Fr  ", " Sa  "]
+            dayHeaders = compactCalendarHeaders(for: language)
         }
 
         let headerLine = trimTrailingSpaces(leftMargin + dayHeaders.joined())
@@ -167,7 +212,13 @@ public enum ThermalCalendarEngine {
 
         lines.append(TextLayoutEngine.horizontalRule(columns: maxCols, character: "-"))
         if let highlighted = validHighlight {
-            lines.append(clampLine("[\(highlighted)] = Marked Day", maxColumns: maxCols))
+            let legend = L10n.pick(
+                en: "[\(highlighted)] = Marked Day",
+                de: "[\(highlighted)] = Markiert",
+                ru: "[\(highlighted)] = Отмечено",
+                language: language
+            )
+            lines.append(clampLine(legend, maxColumns: maxCols))
         }
 
         return lines
@@ -177,11 +228,12 @@ public enum ThermalCalendarEngine {
     /// `paperWidth.charactersPerLineFontA`.
     public static func weeklyPlannerLines(
         weekTitle: String,
-        paperWidth: PaperWidth
+        paperWidth: PaperWidth,
+        language: AppLanguage = .english
     ) -> [String] {
         let maxCols = paperWidth.charactersPerLineFontA
         let trimmed = weekTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedTitle = trimmed.isEmpty ? "WEEKLY PLANNER" : trimmed
+        let resolvedTitle = trimmed.isEmpty ? defaultWeeklyTitle(for: language) : trimmed
 
         var lines: [String] = []
         let wrappedTitle = TextLayoutEngine.wrap(resolvedTitle, maxColumns: maxCols)
@@ -189,7 +241,7 @@ public enum ThermalCalendarEngine {
             lines.append(centerLine(titleLine, width: maxCols))
         }
         lines.append(TextLayoutEngine.horizontalRule(columns: maxCols, character: "="))
-        lines.append(contentsOf: weeklyPlannerChecklistLines(paperWidth: paperWidth))
+        lines.append(contentsOf: weeklyPlannerChecklistLines(paperWidth: paperWidth, language: language))
         return lines
     }
 
@@ -214,12 +266,16 @@ public enum ThermalCalendarEngine {
         )
     }
 
-    /// Picks a fortune quote deterministically via SplitMix64 along with 6 unique sorted
-    /// lucky numbers in `1...59`.
-    public static func randomFortune(seed: UInt64 = UInt64.random(in: 1...UInt64.max)) -> FortuneSlip {
+    /// Picks a localized fortune quote deterministically via SplitMix64 along with 6 unique
+    /// sorted lucky numbers in `1...59`.
+    public static func randomFortune(
+        seed: UInt64 = UInt64.random(in: 1...UInt64.max),
+        language: AppLanguage = .english
+    ) -> FortuneSlip {
+        let bank = fortuneBank(for: language)
         var rng = SplitMix64(seed: seed)
-        let entryIndex = Int.random(in: 0..<fortuneBank.count, using: &rng)
-        let entry = fortuneBank[entryIndex]
+        let entryIndex = Int.random(in: 0..<bank.count, using: &rng)
+        let entry = bank[entryIndex]
 
         var numbers: Set<Int> = []
         numbers.reserveCapacity(6)
@@ -246,6 +302,7 @@ public enum ThermalCalendarEngine {
         notesPrompt: Bool,
         settings: PrinterSettings
     ) -> Data {
+        let language = settings.appLanguage
         let maxCols = settings.paperWidth.charactersPerLineFontA
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -266,7 +323,8 @@ public enum ThermalCalendarEngine {
                 year: year,
                 month: month,
                 highlightDay: highlightDay,
-                paperWidth: settings.paperWidth
+                paperWidth: settings.paperWidth,
+                language: language
             )
             for row in rows {
                 builder.line(row, wrap: false)
@@ -275,7 +333,10 @@ public enum ThermalCalendarEngine {
             if notesPrompt {
                 builder.feed(lines: 1)
                 builder.bold(true)
-                builder.line("NOTES:", wrap: false)
+                builder.line(
+                    L10n.pick(en: "NOTES:", de: "NOTIZEN:", ru: "ЗАМЕТКИ:", language: language),
+                    wrap: false
+                )
                 builder.bold(false)
                 let blankRule = TextLayoutEngine.horizontalRule(columns: maxCols, character: "_")
                 for _ in 0..<3 {
@@ -293,9 +354,10 @@ public enum ThermalCalendarEngine {
         weekTitle: String,
         settings: PrinterSettings
     ) -> Data {
+        let language = settings.appLanguage
         let maxCols = settings.paperWidth.charactersPerLineFontA
         let trimmedTitle = weekTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedTitle = trimmedTitle.isEmpty ? "WEEKLY PLANNER" : trimmedTitle
+        let resolvedTitle = trimmedTitle.isEmpty ? defaultWeeklyTitle(for: language) : trimmedTitle
 
         return ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
             configureHeader(&builder, settings: settings)
@@ -310,14 +372,17 @@ public enum ThermalCalendarEngine {
             builder.alignment(.left)
             builder.horizontalRule(character: "=")
 
-            let rows = weeklyPlannerChecklistLines(paperWidth: settings.paperWidth)
+            let rows = weeklyPlannerChecklistLines(paperWidth: settings.paperWidth, language: language)
             for row in rows {
                 builder.line(row, wrap: false)
             }
 
             builder.feed(lines: 1)
             builder.bold(true)
-            builder.line("WEEK GOAL:", wrap: false)
+            builder.line(
+                L10n.pick(en: "WEEK GOAL:", de: "WOCHENZIEL:", ru: "ЦЕЛЬ НЕДЕЛИ:", language: language),
+                wrap: false
+            )
             builder.bold(false)
             let blankRule = TextLayoutEngine.horizontalRule(columns: maxCols, character: "_")
             builder.feed(lines: 1)
@@ -325,7 +390,14 @@ public enum ThermalCalendarEngine {
             builder.feed(lines: 1)
             builder.alignment(.center)
             builder.font(.fontB)
-            builder.line("One small win each day.")
+            builder.line(
+                L10n.pick(
+                    en: "One small win each day.",
+                    de: "Ein kleiner Erfolg jeden Tag.",
+                    ru: "По маленькой победе каждый день.",
+                    language: language
+                )
+            )
             builder.font(.fontA)
 
             finalize(&builder, settings: settings)
@@ -338,15 +410,26 @@ public enum ThermalCalendarEngine {
         settings: PrinterSettings,
         now: Date = Date()
     ) -> Data {
+        let language = settings.appLanguage
         let breakdown = computeBillSplit(input)
         let safeTipPercent = input.tipPercent.isFinite ? max(0, input.tipPercent) : 0
         let safePeople = max(1, input.peopleCount)
         let trimmedTitle = input.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedTitle = trimmedTitle.isEmpty ? "BILL SPLIT" : trimmedTitle
+        let resolvedTitle = trimmedTitle.isEmpty
+            ? L10n.pick(en: "BILL SPLIT", de: "RECHNUNG TEILEN", ru: "РАЗДЕЛИТЬ СЧЁТ", language: language)
+            : trimmedTitle
         let cleanParticipants = input.participantNames
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         let trimmedPayer = input.pickedPayerName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let upperPayer = trimmedPayer.uppercased(with: Locale(identifier: language.localeIdentifier))
+
+        let tipLabel = L10n.pick(
+            en: "Tip (\(formatPercent(safeTipPercent))%)",
+            de: "Trinkgeld (\(formatPercent(safeTipPercent))%)",
+            ru: "Чаевые (\(formatPercent(safeTipPercent))%)",
+            language: language
+        )
 
         return ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
             configureHeader(&builder, settings: settings)
@@ -364,21 +447,38 @@ public enum ThermalCalendarEngine {
             builder.alignment(.left)
             builder.horizontalRule(character: "=")
 
-            builder.columns(left: "Subtotal", right: formatCurrency(breakdown.subtotal))
-            builder.columns(left: "Tip (\(formatPercent(safeTipPercent))%)", right: formatCurrency(breakdown.tipAmount))
+            builder.columns(
+                left: L10n.pick(en: "Subtotal", de: "Zwischensumme", ru: "Подытог", language: language),
+                right: formatCurrency(breakdown.subtotal, language: language)
+            )
+            builder.columns(
+                left: tipLabel,
+                right: formatCurrency(breakdown.tipAmount, language: language)
+            )
             builder.horizontalRule(character: "-")
             builder.bold(true)
-            builder.columns(left: "TOTAL", right: formatCurrency(breakdown.total))
+            builder.columns(
+                left: L10n.pick(en: "TOTAL", de: "GESAMT", ru: "ИТОГО", language: language),
+                right: formatCurrency(breakdown.total, language: language)
+            )
             builder.bold(false)
-            builder.columns(left: "People", right: "\(safePeople)")
+            builder.columns(
+                left: L10n.pick(en: "People", de: "Personen", ru: "Человек", language: language),
+                right: "\(safePeople)"
+            )
             builder.bold(true)
-            builder.columns(left: "EACH PAYS", right: formatCurrency(breakdown.perPerson))
+            builder.columns(
+                left: L10n.pick(en: "EACH PAYS", de: "PRO PERSON", ru: "С КАЖДОГО", language: language),
+                right: formatCurrency(breakdown.perPerson, language: language)
+            )
             builder.bold(false)
 
             builder.horizontalRule(character: "=")
 
             if !cleanParticipants.isEmpty {
-                builder.line("SPLIT BETWEEN:")
+                builder.line(
+                    L10n.pick(en: "SPLIT BETWEEN:", de: "AUFGETEILT AUF:", ru: "УЧАСТНИКИ:", language: language)
+                )
                 builder.line(cleanParticipants.joined(separator: ", "))
             }
 
@@ -386,9 +486,11 @@ public enum ThermalCalendarEngine {
                 builder.horizontalRule(character: "-")
                 builder.alignment(.center)
                 builder.bold(true)
-                builder.line("PAYER PICKED")
+                builder.line(
+                    L10n.pick(en: "PAYER PICKED", de: "ES ZAHLT", ru: "ПЛАТИТ", language: language)
+                )
                 builder.inverse(true)
-                builder.line(" \(trimmedPayer.uppercased()) ")
+                builder.line(" \(upperPayer) ")
                 builder.inverse(false)
                 builder.bold(false)
             }
@@ -396,7 +498,14 @@ public enum ThermalCalendarEngine {
             builder.feed(lines: 1)
             builder.alignment(.center)
             builder.font(.fontB)
-            builder.line("Split fairly. Tip kindly.")
+            builder.line(
+                L10n.pick(
+                    en: "Split fairly. Tip kindly.",
+                    de: "Fair teilen, freundlich bleiben.",
+                    ru: "Делим честно, оставляем с улыбкой.",
+                    language: language
+                )
+            )
             builder.font(.fontA)
 
             finalize(&builder, settings: settings)
@@ -409,6 +518,7 @@ public enum ThermalCalendarEngine {
         settings: PrinterSettings,
         now: Date = Date()
     ) -> Data {
+        let language = settings.appLanguage
         let maxCols = settings.paperWidth.charactersPerLineFontA
         let quoteText = fortune.quote.trimmingCharacters(in: .whitespacesAndNewlines)
         let authorText = fortune.author.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -424,7 +534,9 @@ public enum ThermalCalendarEngine {
             builder.line(starBanner(columns: maxCols), wrap: false)
             builder.bold(true)
             builder.textSize(width: .x1, height: .x2)
-            builder.line("FORTUNE SLIP")
+            builder.line(
+                L10n.pick(en: "FORTUNE SLIP", de: "GLÜCKSZETTEL", ru: "ПРЕДСКАЗАНИЕ", language: language)
+            )
             builder.textSize(width: .x1, height: .x1)
             builder.bold(false)
             builder.line(starBanner(columns: maxCols), wrap: false)
@@ -445,13 +557,23 @@ public enum ThermalCalendarEngine {
             builder.alignment(.left)
             builder.horizontalRule(character: "-")
             if !moodText.isEmpty {
-                builder.columns(left: "Mood", right: moodText)
+                builder.columns(
+                    left: L10n.pick(en: "Mood", de: "Stimmung", ru: "Настрой", language: language),
+                    right: moodText
+                )
             }
 
             if !fortune.luckyNumbers.isEmpty {
                 builder.alignment(.center)
                 builder.font(.fontB)
-                builder.line("LUCKY NUMBERS")
+                builder.line(
+                    L10n.pick(
+                        en: "LUCKY NUMBERS",
+                        de: "GLÜCKSZAHLEN",
+                        ru: "СЧАСТЛИВЫЕ ЧИСЛА",
+                        language: language
+                    )
+                )
                 builder.font(.fontA)
                 builder.bold(true)
                 builder.line(numbersText)
@@ -463,14 +585,21 @@ public enum ThermalCalendarEngine {
             builder.alignment(.center)
             builder.font(.fontB)
             builder.line(formatTimestamp(now))
-            builder.line("Tear, fold, keep in pocket.")
+            builder.line(
+                L10n.pick(
+                    en: "Tear, fold, keep in pocket.",
+                    de: "Abreißen, falten, einstecken.",
+                    ru: "Оторви, сложи, сохрани.",
+                    language: language
+                )
+            )
             builder.font(.fontA)
 
             finalize(&builder, settings: settings)
         }
     }
 
-    // MARK: - Private Layout & Formatting Helpers
+    // MARK: - Private Localized Labels
 
     private static let posixLocale = Locale(identifier: "en_US_POSIX")
 
@@ -481,25 +610,86 @@ public enum ThermalCalendarEngine {
         return calendar
     }()
 
-    private static let monthNames = [
+    private static let monthNamesEN = [
         "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
         "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
     ]
 
-    private static let weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    private static let monthNamesDE = [
+        "JANUAR", "FEBRUAR", "MÄRZ", "APRIL", "MAI", "JUNI",
+        "JULI", "AUGUST", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DEZEMBER"
+    ]
 
-    private static func weeklyPlannerChecklistLines(paperWidth: PaperWidth) -> [String] {
+    private static let monthNamesRU = [
+        "ЯНВАРЬ", "ФЕВРАЛЬ", "МАРТ", "АПРЕЛЬ", "МАЙ", "ИЮНЬ",
+        "ИЮЛЬ", "АВГУСТ", "СЕНТЯБРЬ", "ОКТЯБРЬ", "НОЯБРЬ", "ДЕКАБРЬ"
+    ]
+
+    private static func monthNames(for language: AppLanguage) -> [String] {
+        switch language {
+        case .english: monthNamesEN
+        case .german: monthNamesDE
+        case .russian: monthNamesRU
+        }
+    }
+
+    private static func wideCalendarHeaders(for language: AppLanguage) -> [String] {
+        switch language {
+        case .english:
+            [" Sun  ", " Mon  ", " Tue  ", " Wed  ", " Thu  ", " Fri  ", " Sat  "]
+        case .german:
+            ["  Mo  ", "  Di  ", "  Mi  ", "  Do  ", "  Fr  ", "  Sa  ", "  So  "]
+        case .russian:
+            ["  Пн  ", "  Вт  ", "  Ср  ", "  Чт  ", "  Пт  ", "  Сб  ", "  Вс  "]
+        }
+    }
+
+    private static func compactCalendarHeaders(for language: AppLanguage) -> [String] {
+        switch language {
+        case .english:
+            [" Su  ", " Mo  ", " Tu  ", " We  ", " Th  ", " Fr  ", " Sa  "]
+        case .german:
+            [" Mo  ", " Di  ", " Mi  ", " Do  ", " Fr  ", " Sa  ", " So  "]
+        case .russian:
+            [" Пн  ", " Вт  ", " Ср  ", " Чт  ", " Пт  ", " Сб  ", " Вс  "]
+        }
+    }
+
+    private static func defaultWeeklyTitle(for language: AppLanguage) -> String {
+        L10n.pick(en: "WEEKLY PLANNER", de: "WOCHENPLANER", ru: "ПЛАН НЕДЕЛИ", language: language)
+    }
+
+    private static func weeklyLabels(for language: AppLanguage) -> [String] {
+        switch language {
+        case .english:
+            ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        case .german:
+            ["MO", "DI", "MI", "DO", "FR", "SA", "SO"]
+        case .russian:
+            ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"]
+        }
+    }
+
+    // MARK: - Private Layout & Formatting Helpers
+
+    private static func weeklyPlannerChecklistLines(
+        paperWidth: PaperWidth,
+        language: AppLanguage
+    ) -> [String] {
         let maxCols = paperWidth.charactersPerLineFontA
-        let lineFillCount = max(1, maxCols - 8)
+        let labels = weeklyLabels(for: language)
+        let prefixWidth = (labels.first?.count ?? 3) + 5 // "<DAY> [ ] "
+        let indent = String(repeating: " ", count: (labels.first?.count ?? 3) + 1)
+        let lineFillCount = max(1, maxCols - prefixWidth)
         let writeLine = String(repeating: "_", count: lineFillCount)
         let divider = TextLayoutEngine.horizontalRule(columns: maxCols, character: "-")
 
         var lines: [String] = []
-        lines.reserveCapacity(weekdayLabels.count * 3 - 1)
-        for (index, day) in weekdayLabels.enumerated() {
+        lines.reserveCapacity(labels.count * 3 - 1)
+        for (index, day) in labels.enumerated() {
             lines.append(clampLine("\(day) [ ] \(writeLine)", maxColumns: maxCols))
-            lines.append(clampLine("    [ ] \(writeLine)", maxColumns: maxCols))
-            if index < weekdayLabels.count - 1 {
+            lines.append(clampLine("\(indent)[ ] \(writeLine)", maxColumns: maxCols))
+            if index < labels.count - 1 {
                 lines.append(divider)
             }
         }
@@ -571,8 +761,17 @@ public enum ThermalCalendarEngine {
         }
     }
 
-    private static func formatCurrency(_ value: Double) -> String {
-        String(format: "$%.2f", locale: posixLocale, value)
+    private static func formatCurrency(_ value: Double, language: AppLanguage) -> String {
+        switch language {
+        case .english:
+            String(format: "$%.2f", locale: posixLocale, value)
+        case .german:
+            String(format: "%.2f", locale: posixLocale, value)
+                .replacingOccurrences(of: ".", with: ",") + " €"
+        case .russian:
+            String(format: "%.2f", locale: posixLocale, value)
+                .replacingOccurrences(of: ".", with: ",") + " руб."
+        }
     }
 
     private static func formatPercent(_ value: Double) -> String {
@@ -616,7 +815,7 @@ public enum ThermalCalendarEngine {
         }
     }
 
-    // MARK: - Curated Fortune Bank (28 Entries)
+    // MARK: - Curated Fortune Banks (28 Entries Each)
 
     private struct FortuneEntry: Sendable {
         let quote: String
@@ -624,7 +823,15 @@ public enum ThermalCalendarEngine {
         let mood: String
     }
 
-    private static let fortuneBank: [FortuneEntry] = [
+    private static func fortuneBank(for language: AppLanguage) -> [FortuneEntry] {
+        switch language {
+        case .english: fortuneBankEN
+        case .german: fortuneBankDE
+        case .russian: fortuneBankRU
+        }
+    }
+
+    private static let fortuneBankEN: [FortuneEntry] = [
         FortuneEntry(quote: "A small paper list beats a loud digital tab every single time.", author: "Receipt Desk", mood: "Focused"),
         FortuneEntry(quote: "Your next clean commit will arrive right after a real break.", author: "GlassPrint Oracle", mood: "Clear"),
         FortuneEntry(quote: "Today rewards whoever starts the awkward task before lunch.", author: "Morning Slip", mood: "Bold"),
@@ -653,5 +860,67 @@ public enum ThermalCalendarEngine {
         FortuneEntry(quote: "Your streak starts with one check box marked honestly.", author: "Habit Press", mood: "Hopeful"),
         FortuneEntry(quote: "Fresh paper forgives yesterday's messy handwriting.", author: "Blank Roll", mood: "Renewed"),
         FortuneEntry(quote: "Trust the calm version of yourself when choosing what comes next.", author: "Still Water", mood: "Serene")
+    ]
+
+    private static let fortuneBankDE: [FortuneEntry] = [
+        FortuneEntry(quote: "Eine kleine Papierliste schlägt jeden lauten Browser-Tab um Längen.", author: "Schreibtisch-Orakel", mood: "Fokussiert"),
+        FortuneEntry(quote: "Dein bester Einfall wartet direkt hinter einer echten Pause.", author: "GlassPrint-Notiz", mood: "Klar"),
+        FortuneEntry(quote: "Wer die unangenehme Aufgabe vor dem Mittag beginnt, gewinnt den Tag.", author: "Morgenzettel", mood: "Mutig"),
+        FortuneEntry(quote: "Gute Ideen reisen schnell; guter Kaffee hilft ihnen beim Landen.", author: "Kaffee-Randnotiz", mood: "Warm"),
+        FortuneEntry(quote: "Etwas, das du längst vergessen hast, löst diese Woche ein Problem.", author: "Archiv-Beleg", mood: "Neugierig"),
+        FortuneEntry(quote: "Hake eine winzige Sache ab und der ganze Nachmittag wird leichter.", author: "Alltags-Alchemie", mood: "Ruhig"),
+        FortuneEntry(quote: "Die Abkürzung, die du gestern ausgelassen hast, spart dir heute Ärger.", author: "Feines Handwerk", mood: "Wach"),
+        FortuneEntry(quote: "Auf eine kurze, ehrliche Nachricht folgt bald ein echtes Kompliment.", author: "Hitze & Papier", mood: "Heiter"),
+        FortuneEntry(quote: "Jage keiner Perfektion nach auf einem Zettel zum Abreißen.", author: "Rollenwächter", mood: "Leicht"),
+        FortuneEntry(quote: "Deine Geduld mit einem langsamen Prozess zahlt sich bis Freitag doppelt aus.", author: "Weiter Horizont", mood: "Gelassen"),
+        FortuneEntry(quote: "Schließe drei Tabs und genieße deine zusätzliche Klarheit.", author: "Analoger Tipp", mood: "Frisch"),
+        FortuneEntry(quote: "Ein gemeinsames Essen macht einen kleinen Umweg zum Höhepunkt der Woche.", author: "Tisch Vier", mood: "Herzlich"),
+        FortuneEntry(quote: "Schreib es auf Papier, dann verlangt dein Kopf keine Miete mehr dafür.", author: "Thermo-Muse", mood: "Erholt"),
+        FortuneEntry(quote: "Kräftige Schrift hilft gegen kleine Zweifel, freundliche Worte gegen große.", author: "Zeilenvorschub", mood: "Gütig"),
+        FortuneEntry(quote: "Schau zweimal in die stille Ecke des Raumes - dort liegt der beste Hinweis.", author: "Randbemerkung", mood: "Aufmerksam"),
+        FortuneEntry(quote: "Eine schnelle Skizze erklärt heute mehr als drei lange Absätze.", author: "Punkteraster", mood: "Kreativ"),
+        FortuneEntry(quote: "Die Antwort steckt schon zweimal gefaltet in deiner Tasche.", author: "Beleg #42", mood: "Glücklich"),
+        FortuneEntry(quote: "Schwung liebt unperfektes Handeln mehr als makelloses Zögern.", author: "Papierschnitt", mood: "Entschlossen"),
+        FortuneEntry(quote: "Sag ja zum Spaziergang; die beste Formulierung wartet draußen.", author: "Nachmittagswind", mood: "Offen"),
+        FortuneEntry(quote: "Ein ordentlicher Tisch ist schön, ein erledigter Zettel ist schöner.", author: "Werkstatt-Regel", mood: "Geerdet"),
+        FortuneEntry(quote: "Halte das Versprechen, das du deinem Zukunfts-Ich um neun gegeben hast.", author: "Tagesanbruch", mood: "Stark"),
+        FortuneEntry(quote: "Jemand in deiner Nähe bemerkt genau das Detail, das du für unsichtbar hieltest.", author: "Kleines Signal", mood: "Dankbar"),
+        FortuneEntry(quote: "Überarbeite den Plan, nicht nur die Worte drum herum.", author: "Blaupause", mood: "Klug"),
+        FortuneEntry(quote: "Heute Abend zählen Resteessen, Lachen und stumme Benachrichtigungen.", author: "Feierabend-Cut", mood: "Gemütlich"),
+        FortuneEntry(quote: "Stell die einfache Frage früh und schenk allen eine Stunde.", author: "Zweiter Entwurf", mood: "Direkt"),
+        FortuneEntry(quote: "Deine Serie beginnt mit einem einzigen ehrlich gesetzten Haken.", author: "Gewohnheitsdruck", mood: "Zuversichtlich"),
+        FortuneEntry(quote: "Frisches Papier verzeiht die schiefe Handschrift von gestern.", author: "Neue Rolle", mood: "Erneuert"),
+        FortuneEntry(quote: "Vertraue der ruhigen Stimme in dir, wenn du den nächsten Schritt wählst.", author: "Stilles Wasser", mood: "Ausgeglichen")
+    ]
+
+    private static let fortuneBankRU: [FortuneEntry] = [
+        FortuneEntry(quote: "Маленький список на бумаге всегда побеждает десять громких вкладок.", author: "Стол заметок", mood: "Собранный"),
+        FortuneEntry(quote: "Самая ясная идея придёт сразу после настоящего перерыва.", author: "Оракул GlassPrint", mood: "Ясный"),
+        FortuneEntry(quote: "Сегодня везёт тому, кто начнёт непростое дело до обеда.", author: "Утренний чек", mood: "Смелый"),
+        FortuneEntry(quote: "Хорошие мысли летят быстро, а хороший кофе помогает им приземлиться.", author: "Кофейные поля", mood: "Тёплый"),
+        FortuneEntry(quote: "То, что ты давно отложил в архив, пригодится на этой неделе.", author: "Архивный лист", mood: "Любопытный"),
+        FortuneEntry(quote: "Вычеркни одну мелочь - и весь вечер сразу станет легче.", author: "Алхимия дня", mood: "Спокойный"),
+        FortuneEntry(quote: "Короткий путь, который ты вчера пропустил, сегодня сберёг тебе нервы.", author: "Тихое ремесло", mood: "Чуткий"),
+        FortuneEntry(quote: "После короткого и честного сообщения тебя ждёт приятный комплимент.", author: "Жар и бумага", mood: "Светлый"),
+        FortuneEntry(quote: "Не гонись за идеалом на листке, который создан для отрыва.", author: "Хранитель ленты", mood: "Лёгкий"),
+        FortuneEntry(quote: "Твоё терпение к медленному делу окупится вдвойне до пятницы.", author: "Дальний берег", mood: "Ровный"),
+        FortuneEntry(quote: "Закрой три лишние вкладки и забери бонусную ясность.", author: "Аналоговый совет", mood: "Свежий"),
+        FortuneEntry(quote: "Совместный ужин превращает случайный поворот в лучшее событие недели.", author: "Столик четыре", mood: "Щедрый"),
+        FortuneEntry(quote: "Запиши мысль на бумаге - и голова перестанет брать за неё плату.", author: "Термо-муза", mood: "Отдохнувший"),
+        FortuneEntry(quote: "Жирный шрифт выручит в мелочах, а доброе слово - в главном.", author: "Перевод строки", mood: "Добрый"),
+        FortuneEntry(quote: "Посмотри внимательнее в тихий угол комнаты: там лучшая подсказка.", author: "Заметки на полях", mood: "Зоркий"),
+        FortuneEntry(quote: "Один быстрый набросок сегодня объяснит больше, чем три абзаца.", author: "Сетка в точку", mood: "Творческий"),
+        FortuneEntry(quote: "Ответ уже лежит у тебя в кармане, аккуратно сложенный вдвое.", author: "Чек #42", mood: "Удачливый"),
+        FortuneEntry(quote: "Движение любит неидеальное действие больше, чем безупречные сомнения.", author: "Линия отрыва", mood: "Решительный"),
+        FortuneEntry(quote: "Согласись на прогулку: лучшая формулировка ждёт на улице.", author: "Дневной ветер", mood: "Открытый"),
+        FortuneEntry(quote: "Чистый стол радует глаз, но готовый список радует сильнее.", author: "Правило цеха", mood: "Уверенный"),
+        FortuneEntry(quote: "Сдержи обещание, которое дал себе в девять утра.", author: "Рассвет", mood: "Твёрдый"),
+        FortuneEntry(quote: "Кто-то рядом заметил именно ту деталь, которую ты считал незаметной.", author: "Тихий сигнал", mood: "Благодарный"),
+        FortuneEntry(quote: "Упрости сам план, а не только слова вокруг него.", author: "Чертёж дня", mood: "Находчивый"),
+        FortuneEntry(quote: "Сегодняшний вечер про вкусный ужин, смех и тихий режим телефона.", author: "Вечерний срез", mood: "Уютный"),
+        FortuneEntry(quote: "Задай простой вопрос пораньше - и подари всем целый свободный час.", author: "Второй черновик", mood: "Прямой"),
+        FortuneEntry(quote: "Твоя серия побед начинается с одной честно отмеченной галочки.", author: "Пресс привычек", mood: "Вдохновлённый"),
+        FortuneEntry(quote: "Свежая лента прощает вчерашний торопливый почерк.", author: "Новый рулон", mood: "Обновлённый"),
+        FortuneEntry(quote: "Доверяй своей спокойной версии, когда выбираешь следующий шаг.", author: "Тихая вода", mood: "Умиротворённый")
     ]
 }

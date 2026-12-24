@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct TemplatesGalleryView: View {
+    @Environment(\.appLanguage) private var lang
     @Binding private var document: ReceiptTemplateDocument
     @State private var isWiFiPasswordVisible = false
     @State private var selectedCategory: String = "All"
@@ -44,7 +45,7 @@ public struct TemplatesGalleryView: View {
 
     private var presetStrip: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Templates")
+            Text(L10n.t(.modeTemplates, lang))
                 .font(.subheadline.weight(.semibold))
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -58,7 +59,7 @@ public struct TemplatesGalleryView: View {
                                 selectedCategory = category
                             }
                         } label: {
-                            Text(category)
+                            Text(localizedCategoryTitle(category))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                                 .padding(.horizontal, 12)
@@ -91,7 +92,7 @@ public struct TemplatesGalleryView: View {
                             HapticEngine.impactLight()
                             editingItemID = nil
                             focusedItemID = nil
-                            document = ReceiptTemplateDocument.preset(kind)
+                            document = ReceiptTemplateDocument.preset(kind, language: lang)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(spacing: 6) {
@@ -106,7 +107,7 @@ public struct TemplatesGalleryView: View {
                                             .font(.caption)
                                             .foregroundStyle(Color.accentColor)
                                     } else {
-                                        Text(kind.category)
+                                        Text(kind.category(for: lang))
                                             .font(.caption2.weight(.medium))
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
@@ -114,11 +115,11 @@ public struct TemplatesGalleryView: View {
                                 }
 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(kind.title)
+                                    Text(kind.title(for: lang))
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
-                                    Text(kind.subtitle)
+                                    Text(kind.subtitle(for: lang))
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
@@ -153,18 +154,24 @@ public struct TemplatesGalleryView: View {
 
     private var headerCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Receipt Header")
+            Text(L10n.pick(en: "Receipt Header", de: "Bon-Kopfzeile", ru: "Заголовок чека", language: lang))
                 .font(.subheadline.weight(.semibold))
 
-            TextField("Title", text: $document.title)
+            TextField(L10n.pick(en: "Title", de: "Titel", ru: "Заголовок", language: lang), text: $document.title)
                 .textFieldStyle(.roundedBorder)
 
-            TextField("Subtitle (optional)", text: $document.subtitle)
-                .textFieldStyle(.roundedBorder)
+            TextField(
+                L10n.pick(en: "Subtitle (optional)", de: "Untertitel (optional)", ru: "Подзаголовок (необязательно)", language: lang),
+                text: $document.subtitle
+            )
+            .textFieldStyle(.roundedBorder)
 
             Toggle(isOn: $document.includeTimestamp) {
-                Label("Include Timestamp", systemImage: "clock")
-                    .font(.subheadline)
+                Label(
+                    L10n.pick(en: "Include Timestamp", de: "Zeitstempel einfügen", ru: "Добавить дату и время", language: lang),
+                    systemImage: "clock"
+                )
+                .font(.subheadline)
             }
             .onChange(of: document.includeTimestamp) { _, _ in
                 HapticEngine.impactLight()
@@ -178,15 +185,24 @@ public struct TemplatesGalleryView: View {
 
     private var wifiCredentialsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Wi-Fi Guest Details", systemImage: "wifi")
-                .font(.subheadline.weight(.semibold))
+            Label(
+                L10n.pick(en: "Wi-Fi Guest Details", de: "Gäste-WLAN-Daten", ru: "Данные гостевого Wi-Fi", language: lang),
+                systemImage: "wifi"
+            )
+            .font(.subheadline.weight(.semibold))
 
-            TextField("Network Name (SSID)", text: $document.wifiSSID)
-                .textFieldStyle(.roundedBorder)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+            TextField(
+                L10n.pick(en: "Network Name (SSID)", de: "Netzwerkname (SSID)", ru: "Имя сети (SSID)", language: lang),
+                text: $document.wifiSSID
+            )
+            .textFieldStyle(.roundedBorder)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
 
-            Picker("Security", selection: $document.wifiSecurity) {
+            Picker(
+                L10n.pick(en: "Security", de: "Sicherheit", ru: "Защита", language: lang),
+                selection: $document.wifiSecurity
+            ) {
                 ForEach(WiFiSecurityType.allCases) { security in
                     Text(wifiSecurityLabel(security)).tag(security)
                 }
@@ -200,9 +216,15 @@ public struct TemplatesGalleryView: View {
                 HStack(spacing: 8) {
                     Group {
                         if isWiFiPasswordVisible {
-                            TextField("Password", text: $document.wifiPassword)
+                            TextField(
+                                L10n.pick(en: "Password", de: "Passwort", ru: "Пароль", language: lang),
+                                text: $document.wifiPassword
+                            )
                         } else {
-                            SecureField("Password", text: $document.wifiPassword)
+                            SecureField(
+                                L10n.pick(en: "Password", de: "Passwort", ru: "Пароль", language: lang),
+                                text: $document.wifiPassword
+                            )
                         }
                     }
                     .textFieldStyle(.roundedBorder)
@@ -222,7 +244,11 @@ public struct TemplatesGalleryView: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isWiFiPasswordVisible ? "Hide password" : "Show password")
+                    .accessibilityLabel(
+                        isWiFiPasswordVisible
+                            ? L10n.pick(en: "Hide password", de: "Passwort ausblenden", ru: "Скрыть пароль", language: lang)
+                            : L10n.pick(en: "Show password", de: "Passwort anzeigen", ru: "Показать пароль", language: lang)
+                    )
                 }
             }
         }
@@ -256,31 +282,41 @@ public struct TemplatesGalleryView: View {
                         focusedItemID = newItem.id
                     }
                 } label: {
-                    Label("Add", systemImage: "plus.circle.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(
-                            Capsule()
-                                .fill(Color.accentColor.opacity(0.14))
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 1)
-                        )
-                        .contentShape(Capsule())
+                    Label(
+                        L10n.pick(en: "Add", de: "Hinzufügen", ru: "Добавить", language: lang),
+                        systemImage: "plus.circle.fill"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        Capsule()
+                            .fill(Color.accentColor.opacity(0.14))
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 1)
+                    )
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
 
             if document.items.isEmpty {
                 HStack {
-                    Text("No line items yet.")
+                    Text(L10n.pick(en: "No line items yet.", de: "Noch keine Einträge.", ru: "Список пока пуст.", language: lang))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Add First Item") {
+                    Button(
+                        L10n.pick(
+                            en: "Add First Item",
+                            de: "Ersten Eintrag hinzufügen",
+                            ru: "Добавить первый пункт",
+                            language: lang
+                        )
+                    ) {
                         HapticEngine.impactLight()
                         document.items.append(ReceiptLineItem(label: "", value: "", isChecked: false))
                     }
@@ -317,7 +353,11 @@ public struct TemplatesGalleryView: View {
                         .foregroundStyle(isChecked ? Color.accentColor : .secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isChecked ? "Mark incomplete" : "Mark complete")
+                .accessibilityLabel(
+                    isChecked
+                        ? L10n.pick(en: "Mark incomplete", de: "Als offen markieren", ru: "Отметить невыполненным", language: lang)
+                        : L10n.pick(en: "Mark complete", de: "Als erledigt markieren", ru: "Отметить выполненным", language: lang)
+                )
 
                 if isChecked && editingItemID != itemID && !item.wrappedValue.label.isEmpty {
                     Button {
@@ -340,7 +380,9 @@ public struct TemplatesGalleryView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Tap to edit item")
+                    .accessibilityHint(
+                        L10n.pick(en: "Tap to edit item", de: "Zum Bearbeiten tippen", ru: "Нажмите для изменения", language: lang)
+                    )
                 } else {
                     TextField(labelPlaceholder, text: item.label)
                         .textFieldStyle(.roundedBorder)
@@ -387,7 +429,7 @@ public struct TemplatesGalleryView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Delete item")
+            .accessibilityLabel(L10n.pick(en: "Delete item", de: "Eintrag löschen", ru: "Удалить пункт", language: lang))
         }
     }
 
@@ -395,12 +437,15 @@ public struct TemplatesGalleryView: View {
 
     private var qrAndFooterCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("QR Code & Footer")
+            Text(L10n.pick(en: "QR Code & Footer", de: "QR-Code & Fußzeile", ru: "QR-код и подпись", language: lang))
                 .font(.subheadline.weight(.semibold))
 
             Toggle(isOn: $document.includeQRCode) {
-                Label("Include QR Code", systemImage: "qrcode")
-                    .font(.subheadline)
+                Label(
+                    L10n.pick(en: "Include QR Code", de: "QR-Code einfügen", ru: "Добавить QR-код", language: lang),
+                    systemImage: "qrcode"
+                )
+                .font(.subheadline)
             }
             .onChange(of: document.includeQRCode) { _, _ in
                 HapticEngine.impactLight()
@@ -408,17 +453,32 @@ public struct TemplatesGalleryView: View {
 
             if document.includeQRCode {
                 VStack(alignment: .leading, spacing: 6) {
-                    TextField("QR Payload (URL or text)", text: $document.qrPayload)
-                        .font(.caption.monospaced())
-                        .textFieldStyle(.roundedBorder)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    TextField(
+                        L10n.pick(
+                            en: "QR Payload (URL or text)",
+                            de: "QR-Inhalt (URL oder Text)",
+                            ru: "Содержимое QR (URL или текст)",
+                            language: lang
+                        ),
+                        text: $document.qrPayload
+                    )
+                    .font(.caption.monospaced())
+                    .textFieldStyle(.roundedBorder)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
 
                     if document.kind == .wifiGuestCard {
                         if document.qrPayload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text("Leave blank to encode the Wi-Fi credentials above automatically.")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                            Text(
+                                L10n.pick(
+                                    en: "Leave blank to encode the Wi-Fi credentials above automatically.",
+                                    de: "Leer lassen, um die WLAN-Zugangsdaten oben automatisch zu kodieren.",
+                                    ru: "Оставьте пустым, чтобы автоматически закодировать данные Wi-Fi выше.",
+                                    language: lang
+                                )
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                         }
                         Button {
                             HapticEngine.impactLight()
@@ -428,8 +488,16 @@ public struct TemplatesGalleryView: View {
                                 security: document.wifiSecurity
                             )
                         } label: {
-                            Label("Sync QR from Wi-Fi Credentials", systemImage: "arrow.triangle.2.circlepath")
-                                .font(.caption.weight(.medium))
+                            Label(
+                                L10n.pick(
+                                    en: "Sync QR from Wi-Fi Credentials",
+                                    de: "QR aus WLAN-Daten übernehmen",
+                                    ru: "Обновить QR из данных Wi-Fi",
+                                    language: lang
+                                ),
+                                systemImage: "arrow.triangle.2.circlepath"
+                            )
+                            .font(.caption.weight(.medium))
                         }
                         .buttonStyle(.borderless)
                     }
@@ -438,9 +506,13 @@ public struct TemplatesGalleryView: View {
 
             Divider()
 
-            TextField("Footer note", text: $document.footerNote, axis: .vertical)
-                .lineLimit(2...4)
-                .textFieldStyle(.roundedBorder)
+            TextField(
+                L10n.pick(en: "Footer note", de: "Fußzeilentext", ru: "Подпись внизу", language: lang),
+                text: $document.footerNote,
+                axis: .vertical
+            )
+            .lineLimit(2...4)
+            .textFieldStyle(.roundedBorder)
         }
         .padding(14)
         .background(cardSurface)
@@ -475,48 +547,95 @@ public struct TemplatesGalleryView: View {
         }
     }
 
+    private func localizedCategoryTitle(_ category: String) -> String {
+        switch category {
+        case "All":
+            L10n.pick(en: "All", de: "Alle", ru: "Все", language: lang)
+        case "Productivity":
+            L10n.pick(en: "Productivity", de: "Produktivität", ru: "Продуктивность", language: lang)
+        case "Hospitality":
+            L10n.pick(en: "Hospitality", de: "Gastronomie", ru: "Сервис", language: lang)
+        case "Labels":
+            L10n.pick(en: "Labels", de: "Etiketten", ru: "Этикетки", language: lang)
+        case "Lifestyle":
+            L10n.pick(en: "Lifestyle", de: "Alltag", ru: "Жизнь", language: lang)
+        default:
+            category
+        }
+    }
+
     private var itemsSectionTitle: String {
         switch document.kind {
-        case .dailyTodo: "To-Do Items"
-        case .kitchenTicket: "Order Items"
-        case .wifiGuestCard: "Network Details"
-        case .blankReceipt: "Line Items"
-        case .boardingPass: "Flight Details"
-        case .pomodoroSprint: "Focus Blocks"
-        case .recipeCard: "Ingredients & Steps"
-        case .packingList: "Packing Items"
-        case .shippingLabel: "Address & Package"
-        case .habitTracker: "Habits"
+        case .dailyTodo:
+            L10n.pick(en: "To-Do Items", de: "Aufgaben", ru: "Задачи", language: lang)
+        case .kitchenTicket:
+            L10n.pick(en: "Order Items", de: "Bestellpositionen", ru: "Позиции заказа", language: lang)
+        case .wifiGuestCard:
+            L10n.pick(en: "Network Details", de: "Netzwerkdetails", ru: "Детали сети", language: lang)
+        case .blankReceipt:
+            L10n.pick(en: "Line Items", de: "Positionen", ru: "Позиции", language: lang)
+        case .boardingPass:
+            L10n.pick(en: "Flight Details", de: "Flugdetails", ru: "Данные рейса", language: lang)
+        case .pomodoroSprint:
+            L10n.pick(en: "Focus Blocks", de: "Fokus-Blöcke", ru: "Блоки фокуса", language: lang)
+        case .recipeCard:
+            L10n.pick(en: "Ingredients & Steps", de: "Zutaten & Schritte", ru: "Ингредиенты и шаги", language: lang)
+        case .packingList:
+            L10n.pick(en: "Packing Items", de: "Packliste", ru: "Вещи в дорогу", language: lang)
+        case .shippingLabel:
+            L10n.pick(en: "Address & Package", de: "Adresse & Paket", ru: "Адрес и посылка", language: lang)
+        case .habitTracker:
+            L10n.pick(en: "Habits", de: "Gewohnheiten", ru: "Привычки", language: lang)
         }
     }
 
     private var labelPlaceholder: String {
         switch document.kind {
-        case .dailyTodo: "Task"
-        case .kitchenTicket: "Dish / Modifier"
-        case .wifiGuestCard: "Info label"
-        case .blankReceipt: "Description"
-        case .boardingPass: "Field (e.g. Gate)"
-        case .pomodoroSprint: "Sprint task"
-        case .recipeCard: "Ingredient / Step"
-        case .packingList: "Item"
-        case .shippingLabel: "Label (e.g. TO)"
-        case .habitTracker: "Habit"
+        case .dailyTodo:
+            L10n.pick(en: "Task", de: "Aufgabe", ru: "Задача", language: lang)
+        case .kitchenTicket:
+            L10n.pick(en: "Dish / Modifier", de: "Gericht / Hinweis", ru: "Блюдо / комментарий", language: lang)
+        case .wifiGuestCard:
+            L10n.pick(en: "Info label", de: "Bezeichnung", ru: "Подпись", language: lang)
+        case .blankReceipt:
+            L10n.pick(en: "Description", de: "Beschreibung", ru: "Описание", language: lang)
+        case .boardingPass:
+            L10n.pick(en: "Field (e.g. Gate)", de: "Feld (z. B. Gate)", ru: "Поле (напр. Выход)", language: lang)
+        case .pomodoroSprint:
+            L10n.pick(en: "Sprint task", de: "Sprint-Aufgabe", ru: "Задача спринта", language: lang)
+        case .recipeCard:
+            L10n.pick(en: "Ingredient / Step", de: "Zutat / Schritt", ru: "Ингредиент / шаг", language: lang)
+        case .packingList:
+            L10n.pick(en: "Item", de: "Artikel", ru: "Вещь", language: lang)
+        case .shippingLabel:
+            L10n.pick(en: "Label (e.g. TO)", de: "Feld (z. B. AN)", ru: "Поле (напр. КОМУ)", language: lang)
+        case .habitTracker:
+            L10n.pick(en: "Habit", de: "Gewohnheit", ru: "Привычка", language: lang)
         }
     }
 
     private var valuePlaceholder: String {
         switch document.kind {
-        case .dailyTodo: "Tag"
-        case .kitchenTicket: "Qty"
-        case .wifiGuestCard: "Value"
-        case .blankReceipt: "Amount"
-        case .boardingPass: "Value"
-        case .pomodoroSprint: "Time"
-        case .recipeCard: "Qty"
-        case .packingList: "Qty"
-        case .shippingLabel: "Value"
-        case .habitTracker: "Days"
+        case .dailyTodo:
+            L10n.pick(en: "Tag", de: "Tag", ru: "Метка", language: lang)
+        case .kitchenTicket:
+            L10n.pick(en: "Qty", de: "Menge", ru: "Кол-во", language: lang)
+        case .wifiGuestCard:
+            L10n.pick(en: "Value", de: "Wert", ru: "Значение", language: lang)
+        case .blankReceipt:
+            L10n.pick(en: "Amount", de: "Betrag", ru: "Сумма", language: lang)
+        case .boardingPass:
+            L10n.pick(en: "Value", de: "Wert", ru: "Значение", language: lang)
+        case .pomodoroSprint:
+            L10n.pick(en: "Time", de: "Zeit", ru: "Время", language: lang)
+        case .recipeCard:
+            L10n.pick(en: "Qty", de: "Menge", ru: "Кол-во", language: lang)
+        case .packingList:
+            L10n.pick(en: "Qty", de: "Menge", ru: "Кол-во", language: lang)
+        case .shippingLabel:
+            L10n.pick(en: "Value", de: "Wert", ru: "Значение", language: lang)
+        case .habitTracker:
+            L10n.pick(en: "Days", de: "Tage", ru: "Дни", language: lang)
         }
     }
 
@@ -524,7 +643,7 @@ public struct TemplatesGalleryView: View {
         switch security {
         case .wpa: "WPA"
         case .wep: "WEP"
-        case .none: "Open"
+        case .none: L10n.pick(en: "Open", de: "Offen", ru: "Открытая", language: lang)
         }
     }
 }

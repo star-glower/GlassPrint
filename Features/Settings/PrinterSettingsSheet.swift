@@ -4,6 +4,7 @@ import SwiftUI
 /// Follows Liquid Glass hierarchy rules: no glass effects on scrolling `Form` rows.
 public struct PrinterSettingsSheet: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.appLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
 
     public init() {}
@@ -27,6 +28,7 @@ public struct PrinterSettingsSheet: View {
                     }
                 }
 
+                languageSection
                 paperSection(settings: $bindableState.settings)
                 cutterSection(settings: $bindableState.settings)
                 imagingAndEncodingSection(settings: $bindableState.settings)
@@ -34,11 +36,16 @@ public struct PrinterSettingsSheet: View {
                 maintenanceSection
                 aboutSection
             }
-            .navigationTitle("Printer Settings")
+            .navigationTitle(L10n.pick(
+                en: "Printer Settings",
+                de: "Druckereinstellungen",
+                ru: "Настройки принтера",
+                language: lang
+            ))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    Button(L10n.t(.done, lang)) {
                         dismiss()
                     }
                 }
@@ -48,48 +55,145 @@ public struct PrinterSettingsSheet: View {
 
     // MARK: - Sections
 
-    private func paperSection(settings: Binding<PrinterSettings>) -> some View {
+    private var languageSection: some View {
         Section {
-            Picker("Paper Width", selection: settings.paperWidth) {
-                ForEach(PaperWidth.allCases) { width in
-                    Text(width.displayName)
-                        .tag(width)
+            ForEach(AppLanguage.allCases) { language in
+                let isSelected = appState.settings.appLanguage == language
+                Button {
+                    if !isSelected {
+                        HapticEngine.impactLight()
+                        appState.setLanguage(language)
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Text(language.flag)
+                            .font(.title3)
+                        Text(language.nativeDisplayName)
+                            .foregroundStyle(.primary)
+                            .fontWeight(isSelected ? .semibold : .regular)
+                        Spacer()
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.blue)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(language.nativeDisplayName)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        } header: {
+            Text(L10n.t(.languageTitle, lang))
+        } footer: {
+            Text(L10n.pick(
+                en: "Russian automatically selects PC866 (Cyrillic) for thermal printing; German and English use WPC1252. UTF-8 is optional below for newer TM-m30 firmware.",
+                de: "Russisch wählt automatisch PC866 (Kyrillisch) für den Thermodruck; Deutsch und Englisch nutzen WPC1252. UTF-8 ist unten für neuere TM-m30-Firmware optional.",
+                ru: "Русский язык автоматически включает PC866 (кириллица) для термопечати; немецкий и английский используют WPC1252. UTF-8 доступен ниже для новых прошивок TM-m30.",
+                language: lang
+            ))
+        }
+    }
+
+    private func paperSection(settings: Binding<PrinterSettings>) -> some View {
+        let width = settings.wrappedValue.paperWidth
+        return Section {
+            Picker(
+                L10n.pick(
+                    en: "Paper Width",
+                    de: "Papierbreite",
+                    ru: "Ширина бумаги",
+                    language: lang
+                ),
+                selection: settings.paperWidth
+            ) {
+                ForEach(PaperWidth.allCases) { option in
+                    Text(option.displayName(for: lang))
+                        .tag(option)
                 }
             }
             .pickerStyle(.segmented)
 
             HStack {
-                Text("Printable Columns (Font A)")
-                    .foregroundStyle(.secondary)
+                Text(L10n.pick(
+                    en: "Printable Columns (Font A)",
+                    de: "Druckbare Spalten (Font A)",
+                    ru: "Символов в строке (Font A)",
+                    language: lang
+                ))
+                .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(settings.wrappedValue.paperWidth.charactersPerLineFontA) chars")
-                    .monospacedDigit()
+                Text(L10n.pick(
+                    en: "\(width.charactersPerLineFontA) chars",
+                    de: "\(width.charactersPerLineFontA) Zeichen",
+                    ru: "\(width.charactersPerLineFontA) симв.",
+                    language: lang
+                ))
+                .monospacedDigit()
             }
             .font(.footnote)
 
+            let ruByteUnit = (2...4).contains(width.byteWidth % 10) && !(12...14).contains(width.byteWidth % 100) ? "байта" : "байт"
             HStack {
-                Text("Raster Row Bytes")
-                    .foregroundStyle(.secondary)
+                Text(L10n.pick(
+                    en: "Raster Row Bytes",
+                    de: "Bytes pro Rasterzeile",
+                    ru: "Байт в строке растра",
+                    language: lang
+                ))
+                .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(settings.wrappedValue.paperWidth.byteWidth) bytes (\(settings.wrappedValue.paperWidth.dotWidth) dots)")
-                    .monospacedDigit()
+                Text(L10n.pick(
+                    en: "\(width.byteWidth) bytes (\(width.dotWidth) dots)",
+                    de: "\(width.byteWidth) Bytes (\(width.dotWidth) Punkte)",
+                    ru: "\(width.byteWidth) \(ruByteUnit) (\(width.dotWidth) точек)",
+                    language: lang
+                ))
+                .monospacedDigit()
             }
             .font(.footnote)
         } header: {
-            Text("Paper Roll")
+            Text(L10n.pick(
+                en: "Paper Roll",
+                de: "Papierrolle",
+                ru: "Рулон бумаги",
+                language: lang
+            ))
         } footer: {
-            Text("Select 80mm / 576 dots for standard TM-m30 rolls or 58mm / 420 dots when using the roll paper guide.")
+            Text(L10n.pick(
+                en: "Select 80mm / 576 dots for standard TM-m30 rolls or 58mm / 420 dots when using the roll paper guide.",
+                de: "Wähle 80 mm / 576 Punkte für Standard-TM-m30-Rollen oder 58 mm / 420 Punkte mit eingesetzter Papierführung.",
+                ru: "Выберите 80 мм / 576 точек для стандартных рулонов TM-m30 или 58 мм / 420 точек при использовании ограничителя.",
+                language: lang
+            ))
         }
     }
 
     private func cutterSection(settings: Binding<PrinterSettings>) -> some View {
         Section {
-            Toggle("Auto-Cut After Printing", isOn: settings.autoCut)
-                .tint(.blue)
+            Toggle(
+                L10n.pick(
+                    en: "Auto-Cut After Printing",
+                    de: "Nach dem Drucken abschneiden",
+                    ru: "Автоотрез после печати",
+                    language: lang
+                ),
+                isOn: settings.autoCut
+            )
+            .tint(.blue)
 
-            Picker("Cut Mode", selection: settings.cutMode) {
+            Picker(
+                L10n.pick(
+                    en: "Cut Mode",
+                    de: "Schnittmodus",
+                    ru: "Режим отреза",
+                    language: lang
+                ),
+                selection: settings.cutMode
+            ) {
                 ForEach(CutMode.allCases) { mode in
-                    Text(mode.displayName)
+                    Text(mode.displayName(for: lang))
                         .tag(mode)
                 }
             }
@@ -101,7 +205,12 @@ public struct PrinterSettingsSheet: View {
                 in: 0...10
             ) {
                 HStack {
-                    Text("Extra Feed Lines Before Cut")
+                    Text(L10n.pick(
+                        en: "Extra Feed Lines Before Cut",
+                        de: "Zusätzlicher Vorschub vor Schnitt",
+                        ru: "Доп. подача строк до отреза",
+                        language: lang
+                    ))
                     Spacer()
                     Text("\(settings.wrappedValue.extraFeedLinesBeforeCut)")
                         .foregroundStyle(.secondary)
@@ -109,58 +218,124 @@ public struct PrinterSettingsSheet: View {
                 }
             }
         } header: {
-            Text("Auto-Cutter")
+            Text(L10n.pick(
+                en: "Auto-Cutter",
+                de: "Papierschneider",
+                ru: "Автоотрезчик",
+                language: lang
+            ))
         } footer: {
-            Text("Partial cut leaves a small paper tab so receipts don't fall to the floor.")
+            Text(L10n.pick(
+                en: "Partial cut leaves a small paper tab so receipts don't fall to the floor.",
+                de: "Ein Teilschnitt lässt einen kleinen Papiersteg stehen, damit Bons nicht herunterfallen.",
+                ru: "Частичный отрез оставляет небольшой перешеек бумаги, чтобы чек не падал на пол.",
+                language: lang
+            ))
         }
     }
 
     private func imagingAndEncodingSection(settings: Binding<PrinterSettings>) -> some View {
-        Section {
-            Picker("Default Dithering", selection: settings.defaultDithering) {
+        let gammaText = String(format: "%.2f", settings.wrappedValue.printDarkness.gammaValue)
+        return Section {
+            Picker(
+                L10n.pick(
+                    en: "Default Dithering",
+                    de: "Standard-Rasterung",
+                    ru: "Дизеринг по умолчанию",
+                    language: lang
+                ),
+                selection: settings.defaultDithering
+            ) {
                 ForEach(DitheringAlgorithm.allCases) { algorithm in
-                    Text(algorithm.displayName)
+                    Text(algorithm.displayName(for: lang))
                         .tag(algorithm)
                 }
             }
 
-            Text(ditheringDescription(for: settings.wrappedValue.defaultDithering))
+            Text(ditheringDescription(for: settings.wrappedValue.defaultDithering, language: lang))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            Picker("Print Darkness", selection: settings.printDarkness) {
+            Picker(
+                L10n.pick(
+                    en: "Print Darkness",
+                    de: "Druckdichte",
+                    ru: "Плотность печати",
+                    language: lang
+                ),
+                selection: settings.printDarkness
+            ) {
                 ForEach(PrintDarkness.allCases) { darkness in
-                    Text(darkness.displayName)
+                    Text(darkness.displayName(for: lang))
                         .tag(darkness)
                 }
             }
             .pickerStyle(.segmented)
 
-            Text("Adjusts thermal gamma (\(String(format: "%.2f", settings.wrappedValue.printDarkness.gammaValue))) for photos, PDFs, and drawings.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(L10n.pick(
+                en: "Adjusts thermal gamma (\(gammaText)) for photos, PDFs, and drawings.",
+                de: "Passt den Gammawert (\(gammaText)) für Fotos, PDFs und Zeichnungen an.",
+                ru: "Регулирует гамму термопечати (\(gammaText)) для фото, PDF и рисунков.",
+                language: lang
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
 
-            Picker("Code Page", selection: settings.codePage) {
+            Picker(
+                L10n.pick(
+                    en: "Code Page",
+                    de: "Codepage",
+                    ru: "Кодовая страница",
+                    language: lang
+                ),
+                selection: settings.codePage
+            ) {
                 ForEach(ESCPOSCodePage.allCases) { page in
-                    Text(page.displayName)
+                    Text(page.displayName(for: lang))
                         .tag(page)
                 }
             }
         } header: {
-            Text("Dithering & Text Encoding")
+            Text(L10n.pick(
+                en: "Dithering & Text Encoding",
+                de: "Rasterung & Textkodierung",
+                ru: "Дизеринг и кодировка",
+                language: lang
+            ))
         } footer: {
-            Text("UTF-8 uses FS ( C selection for modern TM-m30 firmware; switch to PC437, WPC1252, or PC858 for legacy international characters.")
+            Text(L10n.pick(
+                en: "Russian uses PC866 (Cyrillic) and German/English use WPC1252 by default. UTF-8 uses FS ( C for modern TM-m30 firmware; PC437 and PC858 cover legacy setups.",
+                de: "Russisch nutzt standardmäßig PC866 (Kyrillisch), Deutsch/Englisch WPC1252. UTF-8 verwendet FS ( C für moderne TM-m30-Firmware; PC437 und PC858 sind für ältere Geräte.",
+                ru: "По умолчанию русский использует PC866 (кириллица), немецкий и английский — WPC1252. UTF-8 применяет FS ( C для новых прошивок TM-m30, а PC437 и PC858 — для старых.",
+                language: lang
+            ))
         }
     }
 
     private func cashDrawerSection(settings: Binding<PrinterSettings>) -> some View {
         Section {
-            Toggle("Enable Cash Drawer Kick", isOn: settings.cashDrawerEnabled)
-                .tint(.blue)
+            Toggle(
+                L10n.pick(
+                    en: "Enable Cash Drawer Kick",
+                    de: "Kassenschublade aktivieren",
+                    ru: "Открытие денежного ящика",
+                    language: lang
+                ),
+                isOn: settings.cashDrawerEnabled
+            )
+            .tint(.blue)
 
-            Picker("Drawer Pin", selection: settings.cashDrawerPin) {
+            Picker(
+                L10n.pick(
+                    en: "Drawer Pin",
+                    de: "Schubladen-Pin",
+                    ru: "Контакт ящика",
+                    language: lang
+                ),
+                selection: settings.cashDrawerPin
+            ) {
                 ForEach(CashDrawerPin.allCases) { pin in
-                    Text(pin.displayName)
+                    Text(pin.displayName(for: lang))
                         .tag(pin)
                 }
             }
@@ -175,8 +350,13 @@ public struct PrinterSettingsSheet: View {
             } label: {
                 HStack {
                     Image(systemName: "tray.and.arrow.up")
-                    Text("Kick Cash Drawer")
-                        .fontWeight(.medium)
+                    Text(L10n.pick(
+                        en: "Kick Cash Drawer",
+                        de: "Kassenschublade öffnen",
+                        ru: "Открыть денежный ящик",
+                        language: lang
+                    ))
+                    .fontWeight(.medium)
                     Spacer()
                     if appState.isPrinting {
                         ProgressView()
@@ -186,14 +366,29 @@ public struct PrinterSettingsSheet: View {
             }
             .disabled(!settings.wrappedValue.cashDrawerEnabled || appState.isPrinting)
         } header: {
-            Text("Cash Drawer (ESC p)")
+            Text(L10n.pick(
+                en: "Cash Drawer (ESC p)",
+                de: "Kassenschublade (ESC p)",
+                ru: "Денежный ящик (ESC p)",
+                language: lang
+            ))
         } footer: {
-            Text("Sends ESC p pulse to the DK port. Most standard cash drawers use Pin 2.")
+            Text(L10n.pick(
+                en: "Sends ESC p pulse to the DK port. Most standard cash drawers use Pin 2.",
+                de: "Sendet einen ESC p-Impuls an den DK-Anschluss. Die meisten Kassenschubladen nutzen Pin 2.",
+                ru: "Отправляет импульс ESC p на порт DK. Большинство денежных ящиков используют контакт 2.",
+                language: lang
+            ))
         }
     }
 
     private var maintenanceSection: some View {
-        Section("Maintenance") {
+        Section(L10n.pick(
+            en: "Maintenance",
+            de: "Wartung",
+            ru: "Обслуживание",
+            language: lang
+        )) {
             Button {
                 HapticEngine.impactMedium()
                 Task {
@@ -201,7 +396,15 @@ public struct PrinterSettingsSheet: View {
                 }
             } label: {
                 HStack {
-                    Label("Print TM-m30 Test Page", systemImage: "doc.text.magnifyingglass")
+                    Label(
+                        L10n.pick(
+                            en: "Print TM-m30 Test Page",
+                            de: "TM-m30-Testseite drucken",
+                            ru: "Тестовая страница TM-m30",
+                            language: lang
+                        ),
+                        systemImage: "doc.text.magnifyingglass"
+                    )
                     Spacer()
                     if appState.isPrinting {
                         ProgressView()
@@ -217,7 +420,7 @@ public struct PrinterSettingsSheet: View {
                     await appState.feedAndCut()
                 }
             } label: {
-                Label("Feed & Cut", systemImage: "scissors")
+                Label(L10n.t(.feedAndCut, lang), systemImage: "scissors")
             }
             .disabled(appState.isPrinting)
 
@@ -230,7 +433,15 @@ public struct PrinterSettingsSheet: View {
                     appState.showMacrosSheet = true
                 }
             } label: {
-                Label("Quick Hardware Macros", systemImage: "slider.horizontal.3")
+                Label(
+                    L10n.pick(
+                        en: "Quick Hardware Macros",
+                        de: "Hardware-Schnellmakros",
+                        ru: "Быстрые макросы",
+                        language: lang
+                    ),
+                    systemImage: "slider.horizontal.3"
+                )
             }
 
             Button {
@@ -242,7 +453,15 @@ public struct PrinterSettingsSheet: View {
                     appState.showHistorySheet = true
                 }
             } label: {
-                Label("Print History", systemImage: "clock.arrow.circlepath")
+                Label(
+                    L10n.pick(
+                        en: "Print History",
+                        de: "Druckverlauf",
+                        ru: "История печати",
+                        language: lang
+                    ),
+                    systemImage: "clock.arrow.circlepath"
+                )
             }
 
             Button {
@@ -254,7 +473,15 @@ public struct PrinterSettingsSheet: View {
                     appState.showTroubleshooterSheet = true
                 }
             } label: {
-                Label("Open Troubleshooter", systemImage: "wrench.and.screwdriver")
+                Label(
+                    L10n.pick(
+                        en: "Open Troubleshooter",
+                        de: "Fehlerbehebung öffnen",
+                        ru: "Открыть диагностику",
+                        language: lang
+                    ),
+                    systemImage: "wrench.and.screwdriver"
+                )
             }
 
             Button {
@@ -266,25 +493,68 @@ public struct PrinterSettingsSheet: View {
                     appState.openSetupFlow()
                 }
             } label: {
-                Label("Run Printer Setup Flow", systemImage: "sparkles")
+                Label(
+                    L10n.pick(
+                        en: "Run Printer Setup Flow",
+                        de: "Druckereinrichtung starten",
+                        ru: "Запустить настройку принтера",
+                        language: lang
+                    ),
+                    systemImage: "sparkles"
+                )
             }
         }
     }
 
     private var aboutSection: some View {
         Section {
-            aboutRow(label: "App", value: "GlassPrint")
-            aboutRow(label: "Printer Target", value: "Epson TM-m30 (M335B / 112)")
-            aboutRow(label: "Driver Stack", value: "Zero Proprietary SDKs")
-            aboutRow(label: "Protocol", value: "Native ESC/POS")
-            aboutRow(label: "Transports", value: "TCP 9100 & MFi Bluetooth")
+            aboutRow(
+                label: L10n.pick(en: "App", de: "App", ru: "Приложение", language: lang),
+                value: "GlassPrint"
+            )
+            aboutRow(
+                label: L10n.pick(en: "Printer Target", de: "Zieldrucker", ru: "Целевой принтер", language: lang),
+                value: "Epson TM-m30 (M335B / 112)"
+            )
+            aboutRow(
+                label: L10n.pick(en: "Driver Stack", de: "Treiber-Stack", ru: "Стек драйверов", language: lang),
+                value: L10n.pick(
+                    en: "Zero Proprietary SDKs",
+                    de: "Keine proprietären SDKs",
+                    ru: "Без проприетарных SDK",
+                    language: lang
+                )
+            )
+            aboutRow(
+                label: L10n.pick(en: "Protocol", de: "Protokoll", ru: "Протокол", language: lang),
+                value: L10n.pick(
+                    en: "Native ESC/POS",
+                    de: "Natives ESC/POS",
+                    ru: "Нативный ESC/POS",
+                    language: lang
+                )
+            )
+            aboutRow(
+                label: L10n.pick(en: "Transports", de: "Verbindungen", ru: "Транспорты", language: lang),
+                value: L10n.pick(
+                    en: "TCP 9100 & MFi Bluetooth",
+                    de: "TCP 9100 & MFi Bluetooth",
+                    ru: "TCP 9100 и MFi Bluetooth",
+                    language: lang
+                )
+            )
 
-            Text("GlassPrint speaks raw ESC/POS directly to the Epson TM-m30 (M335B / 112) over Wi-Fi/Ethernet TCP 9100 and MFi External Accessory (com.epson.escpos) with zero proprietary SDKs.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.vertical, 2)
+            Text(L10n.pick(
+                en: "GlassPrint speaks raw ESC/POS directly to the Epson TM-m30 (M335B / 112) over Wi-Fi/Ethernet TCP 9100 and MFi External Accessory (com.epson.escpos) with zero proprietary SDKs.",
+                de: "GlassPrint spricht natives ESC/POS direkt mit dem Epson TM-m30 (M335B / 112) über WLAN/Ethernet TCP 9100 und MFi External Accessory (com.epson.escpos) – ganz ohne proprietäre SDKs.",
+                ru: "GlassPrint общается напрямую с Epson TM-m30 (M335B / 112) по чистому ESC/POS через Wi-Fi/Ethernet TCP 9100 и MFi External Accessory (com.epson.escpos) без проприетарных SDK.",
+                language: lang
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 2)
         } header: {
-            Text("About")
+            Text(L10n.pick(en: "About", de: "Über", ru: "О приложении", language: lang))
         }
     }
 
@@ -311,18 +581,43 @@ public struct PrinterSettingsSheet: View {
         )
     }
 
-    private func ditheringDescription(for algorithm: DitheringAlgorithm) -> String {
+    private func ditheringDescription(for algorithm: DitheringAlgorithm, language: AppLanguage) -> String {
         switch algorithm {
         case .atkinson:
-            return "Atkinson preserves crisp high-contrast detail ideal for thermal receipts and portraits."
+            return L10n.pick(
+                en: "Atkinson preserves crisp high-contrast detail ideal for thermal receipts and portraits.",
+                de: "Atkinson erhält scharfe, kontrastreiche Details – ideal für Thermobelege und Porträts.",
+                ru: "Аткинсон сохраняет чёткие контрастные детали — идеально для чеков и портретов.",
+                language: language
+            )
         case .floydSteinberg:
-            return "Floyd-Steinberg diffuses full quantization error for smooth tonal gradients."
+            return L10n.pick(
+                en: "Floyd-Steinberg diffuses full quantization error for smooth tonal gradients.",
+                de: "Floyd-Steinberg verteilt den vollen Quantisierungsfehler für weiche Tonwertverläufe.",
+                ru: "Флойд–Стейнберг распределяет полную ошибку квантования для плавных градиентов.",
+                language: language
+            )
         case .bayer4x4:
-            return "Bayer 4×4 applies an ordered halftone pattern great for retro graphics and stylized shading."
+            return L10n.pick(
+                en: "Bayer 4×4 applies an ordered halftone pattern great for retro graphics and stylized shading.",
+                de: "Bayer 4×4 nutzt ein geordnetes Halbtonraster – ideal für Retro-Grafiken und stilisierte Schatten.",
+                ru: "Байер 4×4 создаёт упорядоченный полутоновой растр — отлично для ретро-графики и стилизации.",
+                language: language
+            )
         case .sierraLite:
-            return "Sierra Lite delivers fast, balanced error diffusion with reduced grain."
+            return L10n.pick(
+                en: "Sierra Lite delivers fast, balanced error diffusion with reduced grain.",
+                de: "Sierra Lite liefert eine schnelle, ausgewogene Fehlerdiffusion mit geringerem Rauschen.",
+                ru: "Sierra Lite обеспечивает быструю сбалансированную диффузию ошибок с меньшим зерном.",
+                language: language
+            )
         case .threshold:
-            return "Threshold produces sharp solid black/white output best for logos, diagrams, and text."
+            return L10n.pick(
+                en: "Threshold produces sharp solid black/white output best for logos, diagrams, and text.",
+                de: "Schwellenwert erzeugt harte Schwarz-Weiß-Konturen – optimal für Logos, Diagramme und Text.",
+                ru: "Порог даёт резкий чёрно-белый контур — лучше всего для логотипов, схем и текста.",
+                language: language
+            )
         }
     }
 }

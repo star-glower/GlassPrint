@@ -91,6 +91,8 @@ jobs:
             fi
 
             find "$stage_dir/Payload" -name "_CodeSignature" -type d -exec rm -rf {} +
+            find "$stage_dir/Payload" -name "embedded.mobileprovision" -type f -delete
+            find "$stage_dir/Payload" -name ".DS_Store" -type f -delete
             (cd "$stage_dir" && zip -qry "../ipa/${ipa_name}" Payload)
             rm -rf "$stage_dir"
           }
@@ -98,6 +100,22 @@ jobs:
           package_ipa "GlassPrint-Unsigned.ipa" "full"
           package_ipa "GlassPrint-ActionOnly-Unsigned.ipa" "action-only"
           package_ipa "GlassPrint-SideloadLite-Unsigned.ipa" "lite"
+
+          echo "Verifying built app Info.plist:"
+          python3 - <<'PY'
+          import plistlib, zipfile, sys
+          with zipfile.ZipFile("build/ipa/GlassPrint-SideloadLite-Unsigned.ipa") as zf:
+              pl = plistlib.loads(zf.read("Payload/GlassPrint.app/Info.plist"))
+              print("  CFBundleShortVersionString:", pl.get("CFBundleShortVersionString"))
+              print("  CFBundleVersion:", pl.get("CFBundleVersion"))
+              print("  CFBundleIcons:", pl.get("CFBundleIcons"))
+              print("  UISupportedExternalAccessoryProtocols:", pl.get("UISupportedExternalAccessoryProtocols"))
+              assert pl.get("CFBundleShortVersionString") == "2.0.0", "Unexpected version"
+              assert pl.get("CFBundleVersion") == "2", "Unexpected build number"
+              assert pl.get("CFBundleIcons"), "Missing CFBundleIcons (AppIcon did not compile)"
+              assert "com.epson.escpos" in (pl.get("UISupportedExternalAccessoryProtocols") or []), "Missing com.epson.escpos"
+          print("IPA plist verification passed.")
+          PY
 
           echo "Packaged IPAs:"
           ls -lh build/ipa/
@@ -127,11 +145,13 @@ jobs:
           Automated **GlassPrint** iOS build from GitHub Actions (`macos-26` / Xcode 26).
 
           ### Which unsigned `.ipa` should I download?
-          GlassPrint publishes **unsigned `.ipa` packages** ready for 3rd-party iOS signers (ESign, Feather, KSign, Scarlet, Sideloadly, SideStore, AltStore, or TrollStore):
+          GlassPrint publishes **unsigned `.ipa` packages** (**v2.0.0, build 2**) ready for 3rd-party iOS signers (Feather, ESign, KSign, Scarlet, Sideloadly, SideStore, AltStore, or TrollStore):
 
-          - **`GlassPrint-Unsigned.ipa`** — Full app + Share Extension + **Print with GlassPrint** PDF/Text Share Sheet Action Extension (**3 App IDs**). Best for **TrollStore**, **LiveContainer**, or signers supporting extensions.
-          - **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**). Best when you want the PDF/text share menu entry while saving 1 App ID.
-          - **`GlassPrint-SideloadLite-Unsigned.ipa`** — Standalone app with no extensions (**1 App ID**). Best for free Apple ID sideloading or signers that strip extensions — includes in-app **Creative → Files** PDF/text import!
+          - **`GlassPrint-SideloadLite-Unsigned.ipa`** — **Recommended for Feather / ESign / Sideloadly / AltStore / SideStore** (**1 App ID**, standalone app with no extensions — includes in-app **Creative → Files** PDF/text import!).
+          - **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**).
+          - **`GlassPrint-Unsigned.ipa`** — Full app + Share Extension + **Print with GlassPrint** PDF/Text Share Sheet Action Extension (**3 App IDs**). Best for **TrollStore**, **LiveContainer**, or wildcard certificates that support extensions.
+
+          > **Feather / Upgrade Tip:** If you see **"Unable to Install — Please try again later"**, delete the old `1.0.0` GlassPrint from your Home Screen first, then install **`GlassPrint-SideloadLite-Unsigned.ipa`** (or enable **Remove Plugins** in Feather if signing the full IPA).
 
           See [`SIDELOADING.md`](https://github.com/star-glower/GlassPrint/blob/main/SIDELOADING.md) for signer-specific instructions (including keeping Bluetooth MFi `com.epson.escpos` intact after re-signing).
           NOTES

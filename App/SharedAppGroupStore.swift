@@ -45,8 +45,28 @@ public enum SharedAppGroupStore {
         }
     }
 
+    /// Returns `true` when the App Group shared container is provisioned and accessible.
+    public static var isAppGroupAvailable: Bool {
+        #if canImport(Darwin)
+        FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: appGroupID
+        ) != nil
+        #else
+        false
+        #endif
+    }
+
+    /// Suite name backed by the App Group when available, or `nil` to fall back to `UserDefaults.standard`.
+    public static var activeUserDefaultsSuiteName: String? {
+        isAppGroupAvailable ? appGroupID : nil
+    }
+
     private static var defaults: UserDefaults {
-        UserDefaults(suiteName: appGroupID) ?? .standard
+        if let suiteName = activeUserDefaultsSuiteName,
+           let suite = UserDefaults(suiteName: suiteName) {
+            return suite
+        }
+        return .standard
     }
 
     private static var pendingPayloadFileURL: URL? {

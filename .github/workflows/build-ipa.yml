@@ -36,33 +36,45 @@ jobs:
       - name: Run SwiftPM core unit tests
         run: swift test
 
-      - name: Build unsigned Release iOS app
+      - name: Archive unsigned Release iOS app
         run: |
-          mkdir -p build/ipa
+          mkdir -p build/ipa build/ipa-versioned
           set -o pipefail
-          xcodebuild build \
+          xcodebuild archive \
             -project GlassPrint.xcodeproj \
             -scheme GlassPrint \
             -configuration Release \
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
+            -archivePath build/GlassPrint.xcarchive \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            DEVELOPMENT_TEAM="" 2>&1 | tee build/xcodebuild.log
+            DEVELOPMENT_TEAM="" \
+            CLANG_ENABLE_CODE_COVERAGE=NO \
+            ENABLE_TESTABILITY=NO \
+            DEPLOYMENT_POSTPROCESSING=YES \
+            STRIP_INSTALLED_PRODUCT=YES \
+            STRIP_STYLE=all \
+            DEAD_CODE_STRIPPING=YES \
+            ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO \
+            COMPRESS_PNG_FILES=NO \
+            STRIP_PNG_TEXT=NO 2>&1 | tee build/xcodebuild.log
 
-      - name: Package unsigned IPA variants
+      - name: Package & verify unsigned IPA variants
         run: |
-          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/GlassPrint.app"
+          set -euo pipefail
+          shopt -s nullglob
+
+          APP_PATH="build/GlassPrint.xcarchive/Products/Applications/GlassPrint.app"
           if [ ! -d "$APP_PATH" ]; then
-            echo "Error: Built app bundle not found at $APP_PATH"
-            find build/DerivedData/Build/Products -maxdepth 3 || true
+            echo "Error: Archived app bundle not found at $APP_PATH"
+            find build/GlassPrint.xcarchive -maxdepth 4 || true
             exit 1
           fi
 
-          echo "Built app contents:"
+          echo "Archived app contents:"
           ls -la "$APP_PATH"
           echo "Embedded PlugIns:"
           ls -la "$APP_PATH/PlugIns" || true
@@ -91,9 +103,40 @@ jobs:
             fi
 
             find "$stage_dir/Payload" -name "_CodeSignature" -type d -exec rm -rf {} +
+            find "$stage_dir/Payload" -name "SC_Info" -type d -exec rm -rf {} +
             find "$stage_dir/Payload" -name "embedded.mobileprovision" -type f -delete
             find "$stage_dir/Payload" -name ".DS_Store" -type f -delete
-            (cd "$stage_dir" && zip -qry "../ipa/${ipa_name}" Payload)
+
+            find "$stage_dir/Payload" -type d -exec chmod 0755 {} +
+            find "$stage_dir/Payload" -type f -exec chmod 0644 {} +
+            chmod 0755 "$stage_dir/Payload/GlassPrint.app/GlassPrint"
+            for appex in "$stage_dir/Payload/GlassPrint.app/PlugIns/"*.appex; do
+              [ -d "$appex" ] || continue
+              appex_name="$(basename "$appex" .appex)"
+              if [ -f "$appex/$appex_name" ]; then
+                chmod 0755 "$appex/$appex_name"
+              fi
+            done
+
+            plutil -lint "$stage_dir/Payload/GlassPrint.app/Info.plist"
+
+            rm -f "build/ipa/${ipa_name}"
+            (
+              cd "$stage_dir"
+              priority_entries=(
+                "Payload/"
+                "Payload/GlassPrint.app/"
+                "Payload/GlassPrint.app/Info.plist"
+              )
+              if [ -f "Payload/GlassPrint.app/PkgInfo" ]; then
+                priority_entries+=("Payload/GlassPrint.app/PkgInfo")
+              fi
+              for icon in Payload/GlassPrint.app/AppIcon*.png; do
+                priority_entries+=("$icon")
+              done
+              zip -q -X "../ipa/${ipa_name}" "${priority_entries[@]}"
+              zip -q -r -X -u "../ipa/${ipa_name}" Payload
+            )
             rm -rf "$stage_dir"
           }
 
@@ -101,30 +144,85 @@ jobs:
           package_ipa "GlassPrint-ActionOnly-Unsigned.ipa" "action-only"
           package_ipa "GlassPrint-SideloadLite-Unsigned.ipa" "lite"
 
-          echo "Verifying built app Info.plist:"
+          cp -f "build/ipa/GlassPrint-SideloadLite-Unsigned.ipa" "build/ipa-versioned/GlassPrint-2.1.1-SideloadLite-Unsigned.ipa"
+          cp -f "build/ipa/GlassPrint-ActionOnly-Unsigned.ipa" "build/ipa-versioned/GlassPrint-2.1.1-ActionOnly-Unsigned.ipa"
+          cp -f "build/ipa/GlassPrint-Unsigned.ipa" "build/ipa-versioned/GlassPrint-2.1.1-Unsigned.ipa"
+
+          echo "Running CI IPA Verification Gate on all 3 variants:"
           python3 - <<'PY'
-          import plistlib, zipfile, sys
-          with zipfile.ZipFile("build/ipa/GlassPrint-SideloadLite-Unsigned.ipa") as zf:
-              pl = plistlib.loads(zf.read("Payload/GlassPrint.app/Info.plist"))
-              print("  CFBundleShortVersionString:", pl.get("CFBundleShortVersionString"))
-              print("  CFBundleVersion:", pl.get("CFBundleVersion"))
-              print("  CFBundleIcons:", pl.get("CFBundleIcons"))
-              print("  UISupportedExternalAccessoryProtocols:", pl.get("UISupportedExternalAccessoryProtocols"))
-              assert pl.get("CFBundleShortVersionString") == "2.1.0", "Unexpected version"
-              assert pl.get("CFBundleVersion") == "3", "Unexpected build number"
-              assert pl.get("CFBundleIcons"), "Missing CFBundleIcons (AppIcon did not compile)"
-              assert "com.epson.escpos" in (pl.get("UISupportedExternalAccessoryProtocols") or []), "Missing com.epson.escpos"
-          print("IPA plist verification passed.")
+          import plistlib, zipfile
+
+          STANDARD_PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+          MACHO_ARM64_MAGIC = b"\xcf\xfa\xed\xfe"
+
+          ipas = [
+              "build/ipa/GlassPrint-SideloadLite-Unsigned.ipa",
+              "build/ipa/GlassPrint-ActionOnly-Unsigned.ipa",
+              "build/ipa/GlassPrint-Unsigned.ipa",
+          ]
+
+          for ipa_path in ipas:
+              print(f"Checking {ipa_path}...")
+              with zipfile.ZipFile(ipa_path, "r") as zf:
+                  bad_member = zf.testzip()
+                  assert bad_member is None, f"{ipa_path}: corrupt ZIP member {bad_member}"
+
+                  infos = zf.infolist()
+                  names = [info.filename for info in infos]
+
+                  for info in infos:
+                      assert info.flag_bits == 0, (
+                          f"{ipa_path}: {info.filename} has flag_bits={hex(info.flag_bits)}"
+                      )
+                      assert info.extra == b"", (
+                          f"{ipa_path}: {info.filename} has non-empty extra field ({len(info.extra)} bytes)"
+                      )
+
+                  plist_idx = names.index("Payload/GlassPrint.app/Info.plist")
+                  bin_idx = names.index("Payload/GlassPrint.app/GlassPrint")
+                  assert plist_idx < bin_idx, (
+                      f"{ipa_path}: Info.plist (idx {plist_idx}) must precede executable (idx {bin_idx})"
+                  )
+
+                  pl = plistlib.loads(zf.read("Payload/GlassPrint.app/Info.plist"))
+                  assert pl.get("CFBundleIdentifier") == "com.glassprint.app", f"Bad bundle id: {pl.get('CFBundleIdentifier')}"
+                  assert pl.get("CFBundleDisplayName") == "GlassPrint", f"Bad display name: {pl.get('CFBundleDisplayName')}"
+                  assert pl.get("CFBundleName") == "GlassPrint", f"Bad bundle name: {pl.get('CFBundleName')}"
+                  assert pl.get("CFBundleShortVersionString") == "2.1.1", f"Bad version: {pl.get('CFBundleShortVersionString')}"
+                  assert pl.get("CFBundleVersion") == "4", f"Bad build: {pl.get('CFBundleVersion')}"
+                  assert pl.get("CFBundleIcons"), "Missing CFBundleIcons (AppIcon did not compile)"
+                  assert "com.epson.escpos" in (pl.get("UISupportedExternalAccessoryProtocols") or []), "Missing com.epson.escpos"
+
+                  icon_data = zf.read("Payload/GlassPrint.app/AppIcon60x60@2x.png")
+                  assert icon_data.startswith(STANDARD_PNG_HEADER), (
+                      f"{ipa_path}: AppIcon60x60@2x.png is not standard uncrushed PNG (got {icon_data[:16]!r})"
+                  )
+
+                  bin_info = zf.getinfo("Payload/GlassPrint.app/GlassPrint")
+                  bin_mode = (bin_info.external_attr >> 16) & 0o777
+                  assert bin_mode == 0o755, f"{ipa_path}: executable mode is {oct(bin_mode)}, expected 0o755"
+
+                  bin_data = zf.read("Payload/GlassPrint.app/GlassPrint")
+                  assert bin_data.startswith(MACHO_ARM64_MAGIC), (
+                      f"{ipa_path}: GlassPrint binary magic is {bin_data[:4]!r}, expected 0xfeedfacf"
+                  )
+                  assert b"__LLVM_COV" not in bin_data, f"{ipa_path}: binary contains __LLVM_COV coverage section"
+
+                  print(f"  OK: {len(infos)} entries, first 6={names[:6]}, binary={len(bin_data)} B")
+
+          print("CI IPA Verification Gate PASSED for all 3 variants.")
           PY
 
           echo "Packaged IPAs:"
-          ls -lh build/ipa/
+          ls -lh build/ipa/ build/ipa-versioned/
 
       - name: Upload IPA workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: GlassPrint-IPAs
-          path: build/ipa/*.ipa
+          path: |
+            build/ipa/*.ipa
+            build/ipa-versioned/*.ipa
           retention-days: 30
           if-no-files-found: error
 
@@ -136,32 +234,46 @@ jobs:
           path: build/xcodebuild.log
           if-no-files-found: ignore
 
-      - name: Publish GitHub Release (latest)
+      - name: Publish GitHub Releases (v2.1.1 & latest)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > build/release_notes.md <<'NOTES'
-          Automated **GlassPrint** iOS build from GitHub Actions (`macos-26` / Xcode 26).
+          Automated **GlassPrint v2.1.1 (build 4)** unsigned iOS builds from GitHub Actions (`macos-26` / Xcode 26).
+
+          ### What's fixed in v2.1.1 (build 4)
+          - **Clean stripped Release archive (`xcodebuild archive`)** — eliminates `__LLVM_COV` coverage instrumentation and ensures standard `0755`/`0644` permissions.
+          - **Metadata-first ZIP packaging (`zip -q -X`)** — zero `UT`/`ux` extra fields, `flag_bits == 0`, with `Info.plist`, `PkgInfo`, and `AppIcon*.png` stored ahead of the executable for **WSF Portal / Feather** parser compatibility.
+          - **Standard uncrushed PNG icons** — `AppIcon.appiconset` explicitly wires `universal`, `dark`, and `tinted` slots with `COMPRESS_PNG_FILES = NO` and `STRIP_PNG_TEXT = NO` (verified standard PNG `IHDR`, never `CgBI`).
+          - **Sideload settings persistence fix** — automatically falls back to standard `UserDefaults` when App Group entitlements aren't active so language, setup state, and favorites persist reliably after re-signing.
+          - Includes full **English / German / Russian** localization and **PC866 Cyrillic / WPC1252 German** thermal encoding.
 
           ### Which unsigned `.ipa` should I download?
-          GlassPrint publishes **unsigned `.ipa` packages** (**v2.1.0, build 3**) ready for 3rd-party iOS signers (Feather, ESign, KSign, Scarlet, Sideloadly, SideStore, AltStore, or TrollStore) — now with full **English / German / Russian** localization and **PC866 Cyrillic / WPC1252 German** thermal encoding:
+          - **`GlassPrint-2.1.1-SideloadLite-Unsigned.ipa`** *(or `GlassPrint-SideloadLite-Unsigned.ipa`)* — **Recommended for WSF Portal / Feather / ESign / Sideloadly / AltStore / SideStore** (**1 App ID**, standalone app — includes in-app **Creative → Files** PDF/text import!).
+          - **`GlassPrint-2.1.1-ActionOnly-Unsigned.ipa`** *(or `GlassPrint-ActionOnly-Unsigned.ipa`)* — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**).
+          - **`GlassPrint-2.1.1-Unsigned.ipa`** *(or `GlassPrint-Unsigned.ipa`)* — Full app + Share Extension + **Print with GlassPrint** Action Extension (**3 App IDs**). Best for **TrollStore**, **LiveContainer**, or wildcard certificates supporting extensions.
 
-          - **`GlassPrint-SideloadLite-Unsigned.ipa`** — **Recommended for Feather / ESign / Sideloadly / AltStore / SideStore** (**1 App ID**, standalone app with no extensions — includes in-app **Creative → Files** PDF/text import!).
-          - **`GlassPrint-ActionOnly-Unsigned.ipa`** — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**).
-          - **`GlassPrint-Unsigned.ipa`** — Full app + Share Extension + **Print with GlassPrint** PDF/Text Share Sheet Action Extension (**3 App IDs**). Best for **TrollStore**, **LiveContainer**, or wildcard certificates that support extensions.
-
-          > **Feather / Upgrade Tip:** If you see **"Unable to Install — Please try again later"**, delete the old `1.0.0` GlassPrint from your Home Screen first, then install **`GlassPrint-SideloadLite-Unsigned.ipa`** (or enable **Remove Plugins** in Feather if signing the full IPA).
+          > **WSF Portal / Feather Tip:** Download the immutable versioned `GlassPrint-2.1.1-SideloadLite-Unsigned.ipa` in Safari → Files → **`+ → Import File`**. If an older entry shows blank name / `Identifier: Unknown` / white icon, swipe-delete it from the **Unsigned** library first before importing `v2.1.1`.
 
           See [`SIDELOADING.md`](https://github.com/star-glower/GlassPrint/blob/main/SIDELOADING.md) for signer-specific instructions (including keeping Bluetooth MFi `com.epson.escpos` intact after re-signing).
           NOTES
 
+          if gh release view v2.1.1 >/dev/null 2>&1; then
+            gh release edit v2.1.1 --title "GlassPrint v2.1.1 (build 4)" --notes-file build/release_notes.md --latest
+            gh release upload v2.1.1 build/ipa-versioned/*.ipa --clobber
+          else
+            gh release create v2.1.1 build/ipa-versioned/*.ipa \
+              --title "GlassPrint v2.1.1 (build 4)" \
+              --notes-file build/release_notes.md \
+              --latest
+          fi
+
           if gh release view latest >/dev/null 2>&1; then
-            gh release edit latest --title "GlassPrint Latest iOS Build" --notes-file build/release_notes.md
+            gh release edit latest --title "GlassPrint Latest iOS Build (v2.1.1)" --notes-file build/release_notes.md
             gh release upload latest build/ipa/*.ipa --clobber
           else
             gh release create latest build/ipa/*.ipa \
-              --title "GlassPrint Latest iOS Build" \
-              --notes-file build/release_notes.md \
-              --latest
+              --title "GlassPrint Latest iOS Build (v2.1.1)" \
+              --notes-file build/release_notes.md
           fi

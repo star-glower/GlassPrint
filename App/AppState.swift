@@ -96,7 +96,7 @@ public final class AppState {
         self.showSetupFlow = !setupCompleted
         self.printHistory = PrintHistoryStore.loadEntries()
         self.connectionManager = PrinterConnectionManager(settings: loadedSettings)
-        self.discoveryService = PrinterDiscoveryService(userDefaultsSuiteName: SharedAppGroupStore.appGroupID)
+        self.discoveryService = PrinterDiscoveryService(userDefaultsSuiteName: SharedAppGroupStore.activeUserDefaultsSuiteName)
         self.diagnosticsService = PrinterDiagnosticsService()
 
         let initialLanguage = loadedSettings.appLanguage

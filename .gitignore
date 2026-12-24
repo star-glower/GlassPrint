@@ -1,0 +1,17 @@
+# Swift Package Manager & Xcode build outputs
+.build/
+.swiftpm/
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+Package.resolved
+
+# Xcode user data
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+*.xcuserdatad
+
+# macOS
+.DS_Store

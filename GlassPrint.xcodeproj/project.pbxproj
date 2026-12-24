@@ -1,0 +1,949 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		7DB96874E6A3259E2272EABC /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4AAAAA13F1C0F1285CD1E0; };
+		3A80B000F2574672C2A0FAD1 /* GlassPrintApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B60F461F2AB18DF54FE791; };
+		C2EA961E857B7529026DCD2D /* HapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4C78F1652E467D7892E2D8; };
+		47D1DBDC44635F8270BA697B /* SharedAppGroupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7197C4DB452ADC371D86C852; };
+		297706CDB5F7446D7A9D0754 /* AtmosphericCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEDBAA335C843D4578754677; };
+		328CC8C85C9C09E539E969FD /* GlassStatusPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13AD0F277BB0F7D0706FB5D3; };
+		B78F769BDBB03E3E99D7465E /* LiquidGlassModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97AEA642349A269092D47286; };
+		05B6310080CFB90437A7B2ED /* ThermalPaperPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E7F029A111040406FC05732; };
+		F46EE46D435A7CBDA81EA267 /* PrintersDiscoverySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6874FB7DD0A09CA6FC59D934; };
+		4CE9EFAD37C1138E3FE7E0A7 /* QuickConnectPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37CEE08DB2F2D8E2B168BEB; };
+		DE9B9BB4D8DE2C7856C93D3D /* TroubleshooterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0D490ECF87C1F38F0E77B1; };
+		33DAE8B6F1F690A59EE0E5A2 /* SetupFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C977319EE406BFA5E4B6985; };
+		E12C9CEDD56A1438300DFBC2 /* PrinterSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB401E4F2AE846A98CA58387; };
+		CA0949A60850566DDD33E49A /* PhotoPrintEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E487A80DFD6B576D7A95F44C; };
+		F5AEEA5777099CEEDCE332FA /* PrintStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0D12EB1B58C0F6D691D0DD; };
+		E37AEDE445702012D528DAFF /* QRLabelEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4C66665237C35C9EEACB93; };
+		76677C1AABFF9F0C3DB4D424 /* QuickNoteEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D7082718D072EF7835332DA; };
+		299F42B03281FEEF24639802 /* StudioMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1612671DC93C22F48142AFE0; };
+		9EBF8A74B20D107CE219E1D2 /* TemplatesGalleryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7359E9968A60C51EC8B9CB5E; };
+		848FD76DD673D58901A472F8 /* DitheringEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73498483816F6D535365D017; };
+		C89EEC06637060C9CEF4EC8A /* ESCPOSBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28BCC4BEB5CF76FD4FCA6398; };
+		55330B9E9BA7EFCB0A6D5D0C /* ESCPOSConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13279B6255836F4BC02A2D11; };
+		F5FA914AC1B9B8EF57B8D9C2 /* ESCPOSStatusParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9497AEC19109043558000D2; };
+		A2DEDE6D7AB8C1BFF28701E2 /* QRAndBarcodeBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EB0D3F7C7DD0364AA295814; };
+		951C8D4AB3CB91B5E5BF95F1 /* RasterEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F68FA0DFB677A3322A4DFCF; };
+		5962C3FBAB280F3A7088F8CF /* ReceiptTemplateEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0077DC76CB889D8EB7945A; };
+		AE53F6B70478F49C3B9421C8 /* TextLayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE98F07839BA68D15F982C70; };
+		8B63532BE4BD9D7C0E46B292 /* UIImageRasterBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BB8F55600B3E7A1AF4FF33; };
+		BACAF9D05815835F27C63BB6 /* ExternalAccessoryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BE128747179CFF2E06C124E; };
+		9235F23F24E061721BA0CA65 /* MockPrinterTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90402777EC0B3E95F2C8B19D; };
+		AFF20352BAD4361FF2ADEF91 /* PrinterConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94ECAF2A123D48277DC11BB2; };
+		0F8E664101EC783868F42F5E /* PrinterDiagnosticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD876ED4C8D561560EB1A69; };
+		7536F07B6B557D8D3F8912C2 /* PrinterDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B5C31F40D3A5DA6884FBD7; };
+		6F45F44ECBE316716AC95897 /* PrinterModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0803F4B7670B34DA6CDC39B4; };
+		27EDAB94BAF9F30598055A12 /* PrinterTransportProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DAB0696C9954E198776E76; };
+		D9619A18143FB28B552C70B1 /* TCPNetworkTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55344E621B67D9280A3C3EA3; };
+		3902A0D95882E4B24ED93244 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4AF57FD163046E7C1831E244; };
+		B6A701104CB3D5C50FF336AF /* GlassPrintShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 32986814192A2B2A758E23AF; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		74853CDF637B9F5FD00BAB74 /* GlassPrintActionExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 908F39FB193B428E8511196E; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A926AF5ABF4F5FDB3DC21B97 /* HapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4C78F1652E467D7892E2D8; };
+		61B2E50CD5D8EF01D41FE527 /* SharedAppGroupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7197C4DB452ADC371D86C852; };
+		E24E22A139D57426365779B3 /* LiquidGlassModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97AEA642349A269092D47286; };
+		6E51F8BEB1E9962B284AEE56 /* DitheringEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73498483816F6D535365D017; };
+		D0E189304B55AC775E7216ED /* ESCPOSBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28BCC4BEB5CF76FD4FCA6398; };
+		073C51187409C66894E859A1 /* ESCPOSConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13279B6255836F4BC02A2D11; };
+		B26B96E13D27CCEC16285A7A /* ESCPOSStatusParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9497AEC19109043558000D2; };
+		050E552FD0FB6D3FC5BEB038 /* QRAndBarcodeBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EB0D3F7C7DD0364AA295814; };
+		2A8F033110FC0E582776DD38 /* RasterEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F68FA0DFB677A3322A4DFCF; };
+		53DBBD03B0B0DF7797A8026E /* ReceiptTemplateEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0077DC76CB889D8EB7945A; };
+		5514FD8855D85306A86DFE01 /* TextLayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE98F07839BA68D15F982C70; };
+		B1E5B31E83300428C57EDA0C /* UIImageRasterBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BB8F55600B3E7A1AF4FF33; };
+		421A8E7679434B6E445C14F5 /* ExternalAccessoryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BE128747179CFF2E06C124E; };
+		BF1DB6448FE9A263B9D41546 /* MockPrinterTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90402777EC0B3E95F2C8B19D; };
+		B174A07EE22AB0CF357BD524 /* PrinterConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94ECAF2A123D48277DC11BB2; };
+		669982CBA77A5EC4A0E7BC7A /* PrinterDiagnosticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD876ED4C8D561560EB1A69; };
+		56BC27926EFC672BF009E61E /* PrinterDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B5C31F40D3A5DA6884FBD7; };
+		706CD705F0350EADD916FCCA /* PrinterModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0803F4B7670B34DA6CDC39B4; };
+		90260B4CEA6E4374C1E58CE5 /* PrinterTransportProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DAB0696C9954E198776E76; };
+		A948092EBF4E39AFE20DC508 /* TCPNetworkTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55344E621B67D9280A3C3EA3; };
+		20B879A07F0B64897F7FA2ED /* SharePrintView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61DC4BFD4AF56FADE9BEED96; };
+		D98CF7B18B31C644CBF71EE8 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14F49FE957484F4B7DC5905; };
+		4A14379F9380539E64CFDD88 /* SharedItemExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E23E7AB16C98BC0E9C6363; };
+		CFCA5E444F3A9794356AD5FD /* ActionPrintViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 112D02CD8401768EBA0F1EAA; };
+		CA790BFCDE6EF2F7B691B7EF /* HapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4C78F1652E467D7892E2D8; };
+		6259A729B65877C9FB7912A0 /* SharedAppGroupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7197C4DB452ADC371D86C852; };
+		213730F7682E4DCAF79857B5 /* LiquidGlassModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97AEA642349A269092D47286; };
+		75254F7096D3E009DC1F630F /* DitheringEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73498483816F6D535365D017; };
+		357D322AF16C96A9220312C2 /* ESCPOSBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28BCC4BEB5CF76FD4FCA6398; };
+		3CFE132146E25C4EE05C8B9D /* ESCPOSConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13279B6255836F4BC02A2D11; };
+		4246CC363B4FC047D946569F /* ESCPOSStatusParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9497AEC19109043558000D2; };
+		078333F4350E234FEF9728B2 /* QRAndBarcodeBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EB0D3F7C7DD0364AA295814; };
+		F39AB765EAC87151B40B84CF /* RasterEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F68FA0DFB677A3322A4DFCF; };
+		89ABC13B70073A598A751F85 /* ReceiptTemplateEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0077DC76CB889D8EB7945A; };
+		FA835EED20F10BF57534A1AA /* TextLayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE98F07839BA68D15F982C70; };
+		AF5C1024BCFF943695756F5C /* UIImageRasterBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BB8F55600B3E7A1AF4FF33; };
+		65BB657D009244458DCE873D /* ExternalAccessoryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BE128747179CFF2E06C124E; };
+		D3A2010346A588F6E2604514 /* MockPrinterTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90402777EC0B3E95F2C8B19D; };
+		FE269990EA7258233E7E28A4 /* PrinterConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94ECAF2A123D48277DC11BB2; };
+		3FE7E6DB40082FBC280630CC /* PrinterDiagnosticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD876ED4C8D561560EB1A69; };
+		B6CF3D5C9E2E76DB35467A7E /* PrinterDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B5C31F40D3A5DA6884FBD7; };
+		67C2377484E01DD2D8946CA9 /* PrinterModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0803F4B7670B34DA6CDC39B4; };
+		E0B9FF33F4873D994312E854 /* PrinterTransportProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DAB0696C9954E198776E76; };
+		33D265156FEE29DA5AD6D415 /* TCPNetworkTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55344E621B67D9280A3C3EA3; };
+		F3652FB698320D3E16202D9E /* SharePrintView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61DC4BFD4AF56FADE9BEED96; };
+		71F8A6BE1244351A2E74A9B0 /* SharedItemExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E23E7AB16C98BC0E9C6363; };
+		9205000241D2E0BD0526F80E /* DitheringAndRasterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9F366633D36AE23C4D2FE6; };
+		0F65AA89A898C54AF7FFADCD /* ESCPOSBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B698082C891F6718C3C158; };
+		448E8E0F3A9BD59CEED754E8 /* MockPrinterAndTemplateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D45C3453C7CFFBB8A03B717; };
+		28F842954EA885F6F646B51E /* QRAndBarcodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0F058CB9B37FAD042E0B72; };
+		9869A6CB170C85F964BC16E8 /* StatusParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D40136F29819ED75F7E137D; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		901752D5A906C56F829A3249 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D1E7D47C5B355E20CB39E86C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 60BB91B40AF55457B7E890F5;
+			remoteInfo = GlassPrintShareExtension;
+		};
+		F4D0FF92DAF16A7C94275BD1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D1E7D47C5B355E20CB39E86C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DEA20AE0224328314445440C;
+			remoteInfo = GlassPrintActionExtension;
+		};
+		8B0B819215311423A94F4C63 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D1E7D47C5B355E20CB39E86C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B42FE1C108F4D045E0030B01;
+			remoteInfo = GlassPrint;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		9AFC59C6E714CFDD267DF293 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B6A701104CB3D5C50FF336AF /* GlassPrintShareExtension.appex in Embed Foundation Extensions */,
+				74853CDF637B9F5FD00BAB74 /* GlassPrintActionExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		B24CED515DEFEC42A55EA04E /* GlassPrint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlassPrint.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		32986814192A2B2A758E23AF /* GlassPrintShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = GlassPrintShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		908F39FB193B428E8511196E /* GlassPrintActionExtension.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = GlassPrintActionExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9BA030CAA343EE15A2E3A638 /* GlassPrintTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GlassPrintTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		112D02CD8401768EBA0F1EAA /* ActionPrintViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionPrintViewController.swift; sourceTree = "<group>"; };
+		5D1789A63EF3D916ECCF9AB2 /* GlassPrintActionExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GlassPrintActionExtension.entitlements; sourceTree = "<group>"; };
+		2F4346B29BD043CF77368563 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CC4AAAAA13F1C0F1285CD1E0 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		4AF57FD163046E7C1831E244 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9B5EFA761D214417A521A171 /* GlassPrint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GlassPrint.entitlements; sourceTree = "<group>"; };
+		C0B60F461F2AB18DF54FE791 /* GlassPrintApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassPrintApp.swift; sourceTree = "<group>"; };
+		1B4C78F1652E467D7892E2D8 /* HapticEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticEngine.swift; sourceTree = "<group>"; };
+		D0F98F4159EFDA9A0679BAF3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7197C4DB452ADC371D86C852 /* SharedAppGroupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAppGroupStore.swift; sourceTree = "<group>"; };
+		FEDBAA335C843D4578754677 /* AtmosphericCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtmosphericCanvas.swift; sourceTree = "<group>"; };
+		13AD0F277BB0F7D0706FB5D3 /* GlassStatusPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassStatusPill.swift; sourceTree = "<group>"; };
+		97AEA642349A269092D47286 /* LiquidGlassModifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassModifiers.swift; sourceTree = "<group>"; };
+		9E7F029A111040406FC05732 /* ThermalPaperPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalPaperPreview.swift; sourceTree = "<group>"; };
+		6874FB7DD0A09CA6FC59D934 /* PrintersDiscoverySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintersDiscoverySheet.swift; sourceTree = "<group>"; };
+		C37CEE08DB2F2D8E2B168BEB /* QuickConnectPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickConnectPopoverView.swift; sourceTree = "<group>"; };
+		EE0D490ECF87C1F38F0E77B1 /* TroubleshooterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroubleshooterSheet.swift; sourceTree = "<group>"; };
+		6C977319EE406BFA5E4B6985 /* SetupFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupFlowView.swift; sourceTree = "<group>"; };
+		BB401E4F2AE846A98CA58387 /* PrinterSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrinterSettingsSheet.swift; sourceTree = "<group>"; };
+		E487A80DFD6B576D7A95F44C /* PhotoPrintEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPrintEditorView.swift; sourceTree = "<group>"; };
+		5D0D12EB1B58C0F6D691D0DD /* PrintStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintStudioView.swift; sourceTree = "<group>"; };
+		9E4C66665237C35C9EEACB93 /* QRLabelEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRLabelEditorView.swift; sourceTree = "<group>"; };
+		9D7082718D072EF7835332DA /* QuickNoteEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickNoteEditorView.swift; sourceTree = "<group>"; };
+		1612671DC93C22F48142AFE0 /* StudioMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioMode.swift; sourceTree = "<group>"; };
+		7359E9968A60C51EC8B9CB5E /* TemplatesGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplatesGalleryView.swift; sourceTree = "<group>"; };
+		91651A58CDFAF0B84DF5C142 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Package.swift; sourceTree = "<group>"; };
+		73498483816F6D535365D017 /* DitheringEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DitheringEngine.swift; sourceTree = "<group>"; };
+		28BCC4BEB5CF76FD4FCA6398 /* ESCPOSBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESCPOSBuilder.swift; sourceTree = "<group>"; };
+		13279B6255836F4BC02A2D11 /* ESCPOSConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESCPOSConstants.swift; sourceTree = "<group>"; };
+		C9497AEC19109043558000D2 /* ESCPOSStatusParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESCPOSStatusParser.swift; sourceTree = "<group>"; };
+		0EB0D3F7C7DD0364AA295814 /* QRAndBarcodeBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRAndBarcodeBuilder.swift; sourceTree = "<group>"; };
+		4F68FA0DFB677A3322A4DFCF /* RasterEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RasterEncoder.swift; sourceTree = "<group>"; };
+		AB0077DC76CB889D8EB7945A /* ReceiptTemplateEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptTemplateEngine.swift; sourceTree = "<group>"; };
+		AE98F07839BA68D15F982C70 /* TextLayoutEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextLayoutEngine.swift; sourceTree = "<group>"; };
+		25BB8F55600B3E7A1AF4FF33 /* UIImageRasterBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImageRasterBridge.swift; sourceTree = "<group>"; };
+		1BE128747179CFF2E06C124E /* ExternalAccessoryTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalAccessoryTransport.swift; sourceTree = "<group>"; };
+		90402777EC0B3E95F2C8B19D /* MockPrinterTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockPrinterTransport.swift; sourceTree = "<group>"; };
+		94ECAF2A123D48277DC11BB2 /* PrinterConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrinterConnectionManager.swift; sourceTree = "<group>"; };
+		8BD876ED4C8D561560EB1A69 /* PrinterDiagnosticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrinterDiagnosticsService.swift; sourceTree = "<group>"; };
+		02B5C31F40D3A5DA6884FBD7 /* PrinterDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrinterDiscoveryService.swift; sourceTree = "<group>"; };
+		0803F4B7670B34DA6CDC39B4 /* PrinterModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrinterModels.swift; sourceTree = "<group>"; };
+		B7DAB0696C9954E198776E76 /* PrinterTransportProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrinterTransportProtocol.swift; sourceTree = "<group>"; };
+		55344E621B67D9280A3C3EA3 /* TCPNetworkTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TCPNetworkTransport.swift; sourceTree = "<group>"; };
+		B66BCDC810D3FCEA23D284EF /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		B00BA33F87E6AB42A3409826 /* GlassPrintShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GlassPrintShareExtension.entitlements; sourceTree = "<group>"; };
+		CDC892FC9BC99EDEF70C058E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		61DC4BFD4AF56FADE9BEED96 /* SharePrintView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePrintView.swift; sourceTree = "<group>"; };
+		D14F49FE957484F4B7DC5905 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		B0E23E7AB16C98BC0E9C6363 /* SharedItemExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedItemExtractor.swift; sourceTree = "<group>"; };
+		2E9F366633D36AE23C4D2FE6 /* DitheringAndRasterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DitheringAndRasterTests.swift; sourceTree = "<group>"; };
+		50B698082C891F6718C3C158 /* ESCPOSBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESCPOSBuilderTests.swift; sourceTree = "<group>"; };
+		9D45C3453C7CFFBB8A03B717 /* MockPrinterAndTemplateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockPrinterAndTemplateTests.swift; sourceTree = "<group>"; };
+		AF0F058CB9B37FAD042E0B72 /* QRAndBarcodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRAndBarcodeTests.swift; sourceTree = "<group>"; };
+		8D40136F29819ED75F7E137D /* StatusParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusParserTests.swift; sourceTree = "<group>"; };
+		B4D5C4CF755002092CD2AC5D /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = project.yml; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		88E88310752929A6B742D1DA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3EB8BE5A76E4EFA5D633E583 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48BBD7FC760F49C8DF13497F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0AFBD17747AAC981D46DD614 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		9C3925A1C58D23473F08CCC0 = {
+			isa = PBXGroup;
+			children = (
+				A7766D557025D2637910F41A /* ActionExtension */,
+				1C48CE29E4E135EE62951B22 /* App */,
+				490CD259D3EED38A828CDE6E /* DesignSystem */,
+				1F26A8704D8CDB03D5D3D4BB /* Features */,
+				7957C254F1F4A0ACAD9E3E65 /* PrinterCore */,
+				49379961FDC56D64F8B36E43 /* ShareExtension */,
+				156052F04525D0F710673CF0 /* Tests */,
+				91651A58CDFAF0B84DF5C142 /* Package.swift */,
+				B66BCDC810D3FCEA23D284EF /* README.md */,
+				B4D5C4CF755002092CD2AC5D /* project.yml */,
+				5151B46607EBC8890D8DFCC2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5151B46607EBC8890D8DFCC2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B24CED515DEFEC42A55EA04E /* GlassPrint.app */,
+				32986814192A2B2A758E23AF /* GlassPrintShareExtension.appex */,
+				908F39FB193B428E8511196E /* GlassPrintActionExtension.appex */,
+				9BA030CAA343EE15A2E3A638 /* GlassPrintTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A7766D557025D2637910F41A /* ActionExtension */ = {
+			isa = PBXGroup;
+			children = (
+				112D02CD8401768EBA0F1EAA /* ActionPrintViewController.swift */,
+				5D1789A63EF3D916ECCF9AB2 /* GlassPrintActionExtension.entitlements */,
+				2F4346B29BD043CF77368563 /* Info.plist */,
+			);
+			path = ActionExtension;
+			sourceTree = "<group>";
+		};
+		1C48CE29E4E135EE62951B22 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				CC4AAAAA13F1C0F1285CD1E0 /* AppState.swift */,
+				4AF57FD163046E7C1831E244 /* Assets.xcassets */,
+				9B5EFA761D214417A521A171 /* GlassPrint.entitlements */,
+				C0B60F461F2AB18DF54FE791 /* GlassPrintApp.swift */,
+				1B4C78F1652E467D7892E2D8 /* HapticEngine.swift */,
+				D0F98F4159EFDA9A0679BAF3 /* Info.plist */,
+				7197C4DB452ADC371D86C852 /* SharedAppGroupStore.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		0085D74E3FA783624C0A5E4E /* LiquidGlass */ = {
+			isa = PBXGroup;
+			children = (
+				FEDBAA335C843D4578754677 /* AtmosphericCanvas.swift */,
+				13AD0F277BB0F7D0706FB5D3 /* GlassStatusPill.swift */,
+				97AEA642349A269092D47286 /* LiquidGlassModifiers.swift */,
+				9E7F029A111040406FC05732 /* ThermalPaperPreview.swift */,
+			);
+			path = LiquidGlass;
+			sourceTree = "<group>";
+		};
+		490CD259D3EED38A828CDE6E /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				0085D74E3FA783624C0A5E4E /* LiquidGlass */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		AB0ED1A391F5F9B00B752044 /* Discovery */ = {
+			isa = PBXGroup;
+			children = (
+				6874FB7DD0A09CA6FC59D934 /* PrintersDiscoverySheet.swift */,
+				C37CEE08DB2F2D8E2B168BEB /* QuickConnectPopoverView.swift */,
+				EE0D490ECF87C1F38F0E77B1 /* TroubleshooterSheet.swift */,
+			);
+			path = Discovery;
+			sourceTree = "<group>";
+		};
+		3BF44E8269DC59BEDCE7E9BB /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				6C977319EE406BFA5E4B6985 /* SetupFlowView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		E74680E53F3891CD30247774 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				BB401E4F2AE846A98CA58387 /* PrinterSettingsSheet.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		950662A3627552F83382A971 /* Studio */ = {
+			isa = PBXGroup;
+			children = (
+				E487A80DFD6B576D7A95F44C /* PhotoPrintEditorView.swift */,
+				5D0D12EB1B58C0F6D691D0DD /* PrintStudioView.swift */,
+				9E4C66665237C35C9EEACB93 /* QRLabelEditorView.swift */,
+				9D7082718D072EF7835332DA /* QuickNoteEditorView.swift */,
+				1612671DC93C22F48142AFE0 /* StudioMode.swift */,
+				7359E9968A60C51EC8B9CB5E /* TemplatesGalleryView.swift */,
+			);
+			path = Studio;
+			sourceTree = "<group>";
+		};
+		1F26A8704D8CDB03D5D3D4BB /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				AB0ED1A391F5F9B00B752044 /* Discovery */,
+				3BF44E8269DC59BEDCE7E9BB /* Onboarding */,
+				E74680E53F3891CD30247774 /* Settings */,
+				950662A3627552F83382A971 /* Studio */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		235D2F937691298E307A0737 /* ESCPOS */ = {
+			isa = PBXGroup;
+			children = (
+				73498483816F6D535365D017 /* DitheringEngine.swift */,
+				28BCC4BEB5CF76FD4FCA6398 /* ESCPOSBuilder.swift */,
+				13279B6255836F4BC02A2D11 /* ESCPOSConstants.swift */,
+				C9497AEC19109043558000D2 /* ESCPOSStatusParser.swift */,
+				0EB0D3F7C7DD0364AA295814 /* QRAndBarcodeBuilder.swift */,
+				4F68FA0DFB677A3322A4DFCF /* RasterEncoder.swift */,
+				AB0077DC76CB889D8EB7945A /* ReceiptTemplateEngine.swift */,
+				AE98F07839BA68D15F982C70 /* TextLayoutEngine.swift */,
+				25BB8F55600B3E7A1AF4FF33 /* UIImageRasterBridge.swift */,
+			);
+			path = ESCPOS;
+			sourceTree = "<group>";
+		};
+		1FB7DF98E8730C90B7861B24 /* Transport */ = {
+			isa = PBXGroup;
+			children = (
+				1BE128747179CFF2E06C124E /* ExternalAccessoryTransport.swift */,
+				90402777EC0B3E95F2C8B19D /* MockPrinterTransport.swift */,
+				94ECAF2A123D48277DC11BB2 /* PrinterConnectionManager.swift */,
+				8BD876ED4C8D561560EB1A69 /* PrinterDiagnosticsService.swift */,
+				02B5C31F40D3A5DA6884FBD7 /* PrinterDiscoveryService.swift */,
+				0803F4B7670B34DA6CDC39B4 /* PrinterModels.swift */,
+				B7DAB0696C9954E198776E76 /* PrinterTransportProtocol.swift */,
+				55344E621B67D9280A3C3EA3 /* TCPNetworkTransport.swift */,
+			);
+			path = Transport;
+			sourceTree = "<group>";
+		};
+		7957C254F1F4A0ACAD9E3E65 /* PrinterCore */ = {
+			isa = PBXGroup;
+			children = (
+				235D2F937691298E307A0737 /* ESCPOS */,
+				1FB7DF98E8730C90B7861B24 /* Transport */,
+			);
+			path = PrinterCore;
+			sourceTree = "<group>";
+		};
+		49379961FDC56D64F8B36E43 /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				B00BA33F87E6AB42A3409826 /* GlassPrintShareExtension.entitlements */,
+				CDC892FC9BC99EDEF70C058E /* Info.plist */,
+				61DC4BFD4AF56FADE9BEED96 /* SharePrintView.swift */,
+				D14F49FE957484F4B7DC5905 /* ShareViewController.swift */,
+				B0E23E7AB16C98BC0E9C6363 /* SharedItemExtractor.swift */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		156052F04525D0F710673CF0 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				2E9F366633D36AE23C4D2FE6 /* DitheringAndRasterTests.swift */,
+				50B698082C891F6718C3C158 /* ESCPOSBuilderTests.swift */,
+				9D45C3453C7CFFBB8A03B717 /* MockPrinterAndTemplateTests.swift */,
+				AF0F058CB9B37FAD042E0B72 /* QRAndBarcodeTests.swift */,
+				8D40136F29819ED75F7E137D /* StatusParserTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B42FE1C108F4D045E0030B01 /* GlassPrint */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1702BA516A4D55954102EFFF /* Build configuration list for PBXNativeTarget "GlassPrint" */;
+			buildPhases = (
+				671F04D52489375FB5D4402F /* Sources */,
+				88E88310752929A6B742D1DA /* Frameworks */,
+				D92B6D3D1982D486F4792C8D /* Resources */,
+				9AFC59C6E714CFDD267DF293 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EDCB02432AC5F7246AF88E37 /* PBXTargetDependency */,
+				BE621A7C3D6F05AC4FBB90EF /* PBXTargetDependency */,
+			);
+			name = GlassPrint;
+			productName = GlassPrint;
+			productReference = B24CED515DEFEC42A55EA04E /* GlassPrint.app */;
+			productType = "com.apple.product-type.application";
+		};
+		60BB91B40AF55457B7E890F5 /* GlassPrintShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C86B9341FBE7521A534D401F /* Build configuration list for PBXNativeTarget "GlassPrintShareExtension" */;
+			buildPhases = (
+				BB42414C7007E9B10B714810 /* Sources */,
+				3EB8BE5A76E4EFA5D633E583 /* Frameworks */,
+				DC7785D2705232F2ACD494B2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GlassPrintShareExtension;
+			productName = GlassPrintShareExtension;
+			productReference = 32986814192A2B2A758E23AF /* GlassPrintShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		DEA20AE0224328314445440C /* GlassPrintActionExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BD1E3342B1238D689E665473 /* Build configuration list for PBXNativeTarget "GlassPrintActionExtension" */;
+			buildPhases = (
+				FB3579D34823F134EF264C15 /* Sources */,
+				48BBD7FC760F49C8DF13497F /* Frameworks */,
+				3BD77B9AC88E48F105DE99C0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GlassPrintActionExtension;
+			productName = GlassPrintActionExtension;
+			productReference = 908F39FB193B428E8511196E /* GlassPrintActionExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		0B39B22802A42453BDE7D285 /* GlassPrintTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4AEB75644C23FDCFA2B79EAD /* Build configuration list for PBXNativeTarget "GlassPrintTests" */;
+			buildPhases = (
+				A370A7275B25D94D575AC119 /* Sources */,
+				0AFBD17747AAC981D46DD614 /* Frameworks */,
+				005BDCE7160D7B9109CE135E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A12AED8A2CB5C67B69BDCACC /* PBXTargetDependency */,
+			);
+			name = GlassPrintTests;
+			productName = GlassPrintTests;
+			productReference = 9BA030CAA343EE15A2E3A638 /* GlassPrintTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D1E7D47C5B355E20CB39E86C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					B42FE1C108F4D045E0030B01 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					60BB91B40AF55457B7E890F5 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					DEA20AE0224328314445440C = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					0B39B22802A42453BDE7D285 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = B42FE1C108F4D045E0030B01;
+					};
+				};
+			};
+			buildConfigurationList = 3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "GlassPrint" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 9C3925A1C58D23473F08CCC0;
+			productRefGroup = 5151B46607EBC8890D8DFCC2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B42FE1C108F4D045E0030B01 /* GlassPrint */,
+				60BB91B40AF55457B7E890F5 /* GlassPrintShareExtension */,
+				DEA20AE0224328314445440C /* GlassPrintActionExtension */,
+				0B39B22802A42453BDE7D285 /* GlassPrintTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D92B6D3D1982D486F4792C8D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3902A0D95882E4B24ED93244,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DC7785D2705232F2ACD494B2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3BD77B9AC88E48F105DE99C0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		005BDCE7160D7B9109CE135E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		671F04D52489375FB5D4402F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7DB96874E6A3259E2272EABC,
+				3A80B000F2574672C2A0FAD1,
+				C2EA961E857B7529026DCD2D,
+				47D1DBDC44635F8270BA697B,
+				297706CDB5F7446D7A9D0754,
+				328CC8C85C9C09E539E969FD,
+				B78F769BDBB03E3E99D7465E,
+				05B6310080CFB90437A7B2ED,
+				F46EE46D435A7CBDA81EA267,
+				4CE9EFAD37C1138E3FE7E0A7,
+				DE9B9BB4D8DE2C7856C93D3D,
+				33DAE8B6F1F690A59EE0E5A2,
+				E12C9CEDD56A1438300DFBC2,
+				CA0949A60850566DDD33E49A,
+				F5AEEA5777099CEEDCE332FA,
+				E37AEDE445702012D528DAFF,
+				76677C1AABFF9F0C3DB4D424,
+				299F42B03281FEEF24639802,
+				9EBF8A74B20D107CE219E1D2,
+				848FD76DD673D58901A472F8,
+				C89EEC06637060C9CEF4EC8A,
+				55330B9E9BA7EFCB0A6D5D0C,
+				F5FA914AC1B9B8EF57B8D9C2,
+				A2DEDE6D7AB8C1BFF28701E2,
+				951C8D4AB3CB91B5E5BF95F1,
+				5962C3FBAB280F3A7088F8CF,
+				AE53F6B70478F49C3B9421C8,
+				8B63532BE4BD9D7C0E46B292,
+				BACAF9D05815835F27C63BB6,
+				9235F23F24E061721BA0CA65,
+				AFF20352BAD4361FF2ADEF91,
+				0F8E664101EC783868F42F5E,
+				7536F07B6B557D8D3F8912C2,
+				6F45F44ECBE316716AC95897,
+				27EDAB94BAF9F30598055A12,
+				D9619A18143FB28B552C70B1,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB42414C7007E9B10B714810 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A926AF5ABF4F5FDB3DC21B97,
+				61B2E50CD5D8EF01D41FE527,
+				E24E22A139D57426365779B3,
+				6E51F8BEB1E9962B284AEE56,
+				D0E189304B55AC775E7216ED,
+				073C51187409C66894E859A1,
+				B26B96E13D27CCEC16285A7A,
+				050E552FD0FB6D3FC5BEB038,
+				2A8F033110FC0E582776DD38,
+				53DBBD03B0B0DF7797A8026E,
+				5514FD8855D85306A86DFE01,
+				B1E5B31E83300428C57EDA0C,
+				421A8E7679434B6E445C14F5,
+				BF1DB6448FE9A263B9D41546,
+				B174A07EE22AB0CF357BD524,
+				669982CBA77A5EC4A0E7BC7A,
+				56BC27926EFC672BF009E61E,
+				706CD705F0350EADD916FCCA,
+				90260B4CEA6E4374C1E58CE5,
+				A948092EBF4E39AFE20DC508,
+				20B879A07F0B64897F7FA2ED,
+				D98CF7B18B31C644CBF71EE8,
+				4A14379F9380539E64CFDD88,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB3579D34823F134EF264C15 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CFCA5E444F3A9794356AD5FD,
+				CA790BFCDE6EF2F7B691B7EF,
+				6259A729B65877C9FB7912A0,
+				213730F7682E4DCAF79857B5,
+				75254F7096D3E009DC1F630F,
+				357D322AF16C96A9220312C2,
+				3CFE132146E25C4EE05C8B9D,
+				4246CC363B4FC047D946569F,
+				078333F4350E234FEF9728B2,
+				F39AB765EAC87151B40B84CF,
+				89ABC13B70073A598A751F85,
+				FA835EED20F10BF57534A1AA,
+				AF5C1024BCFF943695756F5C,
+				65BB657D009244458DCE873D,
+				D3A2010346A588F6E2604514,
+				FE269990EA7258233E7E28A4,
+				3FE7E6DB40082FBC280630CC,
+				B6CF3D5C9E2E76DB35467A7E,
+				67C2377484E01DD2D8946CA9,
+				E0B9FF33F4873D994312E854,
+				33D265156FEE29DA5AD6D415,
+				F3652FB698320D3E16202D9E,
+				71F8A6BE1244351A2E74A9B0,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A370A7275B25D94D575AC119 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9205000241D2E0BD0526F80E,
+				0F65AA89A898C54AF7FFADCD,
+				448E8E0F3A9BD59CEED754E8,
+				28F842954EA885F6F646B51E,
+				9869A6CB170C85F964BC16E8,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		EDCB02432AC5F7246AF88E37 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 60BB91B40AF55457B7E890F5 /* GlassPrintShareExtension */;
+			targetProxy = 901752D5A906C56F829A3249 /* PBXContainerItemProxy */;
+		};
+		BE621A7C3D6F05AC4FBB90EF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DEA20AE0224328314445440C /* GlassPrintActionExtension */;
+			targetProxy = F4D0FF92DAF16A7C94275BD1 /* PBXContainerItemProxy */;
+		};
+		A12AED8A2CB5C67B69BDCACC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B42FE1C108F4D045E0030B01 /* GlassPrint */;
+			targetProxy = 8B0B819215311423A94F4C63 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		855D4B0C75ECD556474FD8F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4E74312DBBD620AE1CB5D771 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		58A20B8A7BC206F44523A668 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/GlassPrint.entitlements;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		39AE1ACF849CA09DA585A740 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/GlassPrint.entitlements;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		A5FBCDE20BE6490397D24D69 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/GlassPrintShareExtension.entitlements;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.app.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		B27EEF54B737117505BE7F55 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/GlassPrintShareExtension.entitlements;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.app.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		96434C9A9A065093D08C327A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ActionExtension/GlassPrintActionExtension.entitlements;
+				INFOPLIST_FILE = ActionExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.app.ActionExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		A350DA13375F59D298B0530E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ActionExtension/GlassPrintActionExtension.entitlements;
+				INFOPLIST_FILE = ActionExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.app.ActionExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		BCC8EDF70990CEF1F4118A75 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassPrint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassPrint";
+			};
+			name = Debug;
+		};
+		48164533E22CAE5515E6113A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.glassprint.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassPrint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassPrint";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "GlassPrint" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				855D4B0C75ECD556474FD8F5 /* Debug */,
+				4E74312DBBD620AE1CB5D771 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1702BA516A4D55954102EFFF /* Build configuration list for PBXNativeTarget "GlassPrint" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				58A20B8A7BC206F44523A668 /* Debug */,
+				39AE1ACF849CA09DA585A740 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C86B9341FBE7521A534D401F /* Build configuration list for PBXNativeTarget "GlassPrintShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5FBCDE20BE6490397D24D69 /* Debug */,
+				B27EEF54B737117505BE7F55 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BD1E3342B1238D689E665473 /* Build configuration list for PBXNativeTarget "GlassPrintActionExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				96434C9A9A065093D08C327A /* Debug */,
+				A350DA13375F59D298B0530E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4AEB75644C23FDCFA2B79EAD /* Build configuration list for PBXNativeTarget "GlassPrintTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BCC8EDF70990CEF1F4118A75 /* Debug */,
+				48164533E22CAE5515E6113A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D1E7D47C5B355E20CB39E86C /* Project object */;
+}

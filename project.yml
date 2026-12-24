@@ -1,0 +1,152 @@
+name: GlassPrint
+options:
+  bundleIdPrefix: com.glassprint
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "26.0"
+  generateEmptyDirectories: true
+  createIntermediateGroups: true
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    GENERATE_INFOPLIST_FILE: NO
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+    SUPPORTS_MACCATALYST: NO
+
+targets:
+  GlassPrint:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - GlassPrint.entitlements
+      - path: DesignSystem
+      - path: Features
+      - path: PrinterCore
+    info:
+      path: App/Info.plist
+    entitlements:
+      path: App/GlassPrint.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.glassprint.app
+        PRODUCT_NAME: GlassPrint
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/GlassPrint.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+    dependencies:
+      - target: GlassPrintShareExtension
+        embed: true
+      - target: GlassPrintActionExtension
+        embed: true
+
+  GlassPrintShareExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: ShareExtension
+        excludes:
+          - Info.plist
+          - GlassPrintShareExtension.entitlements
+      - path: App/SharedAppGroupStore.swift
+      - path: App/HapticEngine.swift
+      - path: PrinterCore
+      - path: DesignSystem/LiquidGlass/LiquidGlassModifiers.swift
+    info:
+      path: ShareExtension/Info.plist
+    entitlements:
+      path: ShareExtension/GlassPrintShareExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.glassprint.app.ShareExtension
+        PRODUCT_NAME: GlassPrintShareExtension
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/GlassPrintShareExtension.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+
+  GlassPrintActionExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: ActionExtension
+        excludes:
+          - Info.plist
+          - GlassPrintActionExtension.entitlements
+      - path: ShareExtension/SharedItemExtractor.swift
+      - path: ShareExtension/SharePrintView.swift
+      - path: App/SharedAppGroupStore.swift
+      - path: App/HapticEngine.swift
+      - path: PrinterCore
+      - path: DesignSystem/LiquidGlass/LiquidGlassModifiers.swift
+    info:
+      path: ActionExtension/Info.plist
+    entitlements:
+      path: ActionExtension/GlassPrintActionExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.glassprint.app.ActionExtension
+        PRODUCT_NAME: GlassPrintActionExtension
+        INFOPLIST_FILE: ActionExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ActionExtension/GlassPrintActionExtension.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+
+  GlassPrintTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.glassprint.tests
+        PRODUCT_NAME: GlassPrintTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/GlassPrint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassPrint"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: GlassPrint
+
+schemes:
+  GlassPrint:
+    build:
+      targets:
+        GlassPrint: all
+        GlassPrintShareExtension: all
+        GlassPrintActionExtension: all
+        GlassPrintTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - GlassPrintTests
+    archive:
+      config: Release

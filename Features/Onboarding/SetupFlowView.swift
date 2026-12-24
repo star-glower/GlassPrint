@@ -28,8 +28,6 @@ public struct SetupFlowView: View {
     public init() {}
 
     public var body: some View {
-        @Bindable var bindableState = appState
-
         ZStack {
             AtmosphericCanvas()
                 .ignoresSafeArea()
@@ -48,7 +46,7 @@ public struct SetupFlowView: View {
                                     .frame(height: 1)
                                     .id("setupTop")
 
-                                stepContent(bindableState: bindableState)
+                                stepContent(bindableState: Bindable(appState))
                                     .id(currentStep)
                                     .transition(stepTransition)
                             }

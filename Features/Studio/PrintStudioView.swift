@@ -38,7 +38,7 @@ public struct PrintStudioView: View {
                         .animation(.spring(response: 0.32, dampingFraction: 0.86), value: appState.selectedMode)
 
                         if isEditorExpanded {
-                            editorCard(bindableState: bindableState, scrollProxy: scrollProxy)
+                            editorCard(bindableState: Bindable(appState), scrollProxy: scrollProxy)
                                 .id(editorAnchorID)
                                 .transition(
                                     .asymmetric(

@@ -675,7 +675,8 @@ public actor PrinterDiscoveryService {
             )
             guard result == 0 else { continue }
 
-            let ip = String(cString: hostnameBuffer)
+            let ipBytes = hostnameBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+            let ip = String(decoding: ipBytes, as: UTF8.self)
             guard !ip.hasPrefix("169.254.") else { continue }
 
             if name == "en0" {

@@ -325,7 +325,7 @@ private final class LockedBox<Value>: @unchecked Sendable {
     }
 
     func withLock<R>(_ body: (inout Value) throws -> R) rethrows -> R {
-        lock.withLock {
+        try lock.withLock {
             try body(&value)
         }
     }

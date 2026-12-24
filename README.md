@@ -1,5 +1,7 @@
 # GlassPrint
 
+> Made by **StarGlower** ([`@star-glower`](https://github.com/star-glower))
+
 Native SwiftUI thermal receipt printing studio for the **Epson TM-m30 (Model M335B, variant 112)** — built with **pure ESC/POS** over raw TCP/9100 and Bluetooth MFi (`ExternalAccessory`), with **zero proprietary vendor SDKs**.
 
 Designed for **iOS 26 Liquid Glass** with graceful `#available(iOS 26.0, *)` fallbacks on **iOS 18+**, strict **Swift 6 concurrency**, a guided **4-step Setup Flow**, an iOS **Share Extension**, and a **"Print with GlassPrint"** Share Sheet **Action Extension** for PDF & text files.
@@ -167,3 +169,9 @@ swift test
 ```
 
 The exact same `Tests/` files compile inside both `GlassPrintCoreTests` (Linux SwiftPM) and `GlassPrintTests` (Xcode).
+
+---
+
+## Credits
+
+Made by **StarGlower** ([`@star-glower`](https://github.com/star-glower)).

@@ -1643,6 +1643,12 @@ public enum ReceiptTemplateEngine {
                 ru: "Если этот чек чёткий, печать работает.",
                 language: lang
             ))
+            builder.line(L10n.pick(
+                en: "GlassPrint | Made by StarGlower",
+                de: "GlassPrint | Erstellt von StarGlower",
+                ru: "GlassPrint | Создано StarGlower",
+                language: lang
+            ))
             builder.font(.fontA)
 
             finalize(&builder, settings: settings)

@@ -6,7 +6,7 @@ Practical guide for installing GlassPrint's **unsigned `.ipa` packages** with po
 
 ## Why GlassPrint Ships Unsigned IPAs Only
 
-Producing an Apple-signed `.ipa` requires a paid **Apple Developer Program** membership (**$99/year**). To keep GlassPrint free and open to install on your own device without relying on a maintainer's paid certificate, [`.github/workflows/build-ipa.yml`](.github/workflows/build-ipa.yml) builds **unsigned Release `.ipa` packages** on `macos-26` (Xcode 26) with `CODE_SIGNING_ALLOWED=NO` and publishes them automatically to both immutable versioned releases (e.g., **`v2.1.1`**, build `4`, with versioned filenames like `GlassPrint-2.1.1-SideloadLite-Unsigned.ipa`) and the **`latest` GitHub Release** (plus 30-day workflow artifacts).
+Producing an Apple-signed `.ipa` requires a paid **Apple Developer Program** membership (**$99/year**). To keep GlassPrint free and open to install on your own device without relying on a maintainer's paid certificate, [`.github/workflows/build-ipa.yml`](.github/workflows/build-ipa.yml) builds **unsigned Release `.ipa` packages** on `macos-26` (Xcode 26) with `CODE_SIGNING_ALLOWED=NO` and publishes them automatically to both immutable versioned releases (e.g., **`v2.1.2`**, build `5`, with versioned filenames like `GlassPrint-2.1.2-SideloadLite-Unsigned.ipa`) and the **`latest` GitHub Release** (plus 30-day workflow artifacts).
 
 You re-sign the `.ipa` locally using your own free Apple ID, signing certificate (`.p12` + `.mobileprovision`), or TrollStore.
 
@@ -40,11 +40,11 @@ Every extension embedded inside an `.ipa` has its own bundle identifier and cons
 
 ## Tips by 3rd-Party Signer
 
-### WSF Portal / Feather (`v2.1.1`, Build `4`)
+### WSF Portal / Feather (`v2.1.2`, Build `5`)
 
-- **Recommended download & import path:** Download the immutable versioned **`GlassPrint-2.1.1-SideloadLite-Unsigned.ipa`** directly in **Safari**, save it to **Files**, then open **Feather / WSF Portal** and tap **`+ → Import File`**. Avoid stale `latest` downloads or interrupted in-app URL fetches.
-- **Replacing a broken older entry:** If a previous GlassPrint entry showed **`Identifier: Unknown`**, a blank name (`""`), or a white square icon, **swipe-delete that broken entry from your `Unsigned` library first** before importing `v2.1.1`.
-- **What `v2.1.1` (build `4`) fixes for WSF Portal / Feather:**
+- **Recommended download & import path:** Download the immutable versioned **`GlassPrint-2.1.2-SideloadLite-Unsigned.ipa`** directly in **Safari**, save it to **Files**, then open **Feather / WSF Portal** and tap **`+ → Import File`**. Avoid stale `latest` downloads or interrupted in-app URL fetches.
+- **Replacing a broken older entry:** If a previous GlassPrint entry showed **`Identifier: Unknown`**, a blank name (`""`), or a white square icon, **swipe-delete that broken entry from your `Unsigned` library first** before importing `v2.1.2`.
+- **What `v2.1.1+` fixes for WSF Portal / Feather:**
   - **Clean stripped Release archive** — built with `xcodebuild archive`, stripped cleanly, and free of coverage instrumentation (`__LLVM_COV`).
   - **Metadata-first ZIP ordering** — `Payload/GlassPrint.app/Info.plist`, `PkgInfo`, and `AppIcon*.png` are packaged before the main executable, with no Info-ZIP `UT`/`ux` extra fields and normalized `0755`/`0644` permissions.
   - **Standard uncrushed PNG icons** — 3-slot `universal`, `dark`, and `tinted` `AppIcon.appiconset` with standard `IHDR` PNG files (no `CgBI` crushing).

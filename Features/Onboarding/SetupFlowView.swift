@@ -297,6 +297,8 @@ public struct SetupFlowView: View {
             }
 
             featureHighlightsCard
+
+            madeByCreditBadge
         }
     }
 
@@ -1604,7 +1606,30 @@ public struct SetupFlowView: View {
 
             // Readiness summary
             readinessSummaryCard
+
+            madeByCreditBadge
         }
+    }
+
+    private var madeByCreditBadge: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "star.fill")
+                .font(.caption2)
+                .foregroundStyle(.blue.opacity(0.8))
+            Text(
+                L10n.pick(
+                    en: "Made by | StarGlower",
+                    de: "Erstellt von | StarGlower",
+                    ru: "Создано | StarGlower",
+                    language: lang
+                )
+            )
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 2)
+        .accessibilityElement(children: .combine)
     }
 
     private func appBadge(icon: String, title: String, color: Color) -> some View {

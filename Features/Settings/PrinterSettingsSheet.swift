@@ -513,6 +513,30 @@ public struct PrinterSettingsSheet: View {
                 value: "GlassPrint"
             )
             aboutRow(
+                label: L10n.pick(en: "Made by", de: "Erstellt von", ru: "Создано", language: lang),
+                value: "StarGlower"
+            )
+            aboutRow(
+                label: L10n.pick(en: "Version", de: "Version", ru: "Версия", language: lang),
+                value: appVersionDisplay
+            )
+            if let repoURL = URL(string: "https://github.com/star-glower/GlassPrint") {
+                Link(destination: repoURL) {
+                    HStack {
+                        Text("GitHub")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        HStack(spacing: 4) {
+                            Text("@star-glower")
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(.blue)
+                    }
+                    .font(.subheadline)
+                }
+            }
+            aboutRow(
                 label: L10n.pick(en: "Printer Target", de: "Zieldrucker", ru: "Целевой принтер", language: lang),
                 value: "Epson TM-m30 (M335B / 112)"
             )
@@ -545,9 +569,9 @@ public struct PrinterSettingsSheet: View {
             )
 
             Text(L10n.pick(
-                en: "GlassPrint speaks raw ESC/POS directly to the Epson TM-m30 (M335B / 112) over Wi-Fi/Ethernet TCP 9100 and MFi External Accessory (com.epson.escpos) with zero proprietary SDKs.",
-                de: "GlassPrint spricht natives ESC/POS direkt mit dem Epson TM-m30 (M335B / 112) über WLAN/Ethernet TCP 9100 und MFi External Accessory (com.epson.escpos) – ganz ohne proprietäre SDKs.",
-                ru: "GlassPrint общается напрямую с Epson TM-m30 (M335B / 112) по чистому ESC/POS через Wi-Fi/Ethernet TCP 9100 и MFi External Accessory (com.epson.escpos) без проприетарных SDK.",
+                en: "Made by StarGlower. GlassPrint speaks raw ESC/POS directly to the Epson TM-m30 (M335B / 112) over Wi-Fi/Ethernet TCP 9100 and MFi External Accessory (com.epson.escpos) with zero proprietary SDKs.",
+                de: "Erstellt von StarGlower. GlassPrint spricht natives ESC/POS direkt mit dem Epson TM-m30 (M335B / 112) über WLAN/Ethernet TCP 9100 und MFi External Accessory (com.epson.escpos) – ganz ohne proprietäre SDKs.",
+                ru: "Создано StarGlower. GlassPrint общается напрямую с Epson TM-m30 (M335B / 112) по чистому ESC/POS через Wi-Fi/Ethernet TCP 9100 и MFi External Accessory (com.epson.escpos) без проприетарных SDK.",
                 language: lang
             ))
             .font(.caption)
@@ -559,6 +583,19 @@ public struct PrinterSettingsSheet: View {
     }
 
     // MARK: - Helpers
+
+    private var appVersionDisplay: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        switch (short, build) {
+        case let (s?, b?) where !s.isEmpty && !b.isEmpty:
+            return "\(s) (\(b))"
+        case let (s?, _) where !s.isEmpty:
+            return s
+        default:
+            return "2.1.2"
+        }
+    }
 
     private func aboutRow(label: String, value: String) -> some View {
         HStack {

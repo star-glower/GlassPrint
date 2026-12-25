@@ -187,6 +187,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
     public var printDensityHint: Int
     public var printDarkness: PrintDarkness
     public var appLanguage: AppLanguage
+    public var allowAutoPrintFromLinks: Bool
 
     private enum CodingKeys: String, CodingKey {
         case paperWidth
@@ -201,6 +202,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         case printDensityHint
         case printDarkness
         case appLanguage
+        case allowAutoPrintFromLinks
     }
 
     public init(
@@ -215,7 +217,8 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         codePage: ESCPOSCodePage = .cp437,
         printDensityHint: Int = 100,
         printDarkness: PrintDarkness = .normal,
-        appLanguage: AppLanguage = .english
+        appLanguage: AppLanguage = .english,
+        allowAutoPrintFromLinks: Bool = false
     ) {
         self.paperWidth = paperWidth
         self.autoCut = autoCut
@@ -229,6 +232,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         self.printDensityHint = printDensityHint
         self.printDarkness = printDarkness
         self.appLanguage = appLanguage
+        self.allowAutoPrintFromLinks = allowAutoPrintFromLinks
     }
 
     public init(from decoder: Decoder) throws {
@@ -245,6 +249,7 @@ public struct PrinterSettings: Codable, Equatable, Sendable {
         self.printDensityHint = try container.decode(Int.self, forKey: .printDensityHint)
         self.printDarkness = try container.decodeIfPresent(PrintDarkness.self, forKey: .printDarkness) ?? .normal
         self.appLanguage = try container.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .english
+        self.allowAutoPrintFromLinks = try container.decodeIfPresent(Bool.self, forKey: .allowAutoPrintFromLinks) ?? false
     }
 
     public static let `default` = PrinterSettings()

@@ -6,6 +6,8 @@ public enum CalendarFunKind: String, CaseIterable, Identifiable, Codable, Sendab
     case weeklyPlanner
     case billSplitter
     case fortuneSlip
+    case triviaCard
+    case wouldYouRather
 
     public var id: String { rawValue }
 
@@ -23,6 +25,10 @@ public enum CalendarFunKind: String, CaseIterable, Identifiable, Codable, Sendab
             L10n.pick(en: "Bill Splitter", de: "Rechnung teilen", ru: "Разделить счёт", language: language)
         case .fortuneSlip:
             L10n.pick(en: "Fortune Slip", de: "Glückskeks", ru: "Предсказание", language: language)
+        case .triviaCard:
+            L10n.pick(en: "Trivia Card", de: "Quizkarte", ru: "Викторина", language: language)
+        case .wouldYouRather:
+            L10n.pick(en: "Would You Rather", de: "Entweder / Oder", ru: "Что выберешь?", language: language)
         }
     }
 
@@ -32,6 +38,8 @@ public enum CalendarFunKind: String, CaseIterable, Identifiable, Codable, Sendab
         case .weeklyPlanner: "list.bullet.rectangle"
         case .billSplitter: "dollarsign.circle"
         case .fortuneSlip: "sparkles"
+        case .triviaCard: "questionmark.circle"
+        case .wouldYouRather: "bubble.left.and.bubble.right"
         }
     }
 }
@@ -118,8 +126,52 @@ public struct FortuneSlip: Equatable, Sendable {
     }
 }
 
+/// A multiple-choice trivia card with an optional fold-to-reveal answer section.
+public struct TriviaCard: Equatable, Codable, Sendable {
+    public let question: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let category: String
+    public let seed: UInt64
+
+    public init(
+        question: String,
+        options: [String],
+        correctIndex: Int,
+        category: String,
+        seed: UInt64
+    ) {
+        self.question = question
+        self.options = options
+        self.correctIndex = correctIndex
+        self.category = category
+        self.seed = seed
+    }
+}
+
+/// A two-option conversation prompt formatted for printed voting slips.
+public struct ConversationPrompt: Equatable, Codable, Sendable {
+    public let optionA: String
+    public let optionB: String
+    public let category: String
+    public let seed: UInt64
+
+    public init(
+        optionA: String,
+        optionB: String,
+        category: String,
+        seed: UInt64
+    ) {
+        self.optionA = optionA
+        self.optionB = optionB
+        self.category = category
+        self.seed = seed
+    }
+}
+
 /// Pure Foundation generator for monospace calendars, weekly planners,
-/// bill-split receipts, and deterministic fortune slips in English, German, and Russian.
+/// bill-split receipts, deterministic fortune slips, trivia cards,
+/// and conversation prompts in English, German, and Russian.
 public enum ThermalCalendarEngine {
     // MARK: - Text Line Generators
 
@@ -266,6 +318,16 @@ public enum ThermalCalendarEngine {
         )
     }
 
+    /// Returns the currency symbol/unit used by bill-split receipts for `language`.
+    /// Matches `buildBillSplitESCPOS` exactly (`"$"`, `"€"`, `"руб."` for PC866-safe Cyrillic).
+    public static func currencySymbol(for language: AppLanguage) -> String {
+        switch language {
+        case .english: "$"
+        case .german: "€"
+        case .russian: "руб."
+        }
+    }
+
     /// Picks a localized fortune quote deterministically via SplitMix64 along with 6 unique
     /// sorted lucky numbers in `1...59`.
     public static func randomFortune(
@@ -289,6 +351,164 @@ public enum ThermalCalendarEngine {
             luckyNumbers: numbers.sorted(),
             mood: entry.mood
         )
+    }
+
+    /// Generates a deterministic multiple-choice trivia card with shuffled answer options.
+    public static func generateTrivia(
+        seed: UInt64 = UInt64.random(in: 1...UInt64.max),
+        language: AppLanguage = .english
+    ) -> TriviaCard {
+        let bank = triviaBank(for: language)
+        var rng = SplitMix64(seed: seed)
+        let entryIndex = Int.random(in: 0..<bank.count, using: &rng)
+        let entry = bank[entryIndex]
+
+        // Fisher-Yates shuffle keeping track of the true answer index.
+        var indexed = entry.options.enumerated().map { ($0.offset, $0.element) }
+        if indexed.count > 1 {
+            for i in stride(from: indexed.count - 1, through: 1, by: -1) {
+                let j = Int.random(in: 0...i, using: &rng)
+                indexed.swapAt(i, j)
+            }
+        }
+        let shuffledOptions = indexed.map(\.1)
+        let resolvedCorrectIndex = indexed.firstIndex(where: { $0.0 == entry.correctIndex }) ?? 0
+
+        return TriviaCard(
+            question: entry.question,
+            options: shuffledOptions,
+            correctIndex: resolvedCorrectIndex,
+            category: entry.category,
+            seed: seed
+        )
+    }
+
+    /// Formats a trivia card into monospace lines strictly fitting `paperWidth.charactersPerLineFontA`.
+    public static func formatTriviaLines(
+        card: TriviaCard,
+        includeAnswerFold: Bool = true,
+        paperWidth: PaperWidth = .mm80,
+        language: AppLanguage = .english
+    ) -> [String] {
+        let maxCols = paperWidth.charactersPerLineFontA
+        let title = L10n.pick(en: "TRIVIA CARD", de: "QUIZKARTE", ru: "ВИКТОРИНА", language: language)
+        let upperCategory = card.category
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased(with: Locale(identifier: language.localeIdentifier))
+
+        var lines: [String] = []
+        lines.append(centerLine(title, width: maxCols))
+        lines.append(TextLayoutEngine.horizontalRule(columns: maxCols, character: "="))
+        if !upperCategory.isEmpty {
+            lines.append(centerLine(upperCategory, width: maxCols))
+            lines.append(TextLayoutEngine.horizontalRule(columns: maxCols, character: "-"))
+        }
+
+        let questionLines = TextLayoutEngine.wrap(
+            card.question.trimmingCharacters(in: .whitespacesAndNewlines),
+            maxColumns: maxCols
+        )
+        lines.append(contentsOf: questionLines.map { clampLine($0, maxColumns: maxCols) })
+        lines.append("")
+
+        for (index, option) in card.options.enumerated() {
+            let letter = optionLabel(for: index)
+            lines.append(contentsOf: wrapWithPrefix(
+                option,
+                firstPrefix: "[ ] \(letter)) ",
+                continuationPrefix: "       ",
+                maxColumns: maxCols
+            ))
+        }
+
+        if includeAnswerFold, card.options.indices.contains(card.correctIndex) {
+            let foldLabel = L10n.pick(en: "FOLD HERE", de: "HIER FALTEN", ru: "СОГНУТЬ ЗДЕСЬ", language: language)
+            let answerPrefix = L10n.pick(en: "ANSWER", de: "ANTWORT", ru: "ОТВЕТ", language: language)
+            let letter = optionLabel(for: card.correctIndex)
+            let answerText = "\(answerPrefix): \(letter)) \(card.options[card.correctIndex])"
+            lines.append("")
+            lines.append(foldBanner(label: foldLabel, columns: maxCols))
+            for wrapped in TextLayoutEngine.wrap(answerText, maxColumns: maxCols) {
+                lines.append(clampLine(wrapped, maxColumns: maxCols))
+            }
+        }
+
+        return lines
+    }
+
+    /// Generates a deterministic two-option "Would You Rather" conversation prompt.
+    public static func generateWouldYouRather(
+        seed: UInt64 = UInt64.random(in: 1...UInt64.max),
+        language: AppLanguage = .english
+    ) -> ConversationPrompt {
+        let bank = wouldYouRatherBank(for: language)
+        var rng = SplitMix64(seed: seed)
+        let entryIndex = Int.random(in: 0..<bank.count, using: &rng)
+        let entry = bank[entryIndex]
+
+        return ConversationPrompt(
+            optionA: entry.optionA,
+            optionB: entry.optionB,
+            category: entry.category,
+            seed: seed
+        )
+    }
+
+    /// Formats a conversation prompt into monospace lines with checkbox voting space,
+    /// strictly fitting `paperWidth.charactersPerLineFontA`.
+    public static func formatWouldYouRatherLines(
+        prompt: ConversationPrompt,
+        paperWidth: PaperWidth = .mm80,
+        language: AppLanguage = .english
+    ) -> [String] {
+        let maxCols = paperWidth.charactersPerLineFontA
+        let title = L10n.pick(
+            en: "WOULD YOU RATHER?",
+            de: "ENTWEDER / ODER?",
+            ru: "ЧТО ВЫБЕРЕШЬ?",
+            language: language
+        )
+        let upperCategory = prompt.category
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased(with: Locale(identifier: language.localeIdentifier))
+        let orText = L10n.pick(en: "-- OR --", de: "-- ODER --", ru: "-- ИЛИ --", language: language)
+        let voteLine = L10n.pick(
+            en: "Votes  A: _____   B: _____",
+            de: "Stimmen  A: ____  B: ____",
+            ru: "Голоса  A: ____   B: ____",
+            language: language
+        )
+        let whyPrefix = L10n.pick(en: "Why? ", de: "Warum? ", ru: "Почему? ", language: language)
+        let whyFill = String(repeating: "_", count: max(4, maxCols - whyPrefix.count))
+
+        var lines: [String] = []
+        lines.append(centerLine(title, width: maxCols))
+        lines.append(TextLayoutEngine.horizontalRule(columns: maxCols, character: "="))
+        if !upperCategory.isEmpty {
+            lines.append(centerLine(upperCategory, width: maxCols))
+            lines.append(TextLayoutEngine.horizontalRule(columns: maxCols, character: "-"))
+        }
+
+        lines.append(contentsOf: wrapWithPrefix(
+            prompt.optionA.trimmingCharacters(in: .whitespacesAndNewlines),
+            firstPrefix: "[ ] A) ",
+            continuationPrefix: "       ",
+            maxColumns: maxCols
+        ))
+        lines.append("")
+        lines.append(centerLine(orText, width: maxCols))
+        lines.append("")
+        lines.append(contentsOf: wrapWithPrefix(
+            prompt.optionB.trimmingCharacters(in: .whitespacesAndNewlines),
+            firstPrefix: "[ ] B) ",
+            continuationPrefix: "       ",
+            maxColumns: maxCols
+        ))
+        lines.append(TextLayoutEngine.horizontalRule(columns: maxCols, character: "-"))
+        lines.append(centerLine(voteLine, width: maxCols))
+        lines.append(clampLine(whyPrefix + whyFill, maxColumns: maxCols))
+
+        return lines
     }
 
     // MARK: - ESC/POS Builders
@@ -599,6 +819,181 @@ public enum ThermalCalendarEngine {
         }
     }
 
+    /// Builds an ESC/POS byte stream for a multiple-choice trivia card with optional fold-to-reveal answer box.
+    public static func buildTriviaESCPOS(
+        card: TriviaCard,
+        includeAnswerFold: Bool,
+        settings: PrinterSettings
+    ) -> Data {
+        let language = settings.appLanguage
+        let maxCols = settings.paperWidth.charactersPerLineFontA
+        let title = L10n.pick(en: "TRIVIA CARD", de: "QUIZKARTE", ru: "ВИКТОРИНА", language: language)
+        let category = card.category.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
+            configureHeader(&builder, settings: settings)
+
+            builder.alignment(.center)
+            builder.bold(true)
+            builder.textSize(width: .x1, height: .x2)
+            builder.line(title)
+            builder.textSize(width: .x1, height: .x1)
+            builder.bold(false)
+            if !category.isEmpty {
+                builder.font(.fontB)
+                builder.line(category.uppercased(with: Locale(identifier: language.localeIdentifier)))
+                builder.font(.fontA)
+            }
+
+            builder.alignment(.left)
+            builder.horizontalRule(character: "=")
+
+            builder.bold(true)
+            for line in TextLayoutEngine.wrap(
+                card.question.trimmingCharacters(in: .whitespacesAndNewlines),
+                maxColumns: maxCols
+            ) {
+                builder.line(line, wrap: false)
+            }
+            builder.bold(false)
+            builder.feed(lines: 1)
+
+            for (index, option) in card.options.enumerated() {
+                let letter = optionLabel(for: index)
+                for line in wrapWithPrefix(
+                    option,
+                    firstPrefix: "[ ] \(letter)) ",
+                    continuationPrefix: "       ",
+                    maxColumns: maxCols
+                ) {
+                    builder.line(line, wrap: false)
+                }
+            }
+
+            if includeAnswerFold, card.options.indices.contains(card.correctIndex) {
+                let foldLabel = L10n.pick(en: "FOLD HERE", de: "HIER FALTEN", ru: "СОГНУТЬ ЗДЕСЬ", language: language)
+                let answerPrefix = L10n.pick(en: "ANSWER", de: "ANTWORT", ru: "ОТВЕТ", language: language)
+                let letter = optionLabel(for: card.correctIndex)
+                let answerText = " \(answerPrefix): \(letter)) \(card.options[card.correctIndex]) "
+
+                builder.feed(lines: 2)
+                builder.line(foldBanner(label: foldLabel, columns: maxCols), wrap: false)
+                builder.feed(lines: 1)
+                builder.alignment(.center)
+                builder.bold(true)
+                builder.inverse(true)
+                for line in TextLayoutEngine.wrap(answerText, maxColumns: maxCols) {
+                    builder.line(line, wrap: false)
+                }
+                builder.inverse(false)
+                builder.bold(false)
+            }
+
+            builder.feed(lines: 1)
+            builder.alignment(.center)
+            builder.font(.fontB)
+            builder.line("#\(card.seed % 100_000)")
+            builder.font(.fontA)
+
+            finalize(&builder, settings: settings)
+        }
+    }
+
+    /// Builds an ESC/POS byte stream for a "Would You Rather" voting/discussion slip.
+    public static func buildWouldYouRatherESCPOS(
+        prompt: ConversationPrompt,
+        settings: PrinterSettings
+    ) -> Data {
+        let language = settings.appLanguage
+        let maxCols = settings.paperWidth.charactersPerLineFontA
+        let title = L10n.pick(
+            en: "WOULD YOU RATHER?",
+            de: "ENTWEDER / ODER?",
+            ru: "ЧТО ВЫБЕРЕШЬ?",
+            language: language
+        )
+        let category = prompt.category.trimmingCharacters(in: .whitespacesAndNewlines)
+        let orText = L10n.pick(en: "-- OR --", de: "-- ODER --", ru: "-- ИЛИ --", language: language)
+        let voteLine = L10n.pick(
+            en: "Votes  A: _____   B: _____",
+            de: "Stimmen  A: ____  B: ____",
+            ru: "Голоса  A: ____   B: ____",
+            language: language
+        )
+        let whyPrefix = L10n.pick(en: "Why? ", de: "Warum? ", ru: "Почему? ", language: language)
+        let whyFill = String(repeating: "_", count: max(4, maxCols - whyPrefix.count))
+
+        return ESCPOSBuilder.build(paperWidth: settings.paperWidth) { builder in
+            configureHeader(&builder, settings: settings)
+
+            builder.alignment(.center)
+            builder.bold(true)
+            builder.textSize(width: .x1, height: .x2)
+            builder.line(title)
+            builder.textSize(width: .x1, height: .x1)
+            builder.bold(false)
+            if !category.isEmpty {
+                builder.font(.fontB)
+                builder.line(category.uppercased(with: Locale(identifier: language.localeIdentifier)))
+                builder.font(.fontA)
+            }
+
+            builder.alignment(.left)
+            builder.horizontalRule(character: "=")
+
+            builder.bold(true)
+            for line in wrapWithPrefix(
+                prompt.optionA.trimmingCharacters(in: .whitespacesAndNewlines),
+                firstPrefix: "[ ] A) ",
+                continuationPrefix: "       ",
+                maxColumns: maxCols
+            ) {
+                builder.line(line, wrap: false)
+            }
+            builder.bold(false)
+
+            builder.feed(lines: 1)
+            builder.alignment(.center)
+            builder.line(orText, wrap: false)
+            builder.feed(lines: 1)
+
+            builder.alignment(.left)
+            builder.bold(true)
+            for line in wrapWithPrefix(
+                prompt.optionB.trimmingCharacters(in: .whitespacesAndNewlines),
+                firstPrefix: "[ ] B) ",
+                continuationPrefix: "       ",
+                maxColumns: maxCols
+            ) {
+                builder.line(line, wrap: false)
+            }
+            builder.bold(false)
+
+            builder.horizontalRule(character: "-")
+            builder.alignment(.center)
+            builder.line(clampLine(voteLine, maxColumns: maxCols), wrap: false)
+            builder.alignment(.left)
+            builder.feed(lines: 1)
+            builder.line(clampLine(whyPrefix + whyFill, maxColumns: maxCols), wrap: false)
+            builder.feed(lines: 1)
+            builder.line(TextLayoutEngine.horizontalRule(columns: maxCols, character: "_"), wrap: false)
+            builder.feed(lines: 1)
+            builder.alignment(.center)
+            builder.font(.fontB)
+            builder.line(
+                L10n.pick(
+                    en: "Discuss over coffee or dinner.",
+                    de: "Bei Kaffee oder Abendessen diskutieren.",
+                    ru: "Обсудите за кофе или ужином.",
+                    language: language
+                )
+            )
+            builder.font(.fontA)
+
+            finalize(&builder, settings: settings)
+        }
+    }
+
     // MARK: - Private Localized Labels
 
     private static let posixLocale = Locale(identifier: "en_US_POSIX")
@@ -745,6 +1140,52 @@ public enum ThermalCalendarEngine {
         return String(String(repeating: pattern, count: repeats).prefix(columns))
     }
 
+    private static func foldBanner(label: String, columns: Int) -> String {
+        guard columns > 0 else { return "" }
+        let core = " \(label) "
+        if core.count >= columns {
+            return clampLine(label, maxColumns: columns)
+        }
+        let remaining = columns - core.count
+        let leftCount = remaining / 2
+        let rightCount = remaining - leftCount
+        let left = dashedPadding(count: leftCount)
+        let right = dashedPadding(count: rightCount)
+        return clampLine(left + core + right, maxColumns: columns)
+    }
+
+    private static func dashedPadding(count: Int) -> String {
+        guard count > 0 else { return "" }
+        let pattern = "- "
+        let repeats = (count / pattern.count) + 1
+        return String(String(repeating: pattern, count: repeats).prefix(count))
+    }
+
+    private static func optionLabel(for index: Int) -> String {
+        let letters = ["A", "B", "C", "D"]
+        if letters.indices.contains(index) {
+            return letters[index]
+        }
+        return "\(index + 1)"
+    }
+
+    private static func wrapWithPrefix(
+        _ text: String,
+        firstPrefix: String,
+        continuationPrefix: String,
+        maxColumns: Int
+    ) -> [String] {
+        let availableWidth = max(6, maxColumns - max(firstPrefix.count, continuationPrefix.count))
+        let wrapped = TextLayoutEngine.wrap(text.trimmingCharacters(in: .whitespacesAndNewlines), maxColumns: availableWidth)
+        guard !wrapped.isEmpty else {
+            return [clampLine(trimTrailingSpaces(firstPrefix), maxColumns: maxColumns)]
+        }
+        return wrapped.enumerated().map { idx, line in
+            let prefix = (idx == 0) ? firstPrefix : continuationPrefix
+            return clampLine(prefix + line, maxColumns: maxColumns)
+        }
+    }
+
     private static func configureHeader(_ builder: inout ESCPOSBuilder, settings: PrinterSettings) {
         builder.initialize()
         builder.codePage(settings.codePage)
@@ -762,15 +1203,13 @@ public enum ThermalCalendarEngine {
     }
 
     private static func formatCurrency(_ value: Double, language: AppLanguage) -> String {
+        let symbol = currencySymbol(for: language)
         switch language {
         case .english:
-            String(format: "$%.2f", locale: posixLocale, value)
-        case .german:
-            String(format: "%.2f", locale: posixLocale, value)
-                .replacingOccurrences(of: ".", with: ",") + " €"
-        case .russian:
-            String(format: "%.2f", locale: posixLocale, value)
-                .replacingOccurrences(of: ".", with: ",") + " руб."
+            return "\(symbol)\(String(format: "%.2f", locale: posixLocale, value))"
+        case .german, .russian:
+            return String(format: "%.2f", locale: posixLocale, value)
+                .replacingOccurrences(of: ".", with: ",") + " \(symbol)"
         }
     }
 
@@ -922,5 +1361,164 @@ public enum ThermalCalendarEngine {
         FortuneEntry(quote: "Твоя серия побед начинается с одной честно отмеченной галочки.", author: "Пресс привычек", mood: "Вдохновлённый"),
         FortuneEntry(quote: "Свежая лента прощает вчерашний торопливый почерк.", author: "Новый рулон", mood: "Обновлённый"),
         FortuneEntry(quote: "Доверяй своей спокойной версии, когда выбираешь следующий шаг.", author: "Тихая вода", mood: "Умиротворённый")
+    ]
+
+    // MARK: - Curated Trivia Banks (18 Entries Each)
+
+    private struct TriviaEntry: Sendable {
+        let question: String
+        let options: [String]
+        let correctIndex: Int
+        let category: String
+    }
+
+    private static func triviaBank(for language: AppLanguage) -> [TriviaEntry] {
+        switch language {
+        case .english: triviaBankEN
+        case .german: triviaBankDE
+        case .russian: triviaBankRU
+        }
+    }
+
+    private static let triviaBankEN: [TriviaEntry] = [
+        TriviaEntry(question: "Which planet is the largest in our solar system?", options: ["Jupiter", "Saturn", "Neptune", "Mars"], correctIndex: 0, category: "Space"),
+        TriviaEntry(question: "What is the chemical symbol for gold?", options: ["Au", "Ag", "Gd", "Go"], correctIndex: 0, category: "Science"),
+        TriviaEntry(question: "Which ocean borders California to the west?", options: ["Pacific Ocean", "Atlantic Ocean", "Indian Ocean", "Arctic Ocean"], correctIndex: 0, category: "Geography"),
+        TriviaEntry(question: "Which country is home to the Great Pyramid of Giza?", options: ["Egypt", "Jordan", "Morocco", "Sudan"], correctIndex: 0, category: "History"),
+        TriviaEntry(question: "How many sides does a hexagon have?", options: ["6", "5", "7", "8"], correctIndex: 0, category: "Math"),
+        TriviaEntry(question: "Who wrote \"Romeo and Juliet\"?", options: ["William Shakespeare", "Charles Dickens", "Jane Austen", "Mark Twain"], correctIndex: 0, category: "Literature"),
+        TriviaEntry(question: "Which gas do plants absorb during photosynthesis?", options: ["Carbon dioxide", "Nitrogen", "Helium", "Neon"], correctIndex: 0, category: "Nature"),
+        TriviaEntry(question: "At what temperature does water boil at sea level?", options: ["100 °C", "90 °C", "80 °C", "112 °C"], correctIndex: 0, category: "Science"),
+        TriviaEntry(question: "What is the capital city of Japan?", options: ["Tokyo", "Kyoto", "Osaka", "Seoul"], correctIndex: 0, category: "Geography"),
+        TriviaEntry(question: "Which natural mineral is the hardest on Earth?", options: ["Diamond", "Quartz", "Granite", "Topaz"], correctIndex: 0, category: "Science"),
+        TriviaEntry(question: "How many arms does an octopus have?", options: ["8", "6", "10", "12"], correctIndex: 0, category: "Nature"),
+        TriviaEntry(question: "Which planet is known as the Red Planet?", options: ["Mars", "Venus", "Mercury", "Jupiter"], correctIndex: 0, category: "Space"),
+        TriviaEntry(question: "Which keyboard instrument traditionally has 88 keys?", options: ["Piano", "Accordion", "Harpsichord", "Xylophone"], correctIndex: 0, category: "Music"),
+        TriviaEntry(question: "Which river is the longest in South America?", options: ["Amazon", "Orinoco", "Parana", "Magdalena"], correctIndex: 0, category: "Geography"),
+        TriviaEntry(question: "In which city stands the Eiffel Tower?", options: ["Paris", "Lyon", "Brussels", "Geneva"], correctIndex: 0, category: "Travel"),
+        TriviaEntry(question: "Which animal is the tallest living land animal?", options: ["Giraffe", "Elephant", "Ostrich", "Moose"], correctIndex: 0, category: "Nature"),
+        TriviaEntry(question: "How many continents are there on Earth?", options: ["7", "5", "6", "8"], correctIndex: 0, category: "Geography"),
+        TriviaEntry(question: "Which metal is liquid at room temperature?", options: ["Mercury", "Tin", "Zinc", "Nickel"], correctIndex: 0, category: "Science")
+    ]
+
+    private static let triviaBankDE: [TriviaEntry] = [
+        TriviaEntry(question: "Welcher Planet ist der größte in unserem Sonnensystem?", options: ["Jupiter", "Saturn", "Neptun", "Mars"], correctIndex: 0, category: "Weltraum"),
+        TriviaEntry(question: "Wie lautet das chemische Symbol für Gold?", options: ["Au", "Ag", "Gd", "Go"], correctIndex: 0, category: "Wissenschaft"),
+        TriviaEntry(question: "Welcher Ozean grenzt im Westen an Kalifornien?", options: ["Pazifik", "Atlantik", "Indischer Ozean", "Arktischer Ozean"], correctIndex: 0, category: "Geografie"),
+        TriviaEntry(question: "In welchem Land steht die Cheops-Pyramide von Gizeh?", options: ["Ägypten", "Jordanien", "Marokko", "Sudan"], correctIndex: 0, category: "Geschichte"),
+        TriviaEntry(question: "Wie viele Seiten hat ein Sechseck?", options: ["6", "5", "7", "8"], correctIndex: 0, category: "Mathe"),
+        TriviaEntry(question: "Wer schrieb \"Romeo und Julia\"?", options: ["William Shakespeare", "Johann Wolfgang von Goethe", "Friedrich Schiller", "Charles Dickens"], correctIndex: 0, category: "Literatur"),
+        TriviaEntry(question: "Welches Gas nehmen Pflanzen bei der Fotosynthese auf?", options: ["Kohlendioxid", "Stickstoff", "Helium", "Neon"], correctIndex: 0, category: "Natur"),
+        TriviaEntry(question: "Bei welcher Temperatur kocht Wasser auf Meereshöhe?", options: ["100 °C", "90 °C", "80 °C", "112 °C"], correctIndex: 0, category: "Wissenschaft"),
+        TriviaEntry(question: "Wie heißt die Hauptstadt von Japan?", options: ["Tokio", "Kyoto", "Osaka", "Seoul"], correctIndex: 0, category: "Geografie"),
+        TriviaEntry(question: "Welches natürliche Mineral ist das härteste der Erde?", options: ["Diamant", "Quarz", "Granit", "Topas"], correctIndex: 0, category: "Wissenschaft"),
+        TriviaEntry(question: "Wie viele Arme hat ein Oktopus?", options: ["8", "6", "10", "12"], correctIndex: 0, category: "Natur"),
+        TriviaEntry(question: "Welcher Planet wird auch der Rote Planet genannt?", options: ["Mars", "Venus", "Merkur", "Jupiter"], correctIndex: 0, category: "Weltraum"),
+        TriviaEntry(question: "Welches Instrument hat klassischerweise 88 Tasten?", options: ["Klavier", "Akkordeon", "Cembalo", "Xylofon"], correctIndex: 0, category: "Musik"),
+        TriviaEntry(question: "Welcher Fluss ist der längste in Südamerika?", options: ["Amazonas", "Orinoko", "Parana", "Magdalena"], correctIndex: 0, category: "Geografie"),
+        TriviaEntry(question: "In welcher Stadt steht der Eiffelturm?", options: ["Paris", "Lyon", "Brüssel", "Genf"], correctIndex: 0, category: "Reisen"),
+        TriviaEntry(question: "Welches ist das größte lebende Landtier der Welt?", options: ["Giraffe", "Elefant", "Strauß", "Elch"], correctIndex: 0, category: "Natur"),
+        TriviaEntry(question: "Wie viele Kontinente gibt es auf der Erde?", options: ["7", "5", "6", "8"], correctIndex: 0, category: "Geografie"),
+        TriviaEntry(question: "Welches Metall ist bei Raumtemperatur flüssig?", options: ["Quecksilber", "Zinn", "Zink", "Nickel"], correctIndex: 0, category: "Wissenschaft")
+    ]
+
+    private static let triviaBankRU: [TriviaEntry] = [
+        TriviaEntry(question: "Какая планета самая большая в Солнечной системе?", options: ["Юпитер", "Сатурн", "Нептун", "Марс"], correctIndex: 0, category: "Космос"),
+        TriviaEntry(question: "Какой химический символ у золота?", options: ["Au", "Ag", "Gd", "Go"], correctIndex: 0, category: "Наука"),
+        TriviaEntry(question: "Какой океан омывает Калифорнию с запада?", options: ["Тихий океан", "Атлантический океан", "Индийский океан", "Северный Ледовитый"], correctIndex: 0, category: "География"),
+        TriviaEntry(question: "В какой стране находится пирамида Хеопса?", options: ["Египет", "Иордания", "Марокко", "Судан"], correctIndex: 0, category: "История"),
+        TriviaEntry(question: "Сколько сторон у шестиугольника?", options: ["6", "5", "7", "8"], correctIndex: 0, category: "Математика"),
+        TriviaEntry(question: "Кто написал \"Ромео и Джульетту\"?", options: ["Уильям Шекспир", "Чарльз Диккенс", "Виктор Гюго", "Марк Твен"], correctIndex: 0, category: "Литература"),
+        TriviaEntry(question: "Какой газ поглощают растения при фотосинтезе?", options: ["Углекислый газ", "Азот", "Гелий", "Неон"], correctIndex: 0, category: "Природа"),
+        TriviaEntry(question: "При какой температуре кипит вода на уровне моря?", options: ["100 °C", "90 °C", "80 °C", "112 °C"], correctIndex: 0, category: "Наука"),
+        TriviaEntry(question: "Какой город является столицей Японии?", options: ["Токио", "Киото", "Осака", "Сеул"], correctIndex: 0, category: "География"),
+        TriviaEntry(question: "Какой природный минерал самый твёрдый на Земле?", options: ["Алмаз", "Кварц", "Гранит", "Топаз"], correctIndex: 0, category: "Наука"),
+        TriviaEntry(question: "Сколько щупалец у осьминога?", options: ["8", "6", "10", "12"], correctIndex: 0, category: "Природа"),
+        TriviaEntry(question: "Какую планету называют Красной планетой?", options: ["Марс", "Венера", "Меркурий", "Юпитер"], correctIndex: 0, category: "Космос"),
+        TriviaEntry(question: "У какого инструмента обычно 88 клавиш?", options: ["Фортепиано", "Аккордеон", "Клавесин", "Ксилофон"], correctIndex: 0, category: "Музыка"),
+        TriviaEntry(question: "Какая река самая длинная в Южной Америке?", options: ["Амазонка", "Ориноко", "Парана", "Магдалена"], correctIndex: 0, category: "География"),
+        TriviaEntry(question: "В каком городе находится Эйфелева башня?", options: ["Париж", "Лион", "Брюссель", "Женева"], correctIndex: 0, category: "Путешествия"),
+        TriviaEntry(question: "Какое сухопутное животное самое высокое в мире?", options: ["Жираф", "Слон", "Страус", "Лось"], correctIndex: 0, category: "Природа"),
+        TriviaEntry(question: "Сколько континентов на Земле?", options: ["7", "5", "6", "8"], correctIndex: 0, category: "География"),
+        TriviaEntry(question: "Какой металл остаётся жидким при комнатной температуре?", options: ["Ртуть", "Олово", "Цинк", "Никель"], correctIndex: 0, category: "Наука")
+    ]
+
+    // MARK: - Curated Would You Rather Banks (18 Entries Each)
+
+    private struct PromptEntry: Sendable {
+        let optionA: String
+        let optionB: String
+        let category: String
+    }
+
+    private static func wouldYouRatherBank(for language: AppLanguage) -> [PromptEntry] {
+        switch language {
+        case .english: wouldYouRatherBankEN
+        case .german: wouldYouRatherBankDE
+        case .russian: wouldYouRatherBankRU
+        }
+    }
+
+    private static let wouldYouRatherBankEN: [PromptEntry] = [
+        PromptEntry(optionA: "Only drink coffee for a year", optionB: "Only drink tea for a year", category: "Daily Life"),
+        PromptEntry(optionA: "Live in a quiet mountain cabin", optionB: "Live in a cozy seaside town", category: "Travel"),
+        PromptEntry(optionA: "Always arrive 20 minutes early", optionB: "Always arrive right at the last second", category: "Habits"),
+        PromptEntry(optionA: "Have a pause button for real life", optionB: "Have a rewind button for 10 seconds", category: "Imagination"),
+        PromptEntry(optionA: "Speak every human language fluently", optionB: "Understand every animal's thoughts", category: "Fun"),
+        PromptEntry(optionA: "Read only paper books forever", optionB: "Keep your whole library on one tablet", category: "Tech"),
+        PromptEntry(optionA: "Give up sweet desserts forever", optionB: "Give up salty snacks forever", category: "Food"),
+        PromptEntry(optionA: "Work four 10-hour days", optionB: "Work five 6-hour days", category: "Work"),
+        PromptEntry(optionA: "Visit 100 years in the past", optionB: "Visit 100 years in the future", category: "Time"),
+        PromptEntry(optionA: "Never lose your keys or wallet again", optionB: "Never have a dead phone battery again", category: "Daily Life"),
+        PromptEntry(optionA: "Have breakfast foods for every meal", optionB: "Have dinner leftovers for every meal", category: "Food"),
+        PromptEntry(optionA: "Master cooking from scratch", optionB: "Master playing any musical instrument", category: "Skills"),
+        PromptEntry(optionA: "Take an overnight train across Europe", optionB: "Take a slow road trip down the coast", category: "Travel"),
+        PromptEntry(optionA: "Always have crisp autumn weather", optionB: "Always have sunny spring weather", category: "Seasons"),
+        PromptEntry(optionA: "Keep a tiny thermal printer in your pocket", optionB: "Keep an instant camera in your pocket", category: "Gadgets"),
+        PromptEntry(optionA: "Solve a giant mystery with friends", optionB: "Build a treehouse with friends", category: "Adventure"),
+        PromptEntry(optionA: "Have unlimited free museum passes", optionB: "Have unlimited free concert tickets", category: "Culture"),
+        PromptEntry(optionA: "Spend a weekend totally offline", optionB: "Spend a weekend exploring a brand-new city", category: "Weekend")
+    ]
+
+    private static let wouldYouRatherBankDE: [PromptEntry] = [
+        PromptEntry(optionA: "Ein Jahr lang nur Kaffee trinken", optionB: "Ein Jahr lang nur Tee trinken", category: "Alltag"),
+        PromptEntry(optionA: "In einer ruhigen Berghütte wohnen", optionB: "In einem kleinen Küstenort wohnen", category: "Reisen"),
+        PromptEntry(optionA: "Immer 20 Minuten zu früh da sein", optionB: "Immer auf die letzte Sekunde ankommen", category: "Gewohnheiten"),
+        PromptEntry(optionA: "Eine Pausetaste fürs echte Leben haben", optionB: "10 Sekunden zurückspulen können", category: "Fantasie"),
+        PromptEntry(optionA: "Jede menschliche Sprache fließend sprechen", optionB: "Jedes Tier verstehen können", category: "Spaß"),
+        PromptEntry(optionA: "Nur noch gedruckte Bücher lesen", optionB: "Die ganze Bibliothek auf einem Tablet haben", category: "Technik"),
+        PromptEntry(optionA: "Für immer auf Süßes verzichten", optionB: "Für immer auf salzige Snacks verzichten", category: "Essen"),
+        PromptEntry(optionA: "Vier Tage je 10 Stunden arbeiten", optionB: "Fünf Tage je 6 Stunden arbeiten", category: "Arbeit"),
+        PromptEntry(optionA: "100 Jahre in die Vergangenheit reisen", optionB: "100 Jahre in die Zukunft reisen", category: "Zeit"),
+        PromptEntry(optionA: "Nie wieder Schlüssel oder Portemonnaie verlieren", optionB: "Nie wieder einen leeren Akku haben", category: "Alltag"),
+        PromptEntry(optionA: "Zu jeder Mahlzeit Frühstück essen", optionB: "Zu jeder Mahlzeit Abendessen von gestern essen", category: "Essen"),
+        PromptEntry(optionA: "Perfekt kochen lernen", optionB: "Jedes Musikinstrument beherrschen", category: "Talente"),
+        PromptEntry(optionA: "Im Nachtzug quer durch Europa fahren", optionB: "Gemütlich an der Küste entlangreisen", category: "Reisen"),
+        PromptEntry(optionA: "Das ganze Jahr klaren Herbst genießen", optionB: "Das ganze Jahr sonnigen Frühling genießen", category: "Jahreszeit"),
+        PromptEntry(optionA: "Einen Mini-Thermodrucker in der Tasche haben", optionB: "Eine Sofortbildkamera in der Tasche haben", category: "Gadgets"),
+        PromptEntry(optionA: "Mit Freunden ein großes Rätsel lösen", optionB: "Mit Freunden ein Baumhaus bauen", category: "Abenteuer"),
+        PromptEntry(optionA: "Unbegrenzt freien Museumseintritt haben", optionB: "Unbegrenzt freie Konzertkarten haben", category: "Kultur"),
+        PromptEntry(optionA: "Ein Wochenende komplett offline verbringen", optionB: "Ein Wochenende eine neue Stadt erkunden", category: "Wochenende")
+    ]
+
+    private static let wouldYouRatherBankRU: [PromptEntry] = [
+        PromptEntry(optionA: "Целый год пить только кофе", optionB: "Целый год пить только чай", category: "Повседневное"),
+        PromptEntry(optionA: "Жить в тихом домике в горах", optionB: "Жить в уютном городке у моря", category: "Путешествия"),
+        PromptEntry(optionA: "Всегда приходить на 20 минут раньше", optionB: "Всегда успевать в самую последнюю секунду", category: "Привычки"),
+        PromptEntry(optionA: "Иметь кнопку паузы в реальной жизни", optionB: "Уметь отматывать 10 секунд назад", category: "Фантазия"),
+        PromptEntry(optionA: "Свободно говорить на всех языках мира", optionB: "Понимать, о чём думают животные", category: "Веселье"),
+        PromptEntry(optionA: "Читать только бумажные книги", optionB: "Хранить всю библиотеку на одном планшете", category: "Техника"),
+        PromptEntry(optionA: "Навсегда отказаться от сладкого", optionB: "Навсегда отказаться от солёных закусок", category: "Еда"),
+        PromptEntry(optionA: "Работать 4 дня по 10 часов", optionB: "Работать 5 дней по 6 часов", category: "Работа"),
+        PromptEntry(optionA: "Отправиться на 100 лет в прошлое", optionB: "Отправиться на 100 лет в будущее", category: "Время"),
+        PromptEntry(optionA: "Никогда не терять ключи и кошелёк", optionB: "Никогда не видеть разряженный телефон", category: "Повседневное"),
+        PromptEntry(optionA: "Есть завтраки на каждый приём пищи", optionB: "Есть домашний ужин на каждый приём пищи", category: "Еда"),
+        PromptEntry(optionA: "Научиться идеально готовить", optionB: "Научиться играть на любом инструменте", category: "Навыки"),
+        PromptEntry(optionA: "Поехать на ночном поезде через всю Европу", optionB: "Отправиться в неспешную поездку вдоль берега", category: "Путешествия"),
+        PromptEntry(optionA: "Круглый год жить в свежей осени", optionB: "Круглый год жить в солнечной весне", category: "Сезоны"),
+        PromptEntry(optionA: "Носить в кармане мини-термопринтер", optionB: "Носить в кармане камеру мгновенной печати", category: "Гаджеты"),
+        PromptEntry(optionA: "Разгадать большую тайну с друзьями", optionB: "Построить домик на дереве с друзьями", category: "Приключения"),
+        PromptEntry(optionA: "Иметь бесплатный вход во все музеи", optionB: "Иметь бесплатные билеты на все концерты", category: "Культура"),
+        PromptEntry(optionA: "Провести выходные полностью офлайн", optionB: "Провести выходные в совершенно новом городе", category: "Выходные")
     ]
 }

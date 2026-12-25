@@ -429,3 +429,134 @@ public enum DitheringEngine {
         return UInt8(min(255.0, max(0.0, value.rounded())))
     }
 }
+
+/// Configuration for local-background normalization and sharpening of photographed documents.
+public struct DocumentScanOptions: Sendable, Equatable, Codable {
+    /// Blend strength (`0...1`) of local-mean background shadow removal.
+    public var cleanStrength: Double
+    /// Contrast multiplier applied around mid-gray (`128`) after background normalization.
+    public var contrastBoost: Double
+    /// Half-width in pixels of the square window used to estimate local paper brightness.
+    public var windowRadius: Int
+    /// Applies a light unsharp mask after normalization to keep text edges crisp.
+    public var sharpen: Bool
+
+    public init(
+        cleanStrength: Double = 0.65,
+        contrastBoost: Double = 1.25,
+        windowRadius: Int = 15,
+        sharpen: Bool = true
+    ) {
+        self.cleanStrength = cleanStrength
+        self.contrastBoost = contrastBoost
+        self.windowRadius = windowRadius
+        self.sharpen = sharpen
+    }
+}
+
+/// Enhances photographed receipts, notes, and whiteboards for clean thermal reproduction.
+public enum DocumentScanFilter {
+    /// Removes uneven shadows in `O(W * H)` using a summed-area table, boosts contrast,
+    /// and optionally applies a light unsharp mask.
+    public static func enhance(
+        _ grayscale: GrayscaleImage,
+        options: DocumentScanOptions = .init()
+    ) -> GrayscaleImage {
+        guard grayscale.width > 0, grayscale.height > 0, !grayscale.pixels.isEmpty else {
+            return GrayscaleImage(width: 0, height: 0, pixels: [])
+        }
+
+        let width = grayscale.width
+        let height = grayscale.height
+        let pixelCount = width * height
+
+        let cleanStrength = options.cleanStrength.isFinite
+            ? min(1.0, max(0.0, options.cleanStrength))
+            : 0.65
+        let contrastBoost = options.contrastBoost.isFinite
+            ? min(4.0, max(0.5, options.contrastBoost))
+            : 1.25
+        let radius = max(1, options.windowRadius)
+
+        if cleanStrength == 0.0 && contrastBoost == 1.0 && !options.sharpen {
+            return grayscale
+        }
+
+        // Int64 summed-area table prevents overflow even on large high-resolution scans.
+        let stride = width + 1
+        var integral = [Int64](repeating: 0, count: stride * (height + 1))
+        for y in 0..<height {
+            var rowSum: Int64 = 0
+            let srcRow = y * width
+            let dstRow = (y + 1) * stride
+            let prevRow = y * stride
+            for x in 0..<width {
+                let idx = srcRow + x
+                let sample = idx < grayscale.pixels.count ? Int64(grayscale.pixels[idx]) : 255
+                rowSum += sample
+                integral[dstRow + x + 1] = integral[prevRow + x + 1] + rowSum
+            }
+        }
+
+        var normalized = [UInt8](repeating: 255, count: pixelCount)
+        let rawWeight = 1.0 - cleanStrength
+
+        for y in 0..<height {
+            let y0 = max(0, y - radius)
+            let y1 = min(height - 1, y + radius)
+            let rowTop = y0 * stride
+            let rowBottom = (y1 + 1) * stride
+            let dstRow = y * width
+            let rowHeight = y1 - y0 + 1
+
+            for x in 0..<width {
+                let x0 = max(0, x - radius)
+                let x1 = min(width - 1, x + radius)
+                let area = Int64(rowHeight * (x1 - x0 + 1))
+
+                let sum =
+                    integral[rowBottom + x1 + 1]
+                    - integral[rowTop + x1 + 1]
+                    - integral[rowBottom + x0]
+                    + integral[rowTop + x0]
+                let localMean = max(24.0, Double(sum) / Double(max(1, area)))
+
+                let idx = dstRow + x
+                let rawValue = idx < grayscale.pixels.count ? Double(grayscale.pixels[idx]) : 255.0
+                let divided = min(255.0, (rawValue / localMean) * 255.0)
+                let blended = rawValue * rawWeight + divided * cleanStrength
+                let contrasted = (blended - 128.0) * contrastBoost + 128.0
+                let clamped = min(255.0, max(0.0, contrasted.isNaN ? 128.0 : contrasted))
+                normalized[idx] = UInt8(clamped.rounded())
+            }
+        }
+
+        guard options.sharpen, width >= 3, height >= 3 else {
+            return GrayscaleImage(width: width, height: height, pixels: normalized)
+        }
+
+        var sharpened = normalized
+        let sharpenAmount = 0.5
+        for y in 0..<height {
+            let upRow = max(0, y - 1) * width
+            let curRow = y * width
+            let downRow = min(height - 1, y + 1) * width
+            for x in 0..<width {
+                let leftX = max(0, x - 1)
+                let rightX = min(width - 1, x + 1)
+                let center = Double(normalized[curRow + x])
+                let blur = (
+                    center * 4.0
+                    + Double(normalized[upRow + x])
+                    + Double(normalized[downRow + x])
+                    + Double(normalized[curRow + leftX])
+                    + Double(normalized[curRow + rightX])
+                ) / 8.0
+                let value = center + (center - blur) * sharpenAmount
+                sharpened[curRow + x] = UInt8(min(255.0, max(0.0, value.rounded())))
+            }
+        }
+
+        return GrayscaleImage(width: width, height: height, pixels: sharpened)
+    }
+}

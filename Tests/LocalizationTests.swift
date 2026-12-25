@@ -147,7 +147,7 @@ final class LocalizationTests: XCTestCase {
 
     func testL10nKeyParityAndTroubleshootingSteps() {
         let allKeys = L10nKey.allCases
-        XCTAssertEqual(allKeys.count, 49, "Expected exactly 49 L10nKey cases")
+        XCTAssertEqual(allKeys.count, 56, "Expected exactly 56 L10nKey cases")
 
         let tables: [(AppLanguage, [L10nKey: String])] = [
             (.english, StringsEN.table),

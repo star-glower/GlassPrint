@@ -32,12 +32,13 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case modeTemplates
     case modeCreative
 
-    // Creative tools (5)
+    // Creative tools (6)
     case toolDraw
     case toolBanner
     case toolPuzzles
     case toolCalendar
     case toolFiles
+    case toolLabels
 
     // Language & onboarding (7)
     case languageTitle
@@ -62,6 +63,14 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Extensions & handoff (2)
     case printImmediately
     case openInStudio
+
+    // v2.2 Print Cart, Presets, Doc Scan & Shortcuts (6)
+    case cart
+    case addToCart
+    case myPresets
+    case savePreset
+    case docScan
+    case shortcuts
 }
 
 /// Pure-Foundation representation of a guided hardware troubleshooting step.

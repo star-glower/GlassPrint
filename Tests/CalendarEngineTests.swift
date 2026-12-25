@@ -127,8 +127,8 @@ final class CalendarEngineTests: XCTestCase {
 
     func testCalendarFunKindMetadata() {
         let allCases = CalendarFunKind.allCases
-        XCTAssertEqual(allCases, [.monthCalendar, .weeklyPlanner, .billSplitter, .fortuneSlip])
-        XCTAssertEqual(Set(allCases.map(\.id)).count, 4)
+        XCTAssertEqual(allCases, [.monthCalendar, .weeklyPlanner, .billSplitter, .fortuneSlip, .triviaCard, .wouldYouRather])
+        XCTAssertEqual(Set(allCases.map(\.id)).count, 6)
 
         for kind in allCases {
             XCTAssertFalse(kind.displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

@@ -126,6 +126,9 @@ public struct PrintStudioView: View {
         .sheet(isPresented: $bindableState.showMacrosSheet) {
             QuickHardwareMacrosSheet()
         }
+        .sheet(isPresented: $bindableState.showCartSheet) {
+            PrintCartSheet()
+        }
         .fullScreenCover(isPresented: $bindableState.showSetupFlow) {
             SetupFlowView()
         }
@@ -266,7 +269,10 @@ public struct PrintStudioView: View {
                         puzzleModel: bindableState.puzzleModel,
                         calendarFunModel: bindableState.calendarFunModel,
                         importedFileModel: bindableState.importedFileModel,
-                        paperWidth: appState.settings.paperWidth
+                        labelDocument: bindableState.labelDocument,
+                        paperWidth: appState.settings.paperWidth,
+                        onSaveBannerPreset: { appState.saveCurrentAsPreset() },
+                        onSaveLabelPreset: { appState.saveCurrentAsPreset() }
                     )
                 }
             }
@@ -349,9 +355,17 @@ public struct PrintStudioView: View {
                 includeTimestamp: appState.quickNote.includeTimestamp
             )
         case .photo:
-            let previewImage: UIImage? = appState.photoModel.isPhotoboothMode
-                ? (appState.photoModel.previewImage ?? appState.photoModel.photoboothImages.first ?? appState.photoModel.sourceImage)
-                : (appState.photoModel.previewImage ?? appState.photoModel.sourceImage)
+            let previewImage: UIImage?
+            switch appState.photoModel.captureMode {
+            case .single:
+                previewImage = appState.photoModel.previewImage ?? appState.photoModel.sourceImage
+            case .photobooth:
+                previewImage = appState.photoModel.previewImage
+                    ?? appState.photoModel.photoboothImages.first
+                    ?? appState.photoModel.sourceImage
+            case .docScan:
+                previewImage = appState.photoModel.docScanPreviewImage ?? appState.photoModel.docScanSourceImage
+            }
             return .photo(
                 image: previewImage,
                 caption: appState.photoModel.caption,
@@ -445,6 +459,8 @@ public struct PrintStudioView: View {
                 textContent: file.textContent,
                 pageSummary: pageSummary
             )
+        case .labels:
+            return .label(appState.labelDocument)
         }
     }
 
@@ -580,6 +596,10 @@ public struct PrintStudioView: View {
                 title: L10n.pick(en: "FORTUNE SLIP", de: "GLÜCKSZETTEL", ru: "ПРЕДСКАЗАНИЕ", language: lang),
                 subtitle: fortune.mood
             )
+        case .triviaCard:
+            return .trivia(model.triviaCard, includeAnswerFold: model.includeAnswerFold)
+        case .wouldYouRather:
+            return .wouldYouRather(model.wouldYouRather)
         }
     }
 
@@ -602,24 +622,24 @@ public struct PrintStudioView: View {
     }
 
     private static func currencyString(_ amount: Double, language: AppLanguage) -> String {
+        let formatted = String(format: "%.2f", amount)
+        let symbol = ThermalCalendarEngine.currencySymbol(for: language)
         switch language {
         case .english:
-            return String(format: "$%.2f", amount)
-        case .german:
-            return String(format: "%.2f €", amount)
-        case .russian:
-            return String(format: "%.2f ₽", amount)
+            return "\(symbol)\(formatted)"
+        case .german, .russian:
+            return "\(formatted) \(symbol)"
         }
     }
 
     private var photoPreviewTaskID: String {
         let sourceID = appState.photoModel.sourceImage.map { String(describing: ObjectIdentifier($0)) } ?? "none"
         let hasPreview = appState.photoModel.previewImage != nil
-        return "\(sourceID)-\(hasPreview)-\(appState.settings.paperWidth.rawValue)-\(appState.photoModel.ditheringAlgorithm.rawValue)-\(appState.photoModel.isPhotoboothMode)"
+        return "\(sourceID)-\(hasPreview)-\(appState.settings.paperWidth.rawValue)-\(appState.photoModel.ditheringAlgorithm.rawValue)-\(appState.photoModel.captureMode.rawValue)"
     }
 
     private func ensurePhotoPreviewIfNeeded() async {
-        guard !appState.photoModel.isPhotoboothMode,
+        guard appState.photoModel.captureMode == .single,
               let source = appState.photoModel.sourceImage,
               appState.photoModel.previewImage == nil else {
             return
@@ -667,7 +687,7 @@ private struct StudioStatusHeaderView: View {
                     .frame(maxWidth: horizontalSizeClass == .regular ? 460 : .infinity)
                     .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: horizontalSizeClass == .compact ? 5 : 6) {
                     GlassStatusPill(
                         printerName: appState.activeEndpoint?.name ?? L10n.t(.notConnected, lang),
                         transportType: appState.activeEndpoint?.transportType,
@@ -682,7 +702,9 @@ private struct StudioStatusHeaderView: View {
                         }
                     )
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 2)
+
+                    cartHeaderButton
 
                     headerIconButton(
                         systemImage: "clock.arrow.circlepath",
@@ -713,6 +735,52 @@ private struct StudioStatusHeaderView: View {
         }
     }
 
+    private var iconButtonSize: CGFloat {
+        horizontalSizeClass == .compact ? 36 : 40
+    }
+
+    private var iconFontSize: CGFloat {
+        horizontalSizeClass == .compact ? 14 : 15
+    }
+
+    private var cartHeaderButton: some View {
+        let count = appState.cartItems.count
+        return Button {
+            HapticEngine.impactLight()
+            appState.showCartSheet = true
+        } label: {
+            Image(systemName: count > 0 ? "cart.fill" : "cart")
+                .font(.system(size: iconFontSize, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: iconButtonSize, height: iconButtonSize)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .adaptiveGlassEffect(.regular, in: Circle(), interactive: true)
+        .overlay(alignment: .topTrailing) {
+            if count > 0 {
+                Text(count > 99 ? "99+" : "\(count)")
+                    .font(.system(size: 10, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4)
+                    .frame(minWidth: 16, minHeight: 16)
+                    .background(Color.accentColor, in: Capsule())
+                    .offset(x: 3, y: -3)
+                    .allowsHitTesting(false)
+            }
+        }
+        .accessibilityLabel(
+            count == 0
+                ? L10n.t(.cart, lang)
+                : L10n.pick(
+                    en: "\(L10n.t(.cart, lang)), \(count) \(count == 1 ? "item" : "items")",
+                    de: "\(L10n.t(.cart, lang)), \(count) \(count == 1 ? "Auftrag" : "Aufträge")",
+                    ru: "\(L10n.t(.cart, lang)), \(count) поз.",
+                    language: lang
+                )
+        )
+    }
+
     private func headerIconButton(
         systemImage: String,
         accessibilityLabel: String,
@@ -720,9 +788,9 @@ private struct StudioStatusHeaderView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: iconFontSize, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 40, height: 40)
+                .frame(width: iconButtonSize, height: iconButtonSize)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -810,7 +878,9 @@ private struct StudioActionTrayView: View {
     let onToggleEditor: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        let isBusy = appState.isPrinting || appState.isPrintingCart
+
+        HStack(spacing: 6) {
             Button(action: onToggleEditor) {
                 Label(
                     isEditorExpanded
@@ -819,6 +889,8 @@ private struct StudioActionTrayView: View {
                     systemImage: isEditorExpanded ? "eye" : "square.and.pencil"
                 )
                 .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
                 .frame(minHeight: 24)
             }
             .adaptiveGlassButton(prominent: false)
@@ -860,13 +932,13 @@ private struct StudioActionTrayView: View {
                 Text("\(appState.printCopies)×")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 12)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .padding(.horizontal, 10)
+                    .frame(minWidth: 40, minHeight: 44)
                     .contentShape(Capsule())
                     .adaptiveGlassEffect(.regular, in: Capsule(), interactive: false)
             }
-            .disabled(appState.isPrinting)
-            .opacity(appState.isPrinting ? 0.48 : 1.0)
+            .disabled(isBusy)
+            .opacity(isBusy ? 0.48 : 1.0)
             .accessibilityLabel(
                 L10n.pick(
                     en: "Print copies: \(appState.printCopies)",
@@ -884,13 +956,14 @@ private struct StudioActionTrayView: View {
             } label: {
                 Group {
                     if appState.isPrinting {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 6) {
                             ProgressView()
                                 .progressViewStyle(.circular)
                                 .controlSize(.small)
                                 .tint(.white)
                             Text(printProgressLabel)
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .lineLimit(1)
                         }
                     } else {
                         Label(
@@ -900,12 +973,14 @@ private struct StudioActionTrayView: View {
                             systemImage: "printer.fill"
                         )
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 24)
             }
             .adaptiveGlassButton(prominent: true, tint: .blue)
-            .disabled(appState.isPrinting)
+            .disabled(isBusy)
             .accessibilityLabel(
                 appState.isPrinting
                     ? L10n.pick(
@@ -924,16 +999,27 @@ private struct StudioActionTrayView: View {
 
             Button {
                 HapticEngine.impactLight()
+                appState.addCurrentDocumentToCart()
+            } label: {
+                Image(systemName: "cart.badge.plus")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 22, height: 24)
+            }
+            .adaptiveGlassButton(prominent: false)
+            .accessibilityLabel(L10n.t(.addToCart, lang))
+
+            Button {
+                HapticEngine.impactLight()
                 Task {
                     await appState.feedAndCut()
                 }
             } label: {
                 Image(systemName: "scissors")
                     .font(.subheadline.weight(.semibold))
-                    .frame(width: 24, height: 24)
+                    .frame(width: 22, height: 24)
             }
             .adaptiveGlassButton(prominent: false)
-            .disabled(appState.isPrinting)
+            .disabled(isBusy)
             .accessibilityLabel(L10n.t(.feedAndCut, lang))
         }
     }

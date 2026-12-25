@@ -58,12 +58,7 @@ public struct PrintersDiscoverySheet: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         HapticEngine.impactLight()
-                        appState.showPrintersSheet = false
-                        dismiss()
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(250))
-                            appState.showTroubleshooterSheet = true
-                        }
+                        appState.transitionSheet(to: .troubleshooter)
                     } label: {
                         Label(L10n.t(.troubleshoot, lang), systemImage: "wrench.and.screwdriver")
                     }

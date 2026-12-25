@@ -40,47 +40,19 @@ public enum PrinterHealthBadge: String, Codable, CaseIterable, Sendable, Identif
     public func displayTitle(for language: AppLanguage) -> String {
         switch self {
         case .online:
-            switch language {
-            case .english: "Online"
-            case .german: "Online"
-            case .russian: "В сети"
-            }
+            L10n.t(.statusOnline, language)
         case .paperNearEnd:
-            switch language {
-            case .english: "Paper Low"
-            case .german: "Wenig Papier"
-            case .russian: "Мало бумаги"
-            }
+            L10n.t(.statusPaperNearEnd, language)
         case .paperOut:
-            switch language {
-            case .english: "Paper Out"
-            case .german: "Kein Papier"
-            case .russian: "Нет бумаги"
-            }
+            L10n.t(.statusPaperOut, language)
         case .coverOpen:
-            switch language {
-            case .english: "Cover Open"
-            case .german: "Deckel offen"
-            case .russian: "Крышка открыта"
-            }
+            L10n.t(.statusCoverOpen, language)
         case .error:
-            switch language {
-            case .english: "Error"
-            case .german: "Fehler"
-            case .russian: "Ошибка"
-            }
+            L10n.t(.statusError, language)
         case .offline:
-            switch language {
-            case .english: "Offline"
-            case .german: "Offline"
-            case .russian: "Не в сети"
-            }
+            L10n.t(.statusOffline, language)
         case .disconnected:
-            switch language {
-            case .english: "Disconnected"
-            case .german: "Getrennt"
-            case .russian: "Отключено"
-            }
+            L10n.t(.statusDisconnected, language)
         }
     }
 

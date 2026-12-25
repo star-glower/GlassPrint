@@ -8,6 +8,10 @@ on:
       - "v*"
   workflow_dispatch:
 
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -19,6 +23,28 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Read app version from project.yml
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+
+          text = pathlib.Path("project.yml").read_text(encoding="utf-8")
+          mv = re.search(r'^\s*MARKETING_VERSION:\s*"?([^"\s]+)"?\s*$', text, re.M)
+          cv = re.search(r'^\s*CURRENT_PROJECT_VERSION:\s*"?([^"\s]+)"?\s*$', text, re.M)
+          assert mv and cv, "Failed to read MARKETING_VERSION / CURRENT_PROJECT_VERSION from project.yml"
+
+          app_version = mv.group(1)
+          app_build = cv.group(1)
+          release_tag = f"v{app_version}"
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"APP_VERSION={app_version}\n")
+              env_file.write(f"APP_BUILD={app_build}\n")
+              env_file.write(f"RELEASE_TAG={release_tag}\n")
+
+          print(f"Resolved APP_VERSION={app_version}, APP_BUILD={app_build}, RELEASE_TAG={release_tag}")
+          PY
 
       - name: Select Xcode 26
         run: |
@@ -144,21 +170,26 @@ jobs:
           package_ipa "GlassPrint-ActionOnly-Unsigned.ipa" "action-only"
           package_ipa "GlassPrint-SideloadLite-Unsigned.ipa" "lite"
 
-          cp -f "build/ipa/GlassPrint-SideloadLite-Unsigned.ipa" "build/ipa-versioned/GlassPrint-2.1.2-SideloadLite-Unsigned.ipa"
-          cp -f "build/ipa/GlassPrint-ActionOnly-Unsigned.ipa" "build/ipa-versioned/GlassPrint-2.1.2-ActionOnly-Unsigned.ipa"
-          cp -f "build/ipa/GlassPrint-Unsigned.ipa" "build/ipa-versioned/GlassPrint-2.1.2-Unsigned.ipa"
+          cp -f "build/ipa/GlassPrint-SideloadLite-Unsigned.ipa" "build/ipa-versioned/GlassPrint-${APP_VERSION}-SideloadLite-Unsigned.ipa"
+          cp -f "build/ipa/GlassPrint-ActionOnly-Unsigned.ipa" "build/ipa-versioned/GlassPrint-${APP_VERSION}-ActionOnly-Unsigned.ipa"
+          cp -f "build/ipa/GlassPrint-Unsigned.ipa" "build/ipa-versioned/GlassPrint-${APP_VERSION}-Unsigned.ipa"
 
           echo "Running CI IPA Verification Gate on all 3 variants:"
           python3 - <<'PY'
-          import plistlib, zipfile
+          import os, plistlib, zipfile
 
           STANDARD_PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
           MACHO_ARM64_MAGIC = b"\xcf\xfa\xed\xfe"
+          expected_version = os.environ["APP_VERSION"]
+          expected_build = os.environ["APP_BUILD"]
 
           ipas = [
               "build/ipa/GlassPrint-SideloadLite-Unsigned.ipa",
               "build/ipa/GlassPrint-ActionOnly-Unsigned.ipa",
               "build/ipa/GlassPrint-Unsigned.ipa",
+              f"build/ipa-versioned/GlassPrint-{expected_version}-SideloadLite-Unsigned.ipa",
+              f"build/ipa-versioned/GlassPrint-{expected_version}-ActionOnly-Unsigned.ipa",
+              f"build/ipa-versioned/GlassPrint-{expected_version}-Unsigned.ipa",
           ]
 
           for ipa_path in ipas:
@@ -188,8 +219,12 @@ jobs:
                   assert pl.get("CFBundleIdentifier") == "com.glassprint.app", f"Bad bundle id: {pl.get('CFBundleIdentifier')}"
                   assert pl.get("CFBundleDisplayName") == "GlassPrint", f"Bad display name: {pl.get('CFBundleDisplayName')}"
                   assert pl.get("CFBundleName") == "GlassPrint", f"Bad bundle name: {pl.get('CFBundleName')}"
-                  assert pl.get("CFBundleShortVersionString") == "2.1.2", f"Bad version: {pl.get('CFBundleShortVersionString')}"
-                  assert pl.get("CFBundleVersion") == "5", f"Bad build: {pl.get('CFBundleVersion')}"
+                  assert pl.get("CFBundleShortVersionString") == expected_version, (
+                      f"Bad version: {pl.get('CFBundleShortVersionString')} (expected {expected_version})"
+                  )
+                  assert pl.get("CFBundleVersion") == expected_build, (
+                      f"Bad build: {pl.get('CFBundleVersion')} (expected {expected_build})"
+                  )
                   assert pl.get("CFBundleIcons"), "Missing CFBundleIcons (AppIcon did not compile)"
                   assert "com.epson.escpos" in (pl.get("UISupportedExternalAccessoryProtocols") or []), "Missing com.epson.escpos"
 
@@ -210,7 +245,7 @@ jobs:
 
                   print(f"  OK: {len(infos)} entries, first 6={names[:6]}, binary={len(bin_data)} B")
 
-          print("CI IPA Verification Gate PASSED for all 3 variants.")
+          print(f"CI IPA Verification Gate PASSED for {expected_version} (build {expected_build}).")
           PY
 
           echo "Packaged IPAs:"
@@ -219,7 +254,7 @@ jobs:
       - name: Upload IPA workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: GlassPrint-IPAs
+          name: GlassPrint-${{ env.APP_VERSION }}-IPAs
           path: |
             build/ipa/*.ipa
             build/ipa-versioned/*.ipa
@@ -234,43 +269,56 @@ jobs:
           path: build/xcodebuild.log
           if-no-files-found: ignore
 
-      - name: Publish GitHub Releases (v2.1.2 & latest)
+      - name: Publish GitHub Releases (tagged & latest)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > build/release_notes.md <<'NOTES'
-          Automated **GlassPrint v2.1.2 (build 5)** unsigned iOS builds from GitHub Actions (`macos-26` / Xcode 26).
+          python3 - <<'PY'
+          import os, pathlib
 
-          ### What's new in v2.1.2 (build 5)
-          - **StarGlower credits** — added `Made by | StarGlower`, live **Version**, and clickable **GitHub `@star-glower`** link in **Settings → About**, localized credit badges in the **Setup Flow**, a `GlassPrint | Made by StarGlower` line on the printed **Test Slip**, and `README.md` credits.
-          - Includes all `v2.1.1` WSF Portal / Feather packaging fixes: clean stripped Release archive (no `__LLVM_COV`), metadata-first ZIP (`zip -q -X`), standard uncrushed 3-slot PNG icons, sideload `UserDefaults.standard` fallback, and full **English / German / Russian** localization.
+          ver = os.environ["APP_VERSION"]
+          build = os.environ["APP_BUILD"]
+          tag = os.environ["RELEASE_TAG"]
+
+          notes = f"""Automated **GlassPrint {tag} (build {build})** unsigned iOS builds from GitHub Actions (`macos-26` / Xcode 26).
+
+          ### Highlights in {tag} (build {build})
+          - **Custom Presets (JSON Import/Export)** — save, pin, duplicate, rename, export, and share reusable templates.
+          - **Batch Print Cart** — queue multiple jobs, reorder, adjust copies (`1×–10×`), and print with **Cut After Each** or **Continuous Roll** separators.
+          - **Label Maker** — 4 dedicated thermal label templates (Storage Box, Fridge Expiry, Name Badge, Tear-Off Tickets).
+          - **VisionKit Document Scanner** — capture receipts/docs with uneven-lighting normalization, contrast boost, and sharpen filtering.
+          - **New Games & Fun** — Battleship, Dots & Boxes, Tic-Tac-Toe 6-pack, Cryptograms, Trivia cards, and Would-You-Rather / conversation slips.
+          - **Apple Shortcuts & `glassprint://` Automations** — native `AppIntents` plus deep links (`share`, `setup`, `feed`, `note`, `qr`, `banner`, `fortune`, `puzzle`).
+          - **Clean stripped unsigned archive** — no `__LLVM_COV`, metadata-first `zip -q -X`, standard uncrushed PNG icons, sideload `UserDefaults` persistence, and full **English / German / Russian** localization (`PC866` / `WPC1252`).
 
           ### Which unsigned `.ipa` should I download?
-          - **`GlassPrint-2.1.2-SideloadLite-Unsigned.ipa`** *(or `GlassPrint-SideloadLite-Unsigned.ipa`)* — **Recommended for WSF Portal / Feather / ESign / Sideloadly / AltStore / SideStore** (**1 App ID**, standalone app — includes in-app **Creative → Files** PDF/text import!).
-          - **`GlassPrint-2.1.2-ActionOnly-Unsigned.ipa`** *(or `GlassPrint-ActionOnly-Unsigned.ipa`)* — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**).
-          - **`GlassPrint-2.1.2-Unsigned.ipa`** *(or `GlassPrint-Unsigned.ipa`)* — Full app + Share Extension + **Print with GlassPrint** Action Extension (**3 App IDs**). Best for **TrollStore**, **LiveContainer**, or wildcard certificates supporting extensions.
+          - **`GlassPrint-{ver}-SideloadLite-Unsigned.ipa`** *(or `GlassPrint-SideloadLite-Unsigned.ipa`)* — **Recommended for WSF Portal / Feather / ESign / Sideloadly / AltStore / SideStore** (**1 App ID**, standalone app — includes in-app **Creative → Files** PDF/text import, Shortcuts, Doc Scan, Presets, Label Maker, and Batch Cart!).
+          - **`GlassPrint-{ver}-ActionOnly-Unsigned.ipa`** *(or `GlassPrint-ActionOnly-Unsigned.ipa`)* — App + **Print with GlassPrint** PDF/Text Share Sheet Action Extension only (**2 App IDs**).
+          - **`GlassPrint-{ver}-Unsigned.ipa`** *(or `GlassPrint-Unsigned.ipa`)* — Full app + Share Extension + **Print with GlassPrint** Action Extension (**3 App IDs**). Best for **TrollStore**, **LiveContainer**, or wildcard certificates supporting extensions.
 
-          > **WSF Portal / Feather Tip:** Download the immutable versioned `GlassPrint-2.1.2-SideloadLite-Unsigned.ipa` in Safari → Files → **`+ → Import File`**. If an older entry shows blank name / `Identifier: Unknown` / white icon, swipe-delete it from the **Unsigned** library first before importing `v2.1.2`.
+          > **WSF Portal / Feather Tip:** Download the immutable versioned `GlassPrint-{ver}-SideloadLite-Unsigned.ipa` in Safari → Files → **`+ → Import File`**. If an older entry shows blank name / `Identifier: Unknown` / white icon, swipe-delete it from the **Unsigned** library first before importing `{tag}`.
 
           See [`SIDELOADING.md`](https://github.com/star-glower/GlassPrint/blob/main/SIDELOADING.md) for signer-specific instructions (including keeping Bluetooth MFi `com.epson.escpos` intact after re-signing).
-          NOTES
+          """
+          pathlib.Path("build/release_notes.md").write_text(notes.replace("\n          ", "\n"), encoding="utf-8")
+          PY
 
-          if gh release view v2.1.2 >/dev/null 2>&1; then
-            gh release edit v2.1.2 --title "GlassPrint v2.1.2 (build 5)" --notes-file build/release_notes.md --latest
-            gh release upload v2.1.2 build/ipa-versioned/*.ipa --clobber
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release edit "${RELEASE_TAG}" --title "GlassPrint ${RELEASE_TAG} (build ${APP_BUILD})" --notes-file build/release_notes.md --latest
+            gh release upload "${RELEASE_TAG}" build/ipa-versioned/*.ipa --clobber
           else
-            gh release create v2.1.2 build/ipa-versioned/*.ipa \
-              --title "GlassPrint v2.1.2 (build 5)" \
+            gh release create "${RELEASE_TAG}" build/ipa-versioned/*.ipa \
+              --title "GlassPrint ${RELEASE_TAG} (build ${APP_BUILD})" \
               --notes-file build/release_notes.md \
               --latest
           fi
 
           if gh release view latest >/dev/null 2>&1; then
-            gh release edit latest --title "GlassPrint Latest iOS Build (v2.1.2)" --notes-file build/release_notes.md
+            gh release edit latest --title "GlassPrint Latest iOS Build (${RELEASE_TAG})" --notes-file build/release_notes.md
             gh release upload latest build/ipa/*.ipa --clobber
           else
             gh release create latest build/ipa/*.ipa \
-              --title "GlassPrint Latest iOS Build (v2.1.2)" \
+              --title "GlassPrint Latest iOS Build (${RELEASE_TAG})" \
               --notes-file build/release_notes.md
           fi

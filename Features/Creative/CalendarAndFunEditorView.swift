@@ -5,6 +5,7 @@ public struct CalendarAndFunEditorView: View {
     @Binding private var model: CalendarFunEditorModel
     @State private var subtotalText: String
     @State private var participantsText: String
+    @State private var revealTriviaAnswer = false
     @FocusState private var focusedField: Field?
 
     private enum Field: Hashable {
@@ -19,16 +20,7 @@ public struct CalendarAndFunEditorView: View {
     private static let yearRange: ClosedRange<Int> = 1970...2100
     private static let peopleRange: ClosedRange<Int> = 1...16
     private static let gregorianCalendar = Calendar(identifier: .gregorian)
-
-    @MainActor
-    private static let currencyFormatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.locale = .current
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter
-    }()
+    private static let posixLocale = Locale(identifier: "en_US_POSIX")
 
     @MainActor
     private static var monthFormatters: [AppLanguage: DateFormatter] = [:]
@@ -59,10 +51,17 @@ public struct CalendarAndFunEditorView: View {
                 billSplitterCard
             case .fortuneSlip:
                 fortuneSlipCard
+            case .triviaCard:
+                triviaCardSection
+            case .wouldYouRather:
+                wouldYouRatherCard
             }
         }
+        .onChange(of: model.triviaCard.seed) { _, _ in
+            revealTriviaAnswer = false
+        }
         .onChange(of: model.billSplit.subtotal) { _, newValue in
-            let parsed = Self.parseAmount(subtotalText) ?? 0
+            let parsed = Self.parseAmount(subtotalText, language: lang) ?? 0
             if abs(parsed - newValue) > 0.0001 {
                 subtotalText = Self.formatEditableAmount(newValue)
             }
@@ -377,9 +376,11 @@ public struct CalendarAndFunEditorView: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                     HStack(spacing: 6) {
-                        Text(currencySymbol)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                        if lang == .english {
+                            Text(currencySymbol)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
                         TextField("0.00", text: $subtotalText)
                             .font(.body.monospacedDigit().weight(.semibold))
                             .keyboardType(.decimalPad)
@@ -389,10 +390,15 @@ public struct CalendarAndFunEditorView: View {
                                 let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
                                 if trimmed.isEmpty {
                                     model.billSplit.subtotal = 0
-                                } else if let parsed = Self.parseAmount(trimmed) {
+                                } else if let parsed = Self.parseAmount(trimmed, language: lang) {
                                     model.billSplit.subtotal = max(0, parsed)
                                 }
                             }
+                        if lang != .english {
+                            Text(currencySymbol)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
 
@@ -696,6 +702,248 @@ public struct CalendarAndFunEditorView: View {
         .background(cardSurface)
     }
 
+    // MARK: - Trivia Card
+
+    private var triviaCardSection: some View {
+        let card = model.triviaCard
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label(
+                    L10n.pick(en: "Trivia Card", de: "Quizkarte", ru: "Викторина", language: lang),
+                    systemImage: "questionmark.circle"
+                )
+                .font(.subheadline.weight(.semibold))
+                Spacer()
+                if !card.category.isEmpty {
+                    Text(card.category)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                }
+            }
+
+            Text(card.question)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color(.tertiarySystemFill))
+                )
+
+            VStack(spacing: 8) {
+                ForEach(Array(card.options.enumerated()), id: \.offset) { index, option in
+                    let isCorrect = (index == card.correctIndex)
+                    let highlighted = revealTriviaAnswer && isCorrect
+
+                    HStack(spacing: 10) {
+                        Text(optionLetter(for: index))
+                            .font(.caption.monospaced().weight(.bold))
+                            .foregroundStyle(highlighted ? Color.white : Color.primary)
+                            .frame(width: 24, height: 24)
+                            .background(
+                                Circle()
+                                    .fill(highlighted ? Color.green : Color(.secondarySystemGroupedBackground))
+                            )
+
+                        Text(option)
+                            .font(.subheadline.weight(highlighted ? .semibold : .regular))
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Spacer(minLength: 0)
+
+                        if highlighted {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(.green)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(highlighted ? Color.green.opacity(0.14) : Color(.tertiarySystemFill))
+                    )
+                }
+            }
+
+            if card.options.indices.contains(card.correctIndex) {
+                Button {
+                    HapticEngine.impactLight()
+                    revealTriviaAnswer.toggle()
+                } label: {
+                    Label(
+                        revealTriviaAnswer
+                            ? L10n.pick(en: "Hide Answer", de: "Antwort verbergen", ru: "Скрыть ответ", language: lang)
+                            : L10n.pick(en: "Peek Answer", de: "Antwort ansehen", ru: "Посмотреть ответ", language: lang),
+                        systemImage: revealTriviaAnswer ? "eye.slash" : "eye"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(isOn: $model.includeAnswerFold) {
+                    Label(
+                        L10n.pick(
+                            en: "Include Answer Fold",
+                            de: "Antwort zum Falten einfügen",
+                            ru: "Добавить сгиб с ответом",
+                            language: lang
+                        ),
+                        systemImage: "rectangle.split.1x2"
+                    )
+                    .font(.subheadline.weight(.medium))
+                }
+                .tint(.accentColor)
+                .onChange(of: model.includeAnswerFold) { _, _ in
+                    HapticEngine.impactLight()
+                }
+
+                Text(
+                    L10n.pick(
+                        en: "Prints a fold-to-reveal answer box at the bottom of the slip.",
+                        de: "Druckt die Lösung zum Umfalten am unteren Ende der Karte.",
+                        ru: "Печатает скрытый ответ внизу карточки, чтобы загнуть край.",
+                        language: lang
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            Button {
+                drawNewTrivia()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text(L10n.pick(en: "New Trivia", de: "Neue Frage", ru: "Новый вопрос", language: lang))
+                        .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(
+                    Capsule()
+                        .fill(Color.accentColor)
+                )
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .background(cardSurface)
+    }
+
+    // MARK: - Would You Rather
+
+    private var wouldYouRatherCard: some View {
+        let prompt = model.wouldYouRather
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label(
+                    L10n.pick(en: "Would You Rather", de: "Entweder / Oder", ru: "Что выберешь?", language: lang),
+                    systemImage: "bubble.left.and.bubble.right"
+                )
+                .font(.subheadline.weight(.semibold))
+                Spacer()
+                if !prompt.category.isEmpty {
+                    Text(prompt.category)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                }
+            }
+
+            VStack(spacing: 10) {
+                promptOptionRow(letter: "A", text: prompt.optionA, tint: Color.accentColor)
+
+                Text(L10n.pick(en: "OR", de: "ODER", ru: "ИЛИ", language: lang))
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color(.tertiarySystemFill)))
+
+                promptOptionRow(letter: "B", text: prompt.optionB, tint: Color.orange)
+            }
+
+            Text(
+                L10n.pick(
+                    en: "Prints voting checkboxes for A and B plus a tally and \"Why?\" line.",
+                    de: "Druckt Ankreuzfelder für A und B sowie eine Strichliste und eine „Warum?“-Zeile.",
+                    ru: "Печатает чекбоксы для A и B, поле подсчёта голосов и строку «Почему?».",
+                    language: lang
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            Button {
+                drawNewWouldYouRather()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text(L10n.pick(en: "New Prompt", de: "Neue Frage", ru: "Новый вопрос", language: lang))
+                        .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(
+                    Capsule()
+                        .fill(Color.accentColor)
+                )
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .background(cardSurface)
+    }
+
+    private func promptOptionRow(letter: String, text: String, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(letter)
+                .font(.caption.monospaced().weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(tint))
+
+            Text(text)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 0)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(.tertiarySystemFill))
+        )
+    }
+
     // MARK: - Helpers
 
     private var cardSurface: some View {
@@ -734,7 +982,12 @@ public struct CalendarAndFunEditorView: View {
     }
 
     private var currencySymbol: String {
-        Self.currencyFormatter.currencySymbol ?? "$"
+        ThermalCalendarEngine.currencySymbol(for: lang)
+    }
+
+    private func optionLetter(for index: Int) -> String {
+        let letters = ["A", "B", "C", "D", "E", "F"]
+        return letters.indices.contains(index) ? letters[index] : "\(index + 1)"
     }
 
     @MainActor
@@ -847,24 +1100,59 @@ public struct CalendarAndFunEditorView: View {
         model.currentFortune = candidate
     }
 
+    private func drawNewTrivia() {
+        HapticEngine.impactLight()
+        revealTriviaAnswer = false
+        let previousQuestion = model.triviaCard.question
+        var candidate = ThermalCalendarEngine.generateTrivia(language: lang)
+        var attempts = 0
+        while candidate.question == previousQuestion && attempts < 4 {
+            candidate = ThermalCalendarEngine.generateTrivia(language: lang)
+            attempts += 1
+        }
+        model.triviaCard = candidate
+    }
+
+    private func drawNewWouldYouRather() {
+        HapticEngine.impactLight()
+        let previousOptionA = model.wouldYouRather.optionA
+        var candidate = ThermalCalendarEngine.generateWouldYouRather(language: lang)
+        var attempts = 0
+        while candidate.optionA == previousOptionA && attempts < 4 {
+            candidate = ThermalCalendarEngine.generateWouldYouRather(language: lang)
+            attempts += 1
+        }
+        model.wouldYouRather = candidate
+    }
+
     private func formatCurrency(_ value: Double) -> String {
-        Self.currencyFormatter.string(from: NSNumber(value: value)) ?? String(format: "$%.2f", value)
+        let symbol = ThermalCalendarEngine.currencySymbol(for: lang)
+        switch lang {
+        case .english:
+            return "\(symbol)\(String(format: "%.2f", locale: Self.posixLocale, value))"
+        case .german, .russian:
+            return String(format: "%.2f", locale: Self.posixLocale, value)
+                .replacingOccurrences(of: ".", with: ",") + " \(symbol)"
+        }
     }
 
     private static func formatEditableAmount(_ value: Double) -> String {
-        value > 0 ? String(format: "%.2f", value) : ""
+        value > 0 ? String(format: "%.2f", locale: posixLocale, value) : ""
     }
 
-    private static func parseAmount(_ text: String) -> Double? {
-        let symbol = Locale.current.currency?.identifier ?? ""
+    private static func parseAmount(_ text: String, language: AppLanguage) -> Double? {
+        let localeCurrency = Locale.current.currency?.identifier ?? ""
+        let localizedSymbol = ThermalCalendarEngine.currencySymbol(for: language)
         var cleaned = text
+            .replacingOccurrences(of: localizedSymbol, with: "")
             .replacingOccurrences(of: "$", with: "")
             .replacingOccurrences(of: "€", with: "")
             .replacingOccurrences(of: "£", with: "")
             .replacingOccurrences(of: "¥", with: "")
+            .replacingOccurrences(of: "₽", with: "")
             .replacingOccurrences(of: " ", with: "")
-        if !symbol.isEmpty {
-            cleaned = cleaned.replacingOccurrences(of: symbol, with: "")
+        if !localeCurrency.isEmpty {
+            cleaned = cleaned.replacingOccurrences(of: localeCurrency, with: "")
         }
         if cleaned.contains(".") && cleaned.contains(",") {
             cleaned = cleaned.replacingOccurrences(of: ",", with: "")

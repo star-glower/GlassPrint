@@ -797,44 +797,16 @@ public struct SharePrintView: View {
                 language: lang
             )
         }
+        let baseTitle = L10n.t(.printImmediately, lang)
         switch payload.kind {
         case .pdfData:
             let range = effectivePDFPageRange
             if range.count == 1 {
-                return L10n.pick(
-                    en: "Print PDF (Page \(range.lowerBound))",
-                    de: "PDF drucken (Seite \(range.lowerBound))",
-                    ru: "Печать PDF (стр. \(range.lowerBound))",
-                    language: lang
-                )
+                return "\(baseTitle) · PDF \(range.lowerBound)"
             }
-            return L10n.pick(
-                en: "Print PDF (Pages \(range.lowerBound)–\(range.upperBound))",
-                de: "PDF drucken (Seiten \(range.lowerBound)–\(range.upperBound))",
-                ru: "Печать PDF (стр. \(range.lowerBound)–\(range.upperBound))",
-                language: lang
-            )
-        case .text:
-            return L10n.pick(
-                en: "Print Text File",
-                de: "Textdatei drucken",
-                ru: "Печать текста",
-                language: lang
-            )
-        case .imageData:
-            return L10n.pick(
-                en: "Print Photo",
-                de: "Foto drucken",
-                ru: "Печать фото",
-                language: lang
-            )
-        case .url:
-            return L10n.pick(
-                en: "Print QR Label",
-                de: "QR-Etikett drucken",
-                ru: "Печать QR-метки",
-                language: lang
-            )
+            return "\(baseTitle) · PDF \(range.lowerBound)–\(range.upperBound)"
+        case .text, .imageData, .url:
+            return baseTitle
         }
     }
 
@@ -921,6 +893,21 @@ public struct SharePrintView: View {
         return (lines, text.count)
     }
 
+    @MainActor
+    private static var previewTimestampFormatters: [AppLanguage: DateFormatter] = [:]
+
+    private static func cachedTimestampFormatter(for language: AppLanguage) -> DateFormatter {
+        if let cached = previewTimestampFormatters[language] {
+            return cached
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language.localeIdentifier)
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        previewTimestampFormatters[language] = formatter
+        return formatter
+    }
+
     private func wrappedPreviewLines(title: String, body: String, columns: Int) -> [String] {
         var output: [String] = []
         if includeFilenameHeader && !title.isEmpty {
@@ -940,11 +927,7 @@ public struct SharePrintView: View {
         }
         if includeTimestamp {
             output.append("")
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: lang.localeIdentifier)
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
-            output.append(formatter.string(from: Date()))
+            output.append(Self.cachedTimestampFormatter(for: lang).string(from: Date()))
         }
         return output
     }

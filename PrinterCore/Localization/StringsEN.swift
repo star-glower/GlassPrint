@@ -36,6 +36,7 @@ public enum StringsEN {
         .toolPuzzles: "Puzzles",
         .toolCalendar: "Calendar",
         .toolFiles: "Files",
+        .toolLabels: "Labels",
 
         .languageTitle: "Language",
         .languageSubtitle: "Choose your interface and thermal printing language",
@@ -56,7 +57,14 @@ public enum StringsEN {
         .statusDisconnected: "Disconnected",
 
         .printImmediately: "Print Immediately",
-        .openInStudio: "Open in Studio"
+        .openInStudio: "Open in Studio",
+
+        .cart: "Cart",
+        .addToCart: "Add to Cart",
+        .myPresets: "My Presets",
+        .savePreset: "Save Preset",
+        .docScan: "Doc Scan",
+        .shortcuts: "Shortcuts"
     ]
 
     public static let selfTestSteps: [LocalizedTroubleshootingStep] = [

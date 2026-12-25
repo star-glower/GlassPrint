@@ -7,7 +7,26 @@ import UIKit
 import PDFKit
 #endif
 
-/// Central observable application state coordinating printing, discovery, diagnostics, and studio modes.
+/// Unified sheet destinations coordinated by `AppState.transitionSheet(to:)`.
+public enum StudioSheet: Equatable, Sendable {
+    case printers
+    case troubleshooter
+    case settings
+    case history
+    case macros
+    case cart
+    case setup
+}
+
+/// Execution status of an individual item during batch Print Cart execution.
+public enum CartItemRunStatus: String, Sendable, Equatable {
+    case queued
+    case printing
+    case done
+    case failed
+}
+
+/// Central observable application state coordinating printing, discovery, diagnostics, presets, cart, and studio modes.
 @MainActor
 @Observable
 public final class AppState {
@@ -57,8 +76,20 @@ public final class AppState {
     public var puzzleModel: PuzzleEditorModel = PuzzleEditorModel()
     public var calendarFunModel: CalendarFunEditorModel = CalendarFunEditorModel()
     public var importedFileModel: ImportedFileModel = ImportedFileModel()
+    public var labelDocument: ThermalLabelDocument = ThermalLabelDocument.defaultDocument(for: .english)
     public var printCopies: Int = 1
     public var printHistory: [PrintHistoryEntry] = []
+
+    // MARK: - Presets & Print Cart
+
+    public var savedPresets: [SavedPrintPreset] = []
+    public var cartItems: [PrintCartItem] = []
+    public var cartCutMode: PrintCartCutMode = .cutAfterEach
+    public var isPrintingCart: Bool = false
+    public var cartCurrentItemID: UUID?
+    public var cartPausedItemID: UUID?
+    public var cartPausedErrorMessage: String?
+    public var cartItemStatuses: [UUID: CartItemRunStatus] = [:]
 
     // MARK: - Discovery & Diagnostics
 
@@ -80,6 +111,7 @@ public final class AppState {
     public var showQuickConnectPopover: Bool = false
     public var showHistorySheet: Bool = false
     public var showMacrosSheet: Bool = false
+    public var showCartSheet: Bool = false
 
     // MARK: - Core Services
 
@@ -87,22 +119,32 @@ public final class AppState {
     private let discoveryService: PrinterDiscoveryService
     private let diagnosticsService: PrinterDiagnosticsService
     private var toastClearTask: Task<Void, Never>?
+    private var sheetTransitionTask: Task<Void, Never>?
+    private var cartCancelRequested: Bool = false
+    private static var mediumDateFormatters: [AppLanguage: DateFormatter] = [:]
 
     public init() {
         let loadedSettings = SharedAppGroupStore.loadSettings()
         let setupCompleted = SharedAppGroupStore.hasCompletedSetup()
+        let initialLanguage = loadedSettings.appLanguage
         self.settings = loadedSettings
         self.hasCompletedSetup = setupCompleted
         self.showSetupFlow = !setupCompleted
         self.printHistory = PrintHistoryStore.loadEntries()
+        self.savedPresets = CustomPresetStore.load()
+        let loadedCart = PrintCartStore.load()
+        self.cartItems = loadedCart
+        self.cartItemStatuses = Dictionary(uniqueKeysWithValues: loadedCart.map { ($0.id, .queued) })
+        self.labelDocument = ThermalLabelDocument.defaultDocument(for: initialLanguage)
         self.connectionManager = PrinterConnectionManager(settings: loadedSettings)
         self.discoveryService = PrinterDiscoveryService(userDefaultsSuiteName: SharedAppGroupStore.activeUserDefaultsSuiteName)
         self.diagnosticsService = PrinterDiagnosticsService()
 
-        let initialLanguage = loadedSettings.appLanguage
         if initialLanguage != .english {
             self.quickNote = QuickNoteModel.defaultNote(for: initialLanguage)
             self.bannerDocument = BannerDocument.defaultDocument(for: initialLanguage)
+            self.templateDocument = ReceiptTemplateDocument.preset(self.templateDocument.kind, language: initialLanguage)
+            self.qrLabelModel = QRLabelModel.defaultModel(for: initialLanguage)
             self.puzzleModel.currentPuzzle = ThermalPuzzleEngine.generate(
                 kind: self.puzzleModel.kind,
                 difficulty: self.puzzleModel.difficulty,
@@ -111,12 +153,61 @@ public final class AppState {
                 seed: self.puzzleModel.currentPuzzle.seed,
                 language: initialLanguage
             )
+            self.calendarFunModel.calendarTitle = Self.defaultCalendarTitle(for: initialLanguage)
+            self.calendarFunModel.weekTitle = Self.defaultWeekTitle(for: initialLanguage)
+            self.calendarFunModel.billSplit = BillSplitInput.defaultInput(for: initialLanguage)
             self.calendarFunModel.currentFortune = ThermalCalendarEngine.randomFortune(language: initialLanguage)
+            self.calendarFunModel.triviaCard = ThermalCalendarEngine.generateTrivia(seed: 2026, language: initialLanguage)
+            self.calendarFunModel.wouldYouRather = ThermalCalendarEngine.generateWouldYouRather(seed: 2026, language: initialLanguage)
         }
 
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.autoDetectAndConnectIfAvailable()
+        }
+    }
+
+    // MARK: - Sheet Transitions
+
+    public func transitionSheet(to target: StudioSheet) {
+        sheetTransitionTask?.cancel()
+
+        let hadOpenSheet = showPrintersSheet
+            || showTroubleshooterSheet
+            || showSettingsSheet
+            || showHistorySheet
+            || showMacrosSheet
+            || showCartSheet
+            || showSetupFlow
+
+        showPrintersSheet = false
+        showTroubleshooterSheet = false
+        showSettingsSheet = false
+        showHistorySheet = false
+        showMacrosSheet = false
+        showCartSheet = false
+        showSetupFlow = false
+
+        let openTarget: @MainActor (AppState) -> Void = { state in
+            switch target {
+            case .printers: state.showPrintersSheet = true
+            case .troubleshooter: state.showTroubleshooterSheet = true
+            case .settings: state.showSettingsSheet = true
+            case .history: state.showHistorySheet = true
+            case .macros: state.showMacrosSheet = true
+            case .cart: state.showCartSheet = true
+            case .setup: state.showSetupFlow = true
+            }
+        }
+
+        if hadOpenSheet {
+            sheetTransitionTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard !Task.isCancelled, let self else { return }
+                openTarget(self)
+            }
+        } else {
+            openTarget(self)
         }
     }
 
@@ -149,6 +240,8 @@ public final class AppState {
             language: language
         )
         calendarFunModel.currentFortune = ThermalCalendarEngine.randomFortune(language: language)
+        calendarFunModel.triviaCard = ThermalCalendarEngine.generateTrivia(seed: 2026, language: language)
+        calendarFunModel.wouldYouRather = ThermalCalendarEngine.generateWouldYouRather(seed: 2026, language: language)
 
         let stockNotes = [
             previousNoteDefault,
@@ -173,6 +266,59 @@ public final class AppState {
             let newBanner = BannerDocument.defaultDocument(for: language)
             bannerDocument.text = newBanner.text
             bannerDocument.subtitle = newBanner.subtitle
+        }
+
+        let stockTemplates = AppLanguage.allCases.map {
+            ReceiptTemplateDocument.preset(templateDocument.kind, language: $0)
+        }
+        if stockTemplates.contains(where: {
+            $0.title == templateDocument.title
+                && $0.subtitle == templateDocument.subtitle
+                && $0.footerNote == templateDocument.footerNote
+        }) {
+            templateDocument = ReceiptTemplateDocument.preset(templateDocument.kind, language: language)
+        }
+
+        let stockQRModels = AppLanguage.allCases.map { QRLabelModel.defaultModel(for: $0) }
+        if stockQRModels.contains(where: {
+            $0.headline == qrLabelModel.headline
+                && $0.subtitle == qrLabelModel.subtitle
+                && $0.footer == qrLabelModel.footer
+        }) {
+            qrLabelModel = QRLabelModel.defaultModel(for: language)
+        }
+
+        let stockCalTitles = AppLanguage.allCases.map { Self.defaultCalendarTitle(for: $0) }
+        if stockCalTitles.contains(calendarFunModel.calendarTitle) {
+            calendarFunModel.calendarTitle = Self.defaultCalendarTitle(for: language)
+        }
+
+        let stockWeekTitles = AppLanguage.allCases.map { Self.defaultWeekTitle(for: $0) }
+        if stockWeekTitles.contains(calendarFunModel.weekTitle) {
+            calendarFunModel.weekTitle = Self.defaultWeekTitle(for: language)
+        }
+
+        let stockBills = AppLanguage.allCases.map { BillSplitInput.defaultInput(for: $0) }
+        if stockBills.contains(where: { $0.title == calendarFunModel.billSplit.title && $0.participantNames == calendarFunModel.billSplit.participantNames }) {
+            var updatedBill = BillSplitInput.defaultInput(for: language)
+            updatedBill.subtotal = calendarFunModel.billSplit.subtotal
+            updatedBill.tipPercent = calendarFunModel.billSplit.tipPercent
+            updatedBill.peopleCount = calendarFunModel.billSplit.peopleCount
+            calendarFunModel.billSplit = updatedBill
+        }
+
+        let stockLabels = AppLanguage.allCases.map { ThermalLabelDocument.defaultDocument(for: $0) }
+        if stockLabels.contains(where: {
+            $0.boxCode == labelDocument.boxCode
+                && $0.boxCategory == labelDocument.boxCategory
+                && $0.boxItems == labelDocument.boxItems
+                && $0.itemName == labelDocument.itemName
+                && $0.badgeFullName == labelDocument.badgeFullName
+                && $0.ticketEventTitle == labelDocument.ticketEventTitle
+        }) {
+            var updatedLabel = ThermalLabelDocument.defaultDocument(for: language)
+            updatedLabel.kind = labelDocument.kind
+            labelDocument = updatedLabel
         }
 
         HapticEngine.impactLight()
@@ -294,6 +440,561 @@ public final class AppState {
 
     // MARK: - Printing Actions
 
+    private struct BuiltStudioJob {
+        let name: String
+        let modeLabel: String
+        let iconName: String
+        let previewSnippet: String
+        let paperWidth: PaperWidth
+        let data: Data
+    }
+
+    private func buildCurrentStudioJob(includeTrailingCut: Bool) async throws -> BuiltStudioJob? {
+        var effectiveSettings = settings
+        if !includeTrailingCut {
+            effectiveSettings.autoCut = false
+        }
+        let lang = effectiveSettings.appLanguage
+
+        switch selectedMode {
+        case .note:
+            let fallbackTitle = L10n.pick(en: "Quick Note", de: "Kurze Notiz", ru: "Быстрая заметка", language: lang)
+            let jobName = quickNote.title.isEmpty ? fallbackTitle : quickNote.title
+            let data = ReceiptTemplateEngine.buildQuickNoteESCPOS(
+                title: quickNote.title,
+                body: quickNote.body,
+                includeTimestamp: quickNote.includeTimestamp,
+                settings: effectiveSettings
+            )
+            return BuiltStudioJob(
+                name: jobName,
+                modeLabel: L10n.t(.modeNote, lang),
+                iconName: "note.text",
+                previewSnippet: String(quickNote.body.prefix(80)),
+                paperWidth: effectiveSettings.paperWidth,
+                data: data
+            )
+
+        case .photo:
+            #if canImport(UIKit)
+            let paperWidth = effectiveSettings.paperWidth
+            let algorithm = photoModel.ditheringAlgorithm
+            let adjustments = effectiveImageAdjustments(photoModel.adjustments)
+
+            switch photoModel.captureMode {
+            case .photobooth:
+                guard !photoModel.photoboothImages.isEmpty else {
+                    lastErrorMessage = L10n.pick(
+                        en: "Add 1 to 4 photos to build a photobooth strip before printing.",
+                        de: "Füge vor dem Drucken 1 bis 4 Fotos für den Fotostreifen hinzu.",
+                        ru: "Добавьте от 1 до 4 фото для фотоленты перед печатью.",
+                        language: lang
+                    )
+                    HapticEngine.warning()
+                    return nil
+                }
+                let stripImages = Array(photoModel.photoboothImages.prefix(4))
+                let stripTitle = photoModel.caption
+                let showSprockets = photoModel.showSprockets
+                let dateText = Self.cachedMediumDateFormatter(for: lang).string(from: Date())
+                let jobName = stripTitle.isEmpty
+                    ? L10n.pick(en: "Photobooth Strip", de: "Fotostreifen", ru: "Фотолента", language: lang)
+                    : stripTitle
+                let modeLabel = L10n.pick(en: "Photobooth", de: "Fotokabine", ru: "Фотобудка", language: lang)
+                let stripBitmap = await Task.detached(priority: .userInitiated) {
+                    UIImageRasterBridge.renderPhotoboothStrip(
+                        images: stripImages,
+                        title: stripTitle,
+                        dateText: dateText,
+                        showSprockets: showSprockets,
+                        paperWidth: paperWidth,
+                        algorithm: algorithm,
+                        options: adjustments
+                    )
+                }.value
+                guard let stripBitmap else {
+                    lastErrorMessage = L10n.pick(
+                        en: "Unable to render the photobooth strip.",
+                        de: "Fotostreifen konnte nicht gerendert werden.",
+                        ru: "Не удалось сформировать фотоленту.",
+                        language: lang
+                    )
+                    HapticEngine.error()
+                    return nil
+                }
+                let data = ReceiptTemplateEngine.buildPhotoboothESCPOS(
+                    bitmap: stripBitmap,
+                    settings: effectiveSettings
+                )
+                return BuiltStudioJob(
+                    name: jobName,
+                    modeLabel: modeLabel,
+                    iconName: "film",
+                    previewSnippet: "\(stripImages.count) • \(algorithm.displayName(for: lang))",
+                    paperWidth: paperWidth,
+                    data: data
+                )
+
+            case .docScan:
+                let scanSource = photoModel.docScanSourceImage
+                let scanPreviewFallback = photoModel.docScanPreviewImage
+                guard scanSource != nil || scanPreviewFallback != nil else {
+                    lastErrorMessage = L10n.pick(
+                        en: "Scan a document before printing.",
+                        de: "Scanne vor dem Drucken ein Dokument.",
+                        ru: "Отсканируйте документ перед печатью.",
+                        language: lang
+                    )
+                    HapticEngine.warning()
+                    return nil
+                }
+                let scanOptions = photoModel.docScanOptions
+                let bitmap: MonochromeBitmap?
+                if let scanSource {
+                    bitmap = await Task.detached(priority: .userInitiated) {
+                        guard let grayscale = UIImageRasterBridge.makeGrayscaleImage(
+                            from: scanSource,
+                            targetWidth: paperWidth.dotWidth
+                        ) else {
+                            return nil
+                        }
+                        let enhanced = DocumentScanFilter.enhance(grayscale, options: scanOptions)
+                        return DitheringEngine.dither(enhanced, algorithm: .threshold, options: adjustments)
+                    }.value
+                } else if let scanPreviewFallback {
+                    bitmap = await Task.detached(priority: .userInitiated) {
+                        UIImageRasterBridge.makeDitheredBitmap(
+                            from: scanPreviewFallback,
+                            paperWidth: paperWidth,
+                            algorithm: .threshold,
+                            options: adjustments
+                        )
+                    }.value
+                } else {
+                    bitmap = nil
+                }
+                guard let bitmap else {
+                    lastErrorMessage = L10n.pick(
+                        en: "Unable to process the scanned document.",
+                        de: "Das gescannte Dokument konnte nicht verarbeitet werden.",
+                        ru: "Не удалось обработать скан документа.",
+                        language: lang
+                    )
+                    HapticEngine.error()
+                    return nil
+                }
+                let jobName = photoModel.caption.isEmpty ? L10n.t(.docScan, lang) : photoModel.caption
+                let data = ReceiptTemplateEngine.buildPhotoESCPOS(
+                    bitmap: bitmap,
+                    caption: photoModel.caption,
+                    showBorderFrame: false,
+                    settings: effectiveSettings
+                )
+                return BuiltStudioJob(
+                    name: jobName,
+                    modeLabel: L10n.t(.docScan, lang),
+                    iconName: "doc.viewfinder",
+                    previewSnippet: "\(bitmap.width)×\(bitmap.height) px",
+                    paperWidth: paperWidth,
+                    data: data
+                )
+
+            case .single:
+                guard let sourceImage = photoModel.sourceImage else {
+                    lastErrorMessage = L10n.pick(
+                        en: "Choose a photo or load the sample graphic before printing.",
+                        de: "Wähle vor dem Drucken ein Foto oder die Beispielgrafik aus.",
+                        ru: "Выберите фото или загрузите образец перед печатью.",
+                        language: lang
+                    )
+                    HapticEngine.warning()
+                    return nil
+                }
+                let jobName = photoModel.caption.isEmpty
+                    ? L10n.pick(en: "Photo Print", de: "Fotodruck", ru: "Печать фото", language: lang)
+                    : photoModel.caption
+                let bitmap = await Task.detached(priority: .userInitiated) {
+                    UIImageRasterBridge.makeDitheredBitmap(
+                        from: sourceImage,
+                        paperWidth: paperWidth,
+                        algorithm: algorithm,
+                        options: adjustments
+                    )
+                }.value
+                guard let bitmap else {
+                    lastErrorMessage = L10n.pick(
+                        en: "Unable to rasterize the selected image.",
+                        de: "Das ausgewählte Bild konnte nicht gerastert werden.",
+                        ru: "Не удалось растеризовать выбранное изображение.",
+                        language: lang
+                    )
+                    HapticEngine.error()
+                    return nil
+                }
+                let data = ReceiptTemplateEngine.buildPhotoESCPOS(
+                    bitmap: bitmap,
+                    caption: photoModel.caption,
+                    showBorderFrame: photoModel.showBorderFrame,
+                    settings: effectiveSettings
+                )
+                return BuiltStudioJob(
+                    name: jobName,
+                    modeLabel: L10n.t(.modePhoto, lang),
+                    iconName: "photo",
+                    previewSnippet: photoModel.caption.isEmpty ? algorithm.displayName(for: lang) : photoModel.caption,
+                    paperWidth: paperWidth,
+                    data: data
+                )
+            }
+            #else
+            lastErrorMessage = "Photo rasterization requires UIKit."
+            return nil
+            #endif
+
+        case .qrLabel:
+            let jobName = qrLabelModel.headline.isEmpty ? L10n.t(.modeQRLabel, lang) : qrLabelModel.headline
+            let data = try ReceiptTemplateEngine.buildQRLabelESCPOS(
+                headline: qrLabelModel.headline,
+                subtitle: qrLabelModel.subtitle,
+                qrPayload: qrLabelModel.resolvedQRPayload,
+                barcodePayload: qrLabelModel.resolvedBarcodePayload,
+                barcodeSymbology: qrLabelModel.barcodeSymbology,
+                footer: qrLabelModel.footer,
+                settings: effectiveSettings
+            )
+            return BuiltStudioJob(
+                name: jobName,
+                modeLabel: L10n.t(.modeQRLabel, lang),
+                iconName: "qrcode",
+                previewSnippet: qrLabelModel.resolvedQRPayload ?? qrLabelModel.resolvedBarcodePayload ?? qrLabelModel.subtitle,
+                paperWidth: effectiveSettings.paperWidth,
+                data: data
+            )
+
+        case .templates:
+            let kindTitle = templateDocument.kind.title(for: lang)
+            let jobName = templateDocument.title.isEmpty ? kindTitle : templateDocument.title
+            let data = ReceiptTemplateEngine.buildESCPOS(
+                document: templateDocument,
+                settings: effectiveSettings
+            )
+            return BuiltStudioJob(
+                name: jobName,
+                modeLabel: kindTitle,
+                iconName: templateDocument.kind.icon,
+                previewSnippet: templateDocument.subtitle.isEmpty ? templateDocument.kind.subtitle(for: lang) : templateDocument.subtitle,
+                paperWidth: effectiveSettings.paperWidth,
+                data: data
+            )
+
+        case .creative:
+            switch selectedCreativeTool {
+            case .draw:
+                guard let bitmap = drawingModel.renderedBitmap else {
+                    lastErrorMessage = L10n.pick(
+                        en: "Draw a doodle or add a stamp before printing.",
+                        de: "Zeichne eine Skizze oder füge vor dem Drucken einen Stempel hinzu.",
+                        ru: "Нарисуйте эскиз или добавьте штамп перед печатью.",
+                        language: lang
+                    )
+                    HapticEngine.warning()
+                    return nil
+                }
+                let jobName = drawingModel.title.isEmpty
+                    ? L10n.pick(en: "Quick Doodle", de: "Kurze Skizze", ru: "Быстрый рисунок", language: lang)
+                    : drawingModel.title
+                let data = ReceiptTemplateEngine.buildDrawingESCPOS(
+                    bitmap: bitmap,
+                    title: drawingModel.title,
+                    settings: effectiveSettings
+                )
+                return BuiltStudioJob(
+                    name: jobName,
+                    modeLabel: L10n.t(.toolDraw, lang),
+                    iconName: "scribble.variable",
+                    previewSnippet: "\(bitmap.width)×\(bitmap.height) px",
+                    paperWidth: effectiveSettings.paperWidth,
+                    data: data
+                )
+
+            case .banner:
+                let jobName = bannerDocument.text.isEmpty
+                    ? L10n.pick(en: "Thermal Banner", de: "Thermo-Banner", ru: "Термобаннер", language: lang)
+                    : bannerDocument.text
+                let doc = bannerDocument
+                let snapshotSettings = effectiveSettings
+                let data = await Task.detached(priority: .userInitiated) {
+                    ThermalBannerEngine.buildESCPOS(document: doc, settings: snapshotSettings)
+                }.value
+                return BuiltStudioJob(
+                    name: jobName,
+                    modeLabel: L10n.t(.toolBanner, lang),
+                    iconName: "textformat.size",
+                    previewSnippet: "\(bannerDocument.orientation.displayName(for: lang)) • \(bannerDocument.decoration.displayName(for: lang))",
+                    paperWidth: effectiveSettings.paperWidth,
+                    data: data
+                )
+
+            case .puzzle:
+                let puzzle = puzzleModel.currentPuzzle
+                let data = ThermalPuzzleEngine.buildESCPOS(
+                    puzzle: puzzle,
+                    includeSolution: puzzleModel.includeSolution,
+                    settings: effectiveSettings
+                )
+                return BuiltStudioJob(
+                    name: puzzle.title,
+                    modeLabel: puzzle.kind.displayName(for: lang),
+                    iconName: puzzle.kind.systemImage,
+                    previewSnippet: "\(puzzle.subtitle) • #\(puzzle.seed)",
+                    paperWidth: effectiveSettings.paperWidth,
+                    data: data
+                )
+
+            case .calendarFun:
+                switch calendarFunModel.kind {
+                case .monthCalendar:
+                    let fallback = L10n.pick(en: "Month Calendar", de: "Monatskalender", ru: "Календарь на месяц", language: lang)
+                    let data = ThermalCalendarEngine.buildMonthCalendarESCPOS(
+                        year: calendarFunModel.year,
+                        month: calendarFunModel.month,
+                        highlightDay: nil,
+                        title: calendarFunModel.calendarTitle,
+                        notesPrompt: calendarFunModel.includeNotesLines,
+                        settings: effectiveSettings
+                    )
+                    return BuiltStudioJob(
+                        name: calendarFunModel.calendarTitle.isEmpty ? fallback : calendarFunModel.calendarTitle,
+                        modeLabel: CalendarFunKind.monthCalendar.displayName(for: lang),
+                        iconName: "calendar",
+                        previewSnippet: "\(calendarFunModel.year)-\(String(format: "%02d", calendarFunModel.month))",
+                        paperWidth: effectiveSettings.paperWidth,
+                        data: data
+                    )
+
+                case .weeklyPlanner:
+                    let fallback = L10n.pick(en: "Weekly Planner", de: "Wochenplaner", ru: "План недели", language: lang)
+                    let data = ThermalCalendarEngine.buildWeeklyPlannerESCPOS(
+                        weekTitle: calendarFunModel.weekTitle,
+                        settings: effectiveSettings
+                    )
+                    return BuiltStudioJob(
+                        name: calendarFunModel.weekTitle.isEmpty ? fallback : calendarFunModel.weekTitle,
+                        modeLabel: CalendarFunKind.weeklyPlanner.displayName(for: lang),
+                        iconName: "checklist",
+                        previewSnippet: L10n.pick(en: "Mon–Sun checklist", de: "Mo–So Checkliste", ru: "Пн–Вс чек-лист", language: lang),
+                        paperWidth: effectiveSettings.paperWidth,
+                        data: data
+                    )
+
+                case .billSplitter:
+                    let input = calendarFunModel.billSplit
+                    let breakdown = ThermalCalendarEngine.computeBillSplit(input)
+                    let currency = ThermalCalendarEngine.currencySymbol(for: lang)
+                    let fallback = L10n.pick(en: "Bill Split", de: "Rechnung teilen", ru: "Разделить счёт", language: lang)
+                    let count = max(1, input.peopleCount)
+                    let snippet = L10n.pick(
+                        en: String(format: "%@%.2f each (%d people)", currency, breakdown.perPerson, count),
+                        de: String(format: "%.2f %@ pro Person (%d Pers.)", breakdown.perPerson, currency, count),
+                        ru: String(format: "%.2f %@ с чел. (%d чел.)", breakdown.perPerson, currency, count),
+                        language: lang
+                    )
+                    let data = ThermalCalendarEngine.buildBillSplitESCPOS(
+                        input: input,
+                        settings: effectiveSettings
+                    )
+                    return BuiltStudioJob(
+                        name: input.title.isEmpty ? fallback : input.title,
+                        modeLabel: CalendarFunKind.billSplitter.displayName(for: lang),
+                        iconName: "divide.circle",
+                        previewSnippet: snippet,
+                        paperWidth: effectiveSettings.paperWidth,
+                        data: data
+                    )
+
+                case .fortuneSlip:
+                    let fortune = calendarFunModel.currentFortune
+                    let data = ThermalCalendarEngine.buildFortuneESCPOS(
+                        fortune: fortune,
+                        settings: effectiveSettings
+                    )
+                    return BuiltStudioJob(
+                        name: L10n.pick(en: "Fortune Slip", de: "Glückszettel", ru: "Предсказание", language: lang),
+                        modeLabel: CalendarFunKind.fortuneSlip.displayName(for: lang),
+                        iconName: "sparkles",
+                        previewSnippet: String(fortune.quote.prefix(80)),
+                        paperWidth: effectiveSettings.paperWidth,
+                        data: data
+                    )
+
+                case .triviaCard:
+                    let card = calendarFunModel.triviaCard
+                    let data = ThermalCalendarEngine.buildTriviaESCPOS(
+                        card: card,
+                        includeAnswerFold: calendarFunModel.includeAnswerFold,
+                        settings: effectiveSettings
+                    )
+                    return BuiltStudioJob(
+                        name: L10n.pick(en: "Trivia Card", de: "Quizkarte", ru: "Викторина", language: lang),
+                        modeLabel: CalendarFunKind.triviaCard.displayName(for: lang),
+                        iconName: "questionmark.circle",
+                        previewSnippet: String(card.question.prefix(80)),
+                        paperWidth: effectiveSettings.paperWidth,
+                        data: data
+                    )
+
+                case .wouldYouRather:
+                    let prompt = calendarFunModel.wouldYouRather
+                    let data = ThermalCalendarEngine.buildWouldYouRatherESCPOS(
+                        prompt: prompt,
+                        settings: effectiveSettings
+                    )
+                    return BuiltStudioJob(
+                        name: L10n.pick(en: "Would You Rather", de: "Entweder / Oder", ru: "Что выберешь?", language: lang),
+                        modeLabel: CalendarFunKind.wouldYouRather.displayName(for: lang),
+                        iconName: "bubble.left.and.bubble.right",
+                        previewSnippet: "\(prompt.optionA) / \(prompt.optionB)",
+                        paperWidth: effectiveSettings.paperWidth,
+                        data: data
+                    )
+                }
+
+            case .fileImport:
+                switch importedFileModel.kind {
+                case .pdf:
+                    #if canImport(UIKit)
+                    guard let pdfData = importedFileModel.pdfData else {
+                        lastErrorMessage = L10n.pick(
+                            en: "Choose a PDF file before printing.",
+                            de: "Wähle vor dem Drucken eine PDF-Datei aus.",
+                            ru: "Выберите PDF-файл перед печатью.",
+                            language: lang
+                        )
+                        HapticEngine.warning()
+                        return nil
+                    }
+                    let cap = max(1, min(importedFileModel.pdfPageCount, 20))
+                    let lower = max(1, min(importedFileModel.startPage, cap))
+                    let upper = max(lower, min(importedFileModel.endPage, cap))
+                    let paperWidth = effectiveSettings.paperWidth
+                    let dithering = importedFileModel.dithering
+                    let pdfAdjustments = effectiveImageAdjustments(.init())
+                    let jobName = importedFileModel.fileName.isEmpty
+                        ? L10n.pick(en: "Imported PDF", de: "Importiertes PDF", ru: "Импортированный PDF", language: lang)
+                        : importedFileModel.fileName
+                    let previewSnippet = lower == upper
+                        ? L10n.pick(en: "Page \(lower)", de: "Seite \(lower)", ru: "Стр. \(lower)", language: lang)
+                        : L10n.pick(en: "Pages \(lower)–\(upper)", de: "Seiten \(lower)–\(upper)", ru: "Стр. \(lower)–\(upper)", language: lang)
+
+                    let bitmaps = await Task.detached(priority: .userInitiated) { () -> [MonochromeBitmap] in
+                        let renderedPages = UIImageRasterBridge.renderPDFPages(
+                            from: pdfData,
+                            paperWidth: paperWidth,
+                            maxPages: upper
+                        )
+                        guard renderedPages.count >= lower else { return [] }
+                        return renderedPages[(lower - 1)...].map { page in
+                            DitheringEngine.dither(page, algorithm: dithering, options: pdfAdjustments)
+                        }
+                    }.value
+                    guard !bitmaps.isEmpty else {
+                        lastErrorMessage = L10n.pick(
+                            en: "Unable to rasterize the selected PDF pages.",
+                            de: "Die ausgewählten PDF-Seiten konnten nicht gerastert werden.",
+                            ru: "Не удалось растеризовать выбранные страницы PDF.",
+                            language: lang
+                        )
+                        HapticEngine.error()
+                        return nil
+                    }
+                    let snapshotSettings = effectiveSettings
+                    let data = ESCPOSBuilder.build(paperWidth: snapshotSettings.paperWidth) { builder in
+                        builder.initialize()
+                        builder.codePage(snapshotSettings.codePage)
+                        for (index, bitmap) in bitmaps.enumerated() {
+                            builder.rasterImage(bitmap, mode: .normal, maxBandHeight: 256)
+                            if index < bitmaps.count - 1 {
+                                builder.feed(lines: 2)
+                            }
+                        }
+                        builder.feed(lines: snapshotSettings.extraFeedLinesBeforeCut)
+                        if includeTrailingCut && snapshotSettings.autoCut {
+                            builder.cut(mode: snapshotSettings.cutMode, feedMotionUnits: 0)
+                        }
+                    }
+                    return BuiltStudioJob(
+                        name: jobName,
+                        modeLabel: "PDF",
+                        iconName: "doc.richtext",
+                        previewSnippet: previewSnippet,
+                        paperWidth: paperWidth,
+                        data: data
+                    )
+                    #else
+                    lastErrorMessage = "PDF rasterization requires UIKit."
+                    return nil
+                    #endif
+
+                case .text:
+                    let jobName = importedFileModel.fileName.isEmpty
+                        ? L10n.pick(en: "Imported Text", de: "Importierter Text", ru: "Импортированный текст", language: lang)
+                        : importedFileModel.fileName
+                    let data = ReceiptTemplateEngine.buildQuickNoteESCPOS(
+                        title: importedFileModel.includeHeader ? importedFileModel.fileName : "",
+                        body: importedFileModel.textContent,
+                        includeTimestamp: importedFileModel.includeTimestamp,
+                        settings: effectiveSettings
+                    )
+                    return BuiltStudioJob(
+                        name: jobName,
+                        modeLabel: L10n.pick(en: "Text File", de: "Textdatei", ru: "Текстовый файл", language: lang),
+                        iconName: "doc.text",
+                        previewSnippet: String(importedFileModel.textContent.prefix(80)),
+                        paperWidth: effectiveSettings.paperWidth,
+                        data: data
+                    )
+
+                case nil:
+                    lastErrorMessage = L10n.pick(
+                        en: "Choose a PDF or text file before printing.",
+                        de: "Wähle vor dem Drucken eine PDF- oder Textdatei aus.",
+                        ru: "Выберите PDF или текстовый файл перед печатью.",
+                        language: lang
+                    )
+                    HapticEngine.warning()
+                    return nil
+                }
+
+            case .labels:
+                let kindName = labelDocument.kind.displayName(for: lang)
+                let jobName: String
+                switch labelDocument.kind {
+                case .storageBox:
+                    jobName = labelDocument.boxCode.isEmpty ? kindName : labelDocument.boxCode
+                case .fridgeExpiry:
+                    jobName = labelDocument.itemName.isEmpty ? kindName : labelDocument.itemName
+                case .nameBadge:
+                    jobName = labelDocument.badgeFullName.isEmpty ? kindName : labelDocument.badgeFullName
+                case .tearOffTicket:
+                    jobName = labelDocument.ticketEventTitle.isEmpty ? kindName : labelDocument.ticketEventTitle
+                }
+                let data = ThermalLabelEngine.buildESCPOS(
+                    document: labelDocument,
+                    settings: effectiveSettings,
+                    includeTrailingCut: includeTrailingCut
+                )
+                return BuiltStudioJob(
+                    name: jobName,
+                    modeLabel: L10n.t(.toolLabels, lang),
+                    iconName: "tag.fill",
+                    previewSnippet: kindName,
+                    paperWidth: effectiveSettings.paperWidth,
+                    data: data
+                )
+            }
+        }
+    }
+
     public func printCurrentStudioDocument() async {
         guard !isPrinting else { return }
         lastErrorMessage = nil
@@ -303,361 +1004,26 @@ public final class AppState {
         }
 
         do {
-            let currentSettings = settings
-            let copies = min(max(printCopies, 1), 10)
-            let jobName: String
-            let modeLabel: String
-            let iconName: String
-            let previewSnippet: String
-            let singlePayload: Data
-
-            switch selectedMode {
-            case .note:
-                jobName = quickNote.title.isEmpty ? "Quick Note" : quickNote.title
-                modeLabel = "Note"
-                iconName = "note.text"
-                previewSnippet = String(quickNote.body.prefix(80))
-                singlePayload = ReceiptTemplateEngine.buildQuickNoteESCPOS(
-                    title: quickNote.title,
-                    body: quickNote.body,
-                    includeTimestamp: quickNote.includeTimestamp,
-                    settings: currentSettings
-                )
-
-            case .photo:
-                #if canImport(UIKit)
-                let paperWidth = currentSettings.paperWidth
-                let algorithm = photoModel.ditheringAlgorithm
-                let adjustments = effectiveImageAdjustments(photoModel.adjustments)
-
-                if photoModel.isPhotoboothMode {
-                    guard !photoModel.photoboothImages.isEmpty else {
-                        lastErrorMessage = L10n.pick(
-                            en: "Add 1 to 4 photos to build a photobooth strip before printing.",
-                            de: "Füge vor dem Drucken 1 bis 4 Fotos für den Fotostreifen hinzu.",
-                            ru: "Добавьте от 1 до 4 фото для фотоленты перед печатью.",
-                            language: currentSettings.appLanguage
-                        )
-                        HapticEngine.warning()
-                        return
-                    }
-                    let stripImages = Array(photoModel.photoboothImages.prefix(4))
-                    let stripTitle = photoModel.caption
-                    let showSprockets = photoModel.showSprockets
-                    let dateFormatter = DateFormatter()
-                    dateFormatter.locale = Locale(identifier: currentSettings.appLanguage.localeIdentifier)
-                    dateFormatter.dateStyle = .medium
-                    dateFormatter.timeStyle = .none
-                    let dateText = dateFormatter.string(from: Date())
-                    jobName = stripTitle.isEmpty
-                        ? L10n.pick(en: "Photobooth Strip", de: "Fotostreifen", ru: "Фотолента", language: currentSettings.appLanguage)
-                        : stripTitle
-                    modeLabel = L10n.pick(en: "Photobooth", de: "Fotokabine", ru: "Фотобудка", language: currentSettings.appLanguage)
-                    iconName = "film"
-                    previewSnippet = "\(stripImages.count) • \(algorithm.displayName(for: currentSettings.appLanguage))"
-                    let stripBitmap = await Task.detached(priority: .userInitiated) {
-                        UIImageRasterBridge.renderPhotoboothStrip(
-                            images: stripImages,
-                            title: stripTitle,
-                            dateText: dateText,
-                            showSprockets: showSprockets,
-                            paperWidth: paperWidth,
-                            algorithm: algorithm,
-                            options: adjustments
-                        )
-                    }.value
-                    guard let stripBitmap else {
-                        lastErrorMessage = L10n.pick(
-                            en: "Unable to render the photobooth strip.",
-                            de: "Fotostreifen konnte nicht gerendert werden.",
-                            ru: "Не удалось сформировать фотоленту.",
-                            language: currentSettings.appLanguage
-                        )
-                        HapticEngine.error()
-                        return
-                    }
-                    singlePayload = ReceiptTemplateEngine.buildPhotoboothESCPOS(
-                        bitmap: stripBitmap,
-                        settings: currentSettings
-                    )
-                } else {
-                    guard let sourceImage = photoModel.sourceImage else {
-                        lastErrorMessage = L10n.pick(
-                            en: "Choose a photo or load the sample graphic before printing.",
-                            de: "Wähle vor dem Drucken ein Foto oder die Beispielgrafik aus.",
-                            ru: "Выберите фото или загрузите образец перед печатью.",
-                            language: currentSettings.appLanguage
-                        )
-                        HapticEngine.warning()
-                        return
-                    }
-                    jobName = photoModel.caption.isEmpty
-                        ? L10n.pick(en: "Photo Print", de: "Fotodruck", ru: "Печать фото", language: currentSettings.appLanguage)
-                        : photoModel.caption
-                    modeLabel = L10n.t(.modePhoto, currentSettings.appLanguage)
-                    iconName = "photo"
-                    previewSnippet = photoModel.caption.isEmpty ? algorithm.displayName(for: currentSettings.appLanguage) : photoModel.caption
-                    let bitmap = await Task.detached(priority: .userInitiated) {
-                        UIImageRasterBridge.makeDitheredBitmap(
-                            from: sourceImage,
-                            paperWidth: paperWidth,
-                            algorithm: algorithm,
-                            options: adjustments
-                        )
-                    }.value
-                    guard let bitmap else {
-                        lastErrorMessage = L10n.pick(
-                            en: "Unable to rasterize the selected image.",
-                            de: "Das ausgewählte Bild konnte nicht gerastert werden.",
-                            ru: "Не удалось растеризовать выбранное изображение.",
-                            language: currentSettings.appLanguage
-                        )
-                        HapticEngine.error()
-                        return
-                    }
-                    singlePayload = ReceiptTemplateEngine.buildPhotoESCPOS(
-                        bitmap: bitmap,
-                        caption: photoModel.caption,
-                        showBorderFrame: photoModel.showBorderFrame,
-                        settings: currentSettings
-                    )
-                }
-                #else
-                lastErrorMessage = "Photo rasterization requires UIKit."
+            guard let built = try await buildCurrentStudioJob(includeTrailingCut: true) else {
                 return
-                #endif
-
-            case .qrLabel:
-                jobName = qrLabelModel.headline.isEmpty ? "QR & Label" : qrLabelModel.headline
-                modeLabel = "QR/Label"
-                iconName = "qrcode"
-                previewSnippet = qrLabelModel.resolvedQRPayload ?? qrLabelModel.resolvedBarcodePayload ?? qrLabelModel.subtitle
-                singlePayload = try ReceiptTemplateEngine.buildQRLabelESCPOS(
-                    headline: qrLabelModel.headline,
-                    subtitle: qrLabelModel.subtitle,
-                    qrPayload: qrLabelModel.resolvedQRPayload,
-                    barcodePayload: qrLabelModel.resolvedBarcodePayload,
-                    barcodeSymbology: qrLabelModel.barcodeSymbology,
-                    footer: qrLabelModel.footer,
-                    settings: currentSettings
-                )
-
-            case .templates:
-                jobName = templateDocument.title.isEmpty ? templateDocument.kind.title : templateDocument.title
-                modeLabel = templateDocument.kind.title
-                iconName = templateDocument.kind.icon
-                previewSnippet = templateDocument.subtitle.isEmpty ? templateDocument.kind.subtitle : templateDocument.subtitle
-                singlePayload = ReceiptTemplateEngine.buildESCPOS(
-                    document: templateDocument,
-                    settings: currentSettings
-                )
-
-            case .creative:
-                switch selectedCreativeTool {
-                case .draw:
-                    guard let bitmap = drawingModel.renderedBitmap else {
-                        lastErrorMessage = L10n.pick(
-                            en: "Draw a doodle or add a stamp before printing.",
-                            de: "Zeichne eine Skizze oder füge vor dem Drucken einen Stempel hinzu.",
-                            ru: "Нарисуйте эскиз или добавьте штамп перед печатью.",
-                            language: currentSettings.appLanguage
-                        )
-                        HapticEngine.warning()
-                        return
-                    }
-                    jobName = drawingModel.title.isEmpty
-                        ? L10n.pick(en: "Quick Doodle", de: "Kurze Skizze", ru: "Быстрый рисунок", language: currentSettings.appLanguage)
-                        : drawingModel.title
-                    modeLabel = L10n.t(.toolDraw, currentSettings.appLanguage)
-                    iconName = "scribble.variable"
-                    previewSnippet = "\(bitmap.width)×\(bitmap.height) px"
-                    singlePayload = ReceiptTemplateEngine.buildDrawingESCPOS(
-                        bitmap: bitmap,
-                        title: drawingModel.title,
-                        settings: currentSettings
-                    )
-
-                case .banner:
-                    jobName = bannerDocument.text.isEmpty
-                        ? L10n.pick(en: "Thermal Banner", de: "Thermo-Banner", ru: "Термобаннер", language: currentSettings.appLanguage)
-                        : bannerDocument.text
-                    modeLabel = L10n.t(.toolBanner, currentSettings.appLanguage)
-                    iconName = "textformat.size"
-                    previewSnippet = "\(bannerDocument.orientation.displayName(for: currentSettings.appLanguage)) • \(bannerDocument.decoration.displayName(for: currentSettings.appLanguage))"
-                    let doc = bannerDocument
-                    singlePayload = await Task.detached(priority: .userInitiated) {
-                        ThermalBannerEngine.buildESCPOS(document: doc, settings: currentSettings)
-                    }.value
-
-                case .puzzle:
-                    let puzzle = puzzleModel.currentPuzzle
-                    jobName = puzzle.title
-                    modeLabel = "Puzzle"
-                    iconName = puzzle.kind.systemImage
-                    previewSnippet = "\(puzzle.subtitle) • Seed #\(puzzle.seed)"
-                    singlePayload = ThermalPuzzleEngine.buildESCPOS(
-                        puzzle: puzzle,
-                        includeSolution: puzzleModel.includeSolution,
-                        settings: currentSettings
-                    )
-
-                case .calendarFun:
-                    switch calendarFunModel.kind {
-                    case .monthCalendar:
-                        jobName = calendarFunModel.calendarTitle.isEmpty ? "Month Calendar" : calendarFunModel.calendarTitle
-                        modeLabel = "Calendar"
-                        iconName = "calendar"
-                        previewSnippet = "\(calendarFunModel.year)-\(String(format: "%02d", calendarFunModel.month))"
-                        singlePayload = ThermalCalendarEngine.buildMonthCalendarESCPOS(
-                            year: calendarFunModel.year,
-                            month: calendarFunModel.month,
-                            highlightDay: nil,
-                            title: calendarFunModel.calendarTitle,
-                            notesPrompt: calendarFunModel.includeNotesLines,
-                            settings: currentSettings
-                        )
-                    case .weeklyPlanner:
-                        jobName = calendarFunModel.weekTitle.isEmpty ? "Weekly Planner" : calendarFunModel.weekTitle
-                        modeLabel = "Planner"
-                        iconName = "checklist"
-                        previewSnippet = "Mon–Sun checklist"
-                        singlePayload = ThermalCalendarEngine.buildWeeklyPlannerESCPOS(
-                            weekTitle: calendarFunModel.weekTitle,
-                            settings: currentSettings
-                        )
-                    case .billSplitter:
-                        let input = calendarFunModel.billSplit
-                        let breakdown = ThermalCalendarEngine.computeBillSplit(input)
-                        jobName = input.title.isEmpty ? "Bill Split" : input.title
-                        modeLabel = "Bill Split"
-                        iconName = "divide.circle"
-                        previewSnippet = String(format: "$%.2f each (%d people)", breakdown.perPerson, max(1, input.peopleCount))
-                        singlePayload = ThermalCalendarEngine.buildBillSplitESCPOS(
-                            input: input,
-                            settings: currentSettings
-                        )
-                    case .fortuneSlip:
-                        let fortune = calendarFunModel.currentFortune
-                        jobName = "Fortune Slip"
-                        modeLabel = "Fortune"
-                        iconName = "sparkles"
-                        previewSnippet = String(fortune.quote.prefix(80))
-                        singlePayload = ThermalCalendarEngine.buildFortuneESCPOS(
-                            fortune: fortune,
-                            settings: currentSettings
-                        )
-                    }
-
-                case .fileImport:
-                    switch importedFileModel.kind {
-                    case .pdf:
-                        #if canImport(UIKit)
-                        guard let pdfData = importedFileModel.pdfData else {
-                            lastErrorMessage = L10n.pick(
-                                en: "Choose a PDF file before printing.",
-                                de: "Wähle vor dem Drucken eine PDF-Datei aus.",
-                                ru: "Выберите PDF-файл перед печатью.",
-                                language: currentSettings.appLanguage
-                            )
-                            HapticEngine.warning()
-                            return
-                        }
-                        let cap = max(1, min(importedFileModel.pdfPageCount, 20))
-                        let lower = max(1, min(importedFileModel.startPage, cap))
-                        let upper = max(lower, min(importedFileModel.endPage, cap))
-                        let paperWidth = currentSettings.paperWidth
-                        let dithering = importedFileModel.dithering
-                        let pdfAdjustments = effectiveImageAdjustments(.init())
-                        jobName = importedFileModel.fileName.isEmpty
-                            ? L10n.pick(en: "Imported PDF", de: "Importiertes PDF", ru: "Импортированный PDF", language: currentSettings.appLanguage)
-                            : importedFileModel.fileName
-                        modeLabel = "PDF"
-                        iconName = "doc.richtext"
-                        previewSnippet = lower == upper
-                            ? L10n.pick(en: "Page \(lower)", de: "Seite \(lower)", ru: "Стр. \(lower)", language: currentSettings.appLanguage)
-                            : L10n.pick(en: "Pages \(lower)–\(upper)", de: "Seiten \(lower)–\(upper)", ru: "Стр. \(lower)–\(upper)", language: currentSettings.appLanguage)
-
-                        let bitmaps = await Task.detached(priority: .userInitiated) { () -> [MonochromeBitmap] in
-                            let renderedPages = UIImageRasterBridge.renderPDFPages(
-                                from: pdfData,
-                                paperWidth: paperWidth,
-                                maxPages: upper
-                            )
-                            guard renderedPages.count >= lower else { return [] }
-                            return renderedPages[(lower - 1)...].map { page in
-                                DitheringEngine.dither(page, algorithm: dithering, options: pdfAdjustments)
-                            }
-                        }.value
-                        guard !bitmaps.isEmpty else {
-                            lastErrorMessage = L10n.pick(
-                                en: "Unable to rasterize the selected PDF pages.",
-                                de: "Die ausgewählten PDF-Seiten konnten nicht gerastert werden.",
-                                ru: "Не удалось растеризовать выбранные страницы PDF.",
-                                language: currentSettings.appLanguage
-                            )
-                            HapticEngine.error()
-                            return
-                        }
-                        singlePayload = ESCPOSBuilder.build(paperWidth: currentSettings.paperWidth) { builder in
-                            builder.initialize()
-                            builder.codePage(currentSettings.codePage)
-                            for (index, bitmap) in bitmaps.enumerated() {
-                                builder.rasterImage(bitmap, mode: .normal, maxBandHeight: 256)
-                                if index < bitmaps.count - 1 {
-                                    builder.feed(lines: 2)
-                                }
-                            }
-                            builder.feed(lines: currentSettings.extraFeedLinesBeforeCut)
-                            if currentSettings.autoCut {
-                                builder.cut(mode: currentSettings.cutMode, feedMotionUnits: 0)
-                            }
-                        }
-                        #else
-                        lastErrorMessage = "PDF rasterization requires UIKit."
-                        return
-                        #endif
-
-                    case .text:
-                        jobName = importedFileModel.fileName.isEmpty ? "Imported Text" : importedFileModel.fileName
-                        modeLabel = "Text File"
-                        iconName = "doc.text"
-                        previewSnippet = String(importedFileModel.textContent.prefix(80))
-                        singlePayload = ReceiptTemplateEngine.buildQuickNoteESCPOS(
-                            title: importedFileModel.includeHeader ? importedFileModel.fileName : "",
-                            body: importedFileModel.textContent,
-                            includeTimestamp: importedFileModel.includeTimestamp,
-                            settings: currentSettings
-                        )
-
-                    case nil:
-                        lastErrorMessage = L10n.pick(
-                            en: "Choose a PDF or text file before printing.",
-                            de: "Wähle vor dem Drucken eine PDF- oder Textdatei aus.",
-                            ru: "Выберите PDF или текстовый файл перед печатью.",
-                            language: currentSettings.appLanguage
-                        )
-                        HapticEngine.warning()
-                        return
-                    }
-                }
             }
-
+            let copies = min(max(printCopies, 1), 10)
             let finalPayload: Data
             if copies > 1 {
-                finalPayload = ESCPOSBuilder.buildCopies(copies: copies, paperWidth: currentSettings.paperWidth) { builder in
-                    builder.raw(singlePayload)
+                finalPayload = ESCPOSBuilder.buildCopies(copies: copies, paperWidth: built.paperWidth) { builder in
+                    builder.raw(built.data)
                 }
             } else {
-                finalPayload = singlePayload
+                finalPayload = built.data
             }
-            let displayName = copies > 1 ? "\(jobName) (\(copies)×)" : jobName
+            let displayName = copies > 1 ? "\(built.name) (\(copies)×)" : built.name
 
             await executePrintJob(
                 name: displayName,
                 data: finalPayload,
-                modeLabel: modeLabel,
-                iconName: iconName,
-                previewSnippet: previewSnippet,
+                modeLabel: built.modeLabel,
+                iconName: built.iconName,
+                previewSnippet: built.previewSnippet,
                 recordInHistory: true
             )
         } catch {
@@ -666,7 +1032,7 @@ public final class AppState {
         }
     }
 
-    public func feedAndCut() async {
+    public func feedAndCut(mode overrideCutMode: CutMode? = nil) async {
         guard !isPrinting else { return }
         lastErrorMessage = nil
         if !(await ensureConnectedForPrinting()) {
@@ -674,12 +1040,13 @@ public final class AppState {
         }
 
         let currentSettings = settings
+        let resolvedCutMode = overrideCutMode ?? currentSettings.cutMode
         let data = ESCPOSBuilder.build(paperWidth: currentSettings.paperWidth) { builder in
             builder.initialize()
             builder.feed(lines: max(currentSettings.extraFeedLinesBeforeCut, 3))
-            builder.cut(mode: currentSettings.cutMode, feedMotionUnits: 0)
+            builder.cut(mode: resolvedCutMode, feedMotionUnits: 0)
         }
-        await executePrintJob(name: "Feed & Cut", data: data)
+        await executePrintJob(name: L10n.t(.feedAndCut, currentSettings.appLanguage), data: data)
     }
 
     public func printTestPage() async {
@@ -689,6 +1056,7 @@ public final class AppState {
             return
         }
 
+        let lang = settings.appLanguage
         let endpoint = activeEndpoint ?? .simulatorMock
         let summary: String
         switch endpoint.transportType {
@@ -697,7 +1065,7 @@ public final class AppState {
         case .bluetoothMFi:
             summary = "Bluetooth MFi (com.epson.escpos)"
         case .simulatorMock:
-            summary = "Simulator Mock Printer"
+            summary = PrinterTransportType.simulatorMock.displayName(for: lang)
         }
 
         let data = ReceiptTemplateEngine.buildTestPageESCPOS(
@@ -706,9 +1074,9 @@ public final class AppState {
             settings: settings
         )
         await executePrintJob(
-            name: "TM-m30 Test Page",
+            name: L10n.pick(en: "TM-m30 Test Page", de: "TM-m30 Testseite", ru: "Тест-страница TM-m30", language: lang),
             data: data,
-            modeLabel: "Test Page",
+            modeLabel: L10n.pick(en: "Test Page", de: "Testseite", ru: "Тест-страница", language: lang),
             iconName: "doc.plaintext",
             previewSnippet: summary,
             recordInHistory: true
@@ -727,7 +1095,450 @@ public final class AppState {
             builder.initialize()
             builder.openCashDrawer(pin: currentSettings.cashDrawerPin)
         }
-        await executePrintJob(name: "Cash Drawer Kick", data: data)
+        await executePrintJob(
+            name: L10n.pick(en: "Cash Drawer Kick", de: "Kassenschublade öffnen", ru: "Открыть денежный ящик", language: currentSettings.appLanguage),
+            data: data
+        )
+    }
+
+    // MARK: - Custom Presets
+
+    public func saveCurrentAsPreset(customName: String? = nil) {
+        let lang = settings.appLanguage
+        let trimmedOverride = customName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let payload: SavedPresetPayload
+        let defaultName: String
+
+        switch selectedMode {
+        case .note:
+            payload = .quickNote(QuickNotePresetData(
+                title: quickNote.title,
+                body: quickNote.body,
+                includeTimestamp: quickNote.includeTimestamp
+            ))
+            defaultName = quickNote.title.isEmpty ? L10n.t(.modeNote, lang) : quickNote.title
+
+        case .qrLabel:
+            payload = .qrLabel(QRLabelPresetData(
+                headline: qrLabelModel.headline,
+                subtitle: qrLabelModel.subtitle,
+                kindRawValue: qrLabelModel.kind.rawValue,
+                wifiSSID: qrLabelModel.wifiSSID,
+                wifiPassword: qrLabelModel.wifiPassword,
+                wifiSecurity: qrLabelModel.wifiSecurity,
+                wifiHidden: qrLabelModel.wifiHidden,
+                textOrURL: qrLabelModel.textOrURL,
+                vcardName: qrLabelModel.vcardName,
+                vcardOrg: qrLabelModel.vcardOrg,
+                vcardPhone: qrLabelModel.vcardPhone,
+                vcardEmail: qrLabelModel.vcardEmail,
+                vcardWebsite: qrLabelModel.vcardWebsite,
+                barcodePayload: qrLabelModel.barcodePayload,
+                barcodeSymbology: qrLabelModel.barcodeSymbology,
+                footer: qrLabelModel.footer
+            ))
+            defaultName = qrLabelModel.headline.isEmpty ? L10n.t(.modeQRLabel, lang) : qrLabelModel.headline
+
+        case .templates:
+            payload = .template(templateDocument)
+            defaultName = templateDocument.title.isEmpty ? templateDocument.kind.title(for: lang) : templateDocument.title
+
+        case .creative:
+            switch selectedCreativeTool {
+            case .banner:
+                payload = .banner(bannerDocument)
+                defaultName = bannerDocument.text.isEmpty ? L10n.t(.toolBanner, lang) : bannerDocument.text
+            case .labels:
+                payload = .label(labelDocument)
+                defaultName = labelDocument.kind.displayName(for: lang)
+            default:
+                showToast(L10n.pick(
+                    en: "Save presets from Notes, QR, Templates, Banners, or Labels.",
+                    de: "Vorlagen können aus Notizen, QR, Vorlagen, Bannern oder Etiketten gespeichert werden.",
+                    ru: "Сохранять пресеты можно из заметок, QR, шаблонов, баннеров и этикеток.",
+                    language: lang
+                ))
+                HapticEngine.warning()
+                return
+            }
+
+        case .photo:
+            showToast(L10n.pick(
+                en: "Save presets from Notes, QR, Templates, Banners, or Labels.",
+                de: "Vorlagen können aus Notizen, QR, Vorlagen, Bannern oder Etiketten gespeichert werden.",
+                ru: "Сохранять пресеты можно из заметок, QR, шаблонов, баннеров и этикеток.",
+                language: lang
+            ))
+            HapticEngine.warning()
+            return
+        }
+
+        let name = trimmedOverride.isEmpty ? defaultName : trimmedOverride
+        let preset = SavedPrintPreset(name: name, payload: payload)
+        savedPresets = CustomPresetStore.upsert(preset)
+        showToast(L10n.pick(
+            en: "Saved preset \"\(name)\"",
+            de: "Vorlage \"\(name)\" gespeichert",
+            ru: "Пресет «\(name)» сохранён",
+            language: lang
+        ))
+        HapticEngine.success()
+    }
+
+    public func applyPreset(_ preset: SavedPrintPreset) {
+        let lang = settings.appLanguage
+        switch preset.payload {
+        case .quickNote(let noteData):
+            quickNote = QuickNoteModel(
+                title: noteData.title,
+                body: noteData.body,
+                includeTimestamp: noteData.includeTimestamp
+            )
+            selectedMode = .note
+
+        case .qrLabel(let qrData):
+            var updated = QRLabelModel()
+            updated.headline = qrData.headline
+            updated.subtitle = qrData.subtitle
+            updated.kind = QRLabelModel.LabelKind(rawValue: qrData.kindRawValue) ?? .wifi
+            updated.wifiSSID = qrData.wifiSSID
+            updated.wifiPassword = qrData.wifiPassword
+            updated.wifiSecurity = qrData.wifiSecurity
+            updated.wifiHidden = qrData.wifiHidden
+            updated.textOrURL = qrData.textOrURL
+            updated.vcardName = qrData.vcardName
+            updated.vcardOrg = qrData.vcardOrg
+            updated.vcardPhone = qrData.vcardPhone
+            updated.vcardEmail = qrData.vcardEmail
+            updated.vcardWebsite = qrData.vcardWebsite
+            updated.barcodePayload = qrData.barcodePayload
+            updated.barcodeSymbology = qrData.barcodeSymbology
+            updated.footer = qrData.footer
+            qrLabelModel = updated
+            selectedMode = .qrLabel
+
+        case .template(let doc):
+            templateDocument = doc
+            selectedMode = .templates
+
+        case .banner(let doc):
+            bannerDocument = doc
+            selectedMode = .creative
+            selectedCreativeTool = .banner
+
+        case .label(let doc):
+            labelDocument = doc
+            selectedMode = .creative
+            selectedCreativeTool = .labels
+        }
+
+        showToast(L10n.pick(
+            en: "Loaded preset \"\(preset.name)\"",
+            de: "Vorlage \"\(preset.name)\" geladen",
+            ru: "Пресет «\(preset.name)» загружен",
+            language: lang
+        ))
+        HapticEngine.impactLight()
+    }
+
+    public func renamePreset(id: UUID, to newName: String) {
+        savedPresets = CustomPresetStore.rename(id: id, to: newName)
+        HapticEngine.impactLight()
+    }
+
+    public func duplicatePreset(id: UUID) {
+        savedPresets = CustomPresetStore.duplicate(id: id)
+        HapticEngine.impactLight()
+    }
+
+    public func togglePinPreset(id: UUID) {
+        savedPresets = CustomPresetStore.togglePinned(id: id)
+        HapticEngine.impactLight()
+    }
+
+    public func deletePreset(id: UUID) {
+        savedPresets = CustomPresetStore.delete(id: id)
+        HapticEngine.impactLight()
+    }
+
+    public func exportPresetsJSON() -> Data? {
+        try? CustomPresetStore.exportJSONData(savedPresets)
+    }
+
+    @discardableResult
+    public func importPresetsJSON(_ data: Data) -> Int {
+        let beforeCount = savedPresets.count
+        do {
+            savedPresets = try CustomPresetStore.importJSONData(data)
+            let added = max(0, savedPresets.count - beforeCount)
+            showToast(L10n.pick(
+                en: "Imported \(added) preset\(added == 1 ? "" : "s")",
+                de: "\(added) Vorlage\(added == 1 ? "" : "n") importiert",
+                ru: "Импортировано пресетов: \(added)",
+                language: settings.appLanguage
+            ))
+            HapticEngine.success()
+            return added
+        } catch {
+            lastErrorMessage = error.localizedDescription
+            HapticEngine.error()
+            return 0
+        }
+    }
+
+    // MARK: - Print Cart & Batch Execution
+
+    public func addCurrentDocumentToCart() async {
+        lastErrorMessage = nil
+        do {
+            guard let built = try await buildCurrentStudioJob(includeTrailingCut: true) else {
+                return
+            }
+            let itemID = UUID()
+            let item = PrintCartItem(
+                id: itemID,
+                title: built.name,
+                modeLabel: built.modeLabel,
+                iconName: built.iconName,
+                previewSnippet: built.previewSnippet,
+                paperWidth: built.paperWidth,
+                copies: min(max(printCopies, 1), 10),
+                payloadFileName: "\(itemID.uuidString).bin"
+            )
+            cartItems = PrintCartStore.enqueue(item: item, payload: built.data)
+            cartItemStatuses[itemID] = .queued
+            showToast(L10n.pick(
+                en: "Added \"\(built.name)\" to cart",
+                de: "\"\(built.name)\" zum Stapel hinzugefügt",
+                ru: "Добавлено в очередь: «\(built.name)»",
+                language: settings.appLanguage
+            ))
+            HapticEngine.success()
+        } catch {
+            lastErrorMessage = error.localizedDescription
+            HapticEngine.error()
+        }
+    }
+
+    public func updateCartCopies(id: UUID, copies: Int) {
+        cartItems = PrintCartStore.updateCopies(id: id, copies: copies)
+        HapticEngine.impactLight()
+    }
+
+    public func moveCartItems(fromOffsets: IndexSet, toOffset: Int) {
+        cartItems = PrintCartStore.move(fromOffsets: fromOffsets, toOffset: toOffset)
+    }
+
+    public func removeCartItem(id: UUID) {
+        cartItems = PrintCartStore.remove(id: id)
+        cartItemStatuses.removeValue(forKey: id)
+        if cartPausedItemID == id {
+            cartPausedItemID = nil
+            cartPausedErrorMessage = nil
+        }
+        HapticEngine.impactLight()
+    }
+
+    public func clearCart() {
+        PrintCartStore.clear()
+        cartItems = []
+        cartItemStatuses = [:]
+        cartCurrentItemID = nil
+        cartPausedItemID = nil
+        cartPausedErrorMessage = nil
+        isPrintingCart = false
+        HapticEngine.impactLight()
+    }
+
+    public func startBatchCartPrint() async {
+        guard !isPrintingCart, !isPrinting, !cartItems.isEmpty else { return }
+        lastErrorMessage = nil
+        cartPausedItemID = nil
+        cartPausedErrorMessage = nil
+        cartCancelRequested = false
+
+        if !(await ensureConnectedForPrinting()) {
+            return
+        }
+
+        for item in cartItems {
+            cartItemStatuses[item.id] = .queued
+        }
+        await runCartBatch(startingAt: 0)
+    }
+
+    public func retryPausedCartItem() async {
+        guard let pausedID = cartPausedItemID,
+              let index = cartItems.firstIndex(where: { $0.id == pausedID }) else {
+            return
+        }
+        cartPausedItemID = nil
+        cartPausedErrorMessage = nil
+        cartCancelRequested = false
+
+        if !(await ensureConnectedForPrinting()) {
+            return
+        }
+        await runCartBatch(startingAt: index)
+    }
+
+    public func skipPausedCartItem() async {
+        guard let pausedID = cartPausedItemID,
+              let index = cartItems.firstIndex(where: { $0.id == pausedID }) else {
+            return
+        }
+        cartItemStatuses[pausedID] = .failed
+        cartPausedItemID = nil
+        cartPausedErrorMessage = nil
+        cartCancelRequested = false
+
+        let nextIndex = index + 1
+        guard nextIndex < cartItems.count else {
+            isPrintingCart = false
+            cartCurrentItemID = nil
+            showToast(L10n.pick(
+                en: "Batch print finished",
+                de: "Stapeldruck abgeschlossen",
+                ru: "Пакетная печать завершена",
+                language: settings.appLanguage
+            ))
+            return
+        }
+
+        if !(await ensureConnectedForPrinting()) {
+            return
+        }
+        await runCartBatch(startingAt: nextIndex)
+    }
+
+    public func cancelBatchCartPrint() {
+        cartCancelRequested = true
+        isPrintingCart = false
+        cartCurrentItemID = nil
+        cartPausedItemID = nil
+        cartPausedErrorMessage = nil
+        showToast(L10n.pick(
+            en: "Batch print canceled",
+            de: "Stapeldruck abgebrochen",
+            ru: "Пакетная печать отменена",
+            language: settings.appLanguage
+        ))
+        HapticEngine.impactLight()
+    }
+
+    private func runCartBatch(startingAt startIndex: Int) async {
+        let lang = settings.appLanguage
+        let snapshotItems = cartItems
+        guard startIndex < snapshotItems.count else { return }
+
+        isPrintingCart = true
+        isPrinting = true
+        var completedCount = snapshotItems[..<startIndex].filter { cartItemStatuses[$0.id] == .done }.count
+
+        for index in startIndex..<snapshotItems.count {
+            if cartCancelRequested {
+                break
+            }
+
+            let item = snapshotItems[index]
+            cartCurrentItemID = item.id
+            cartItemStatuses[item.id] = .printing
+
+            guard let rawData = PrintCartStore.loadPayload(for: item) else {
+                cartItemStatuses[item.id] = .failed
+                cartPausedItemID = item.id
+                cartPausedErrorMessage = L10n.pick(
+                    en: "Missing print data for \"\(item.title)\".",
+                    de: "Druckdaten für \"\(item.title)\" fehlen.",
+                    ru: "Данные печати для «\(item.title)» не найдены.",
+                    language: lang
+                )
+                cartCurrentItemID = nil
+                isPrintingCart = false
+                isPrinting = false
+                activeJobProgress = nil
+                HapticEngine.error()
+                return
+            }
+
+            let copies = min(max(item.copies, 1), 10)
+            let isLastItem = (index == snapshotItems.count - 1)
+            var payloadToSend = Data()
+
+            if cartCutMode == .cutAfterEach {
+                if copies > 1 {
+                    payloadToSend = ESCPOSBuilder.buildCopies(copies: copies, paperWidth: item.paperWidth) { builder in
+                        builder.raw(rawData)
+                    }
+                } else {
+                    payloadToSend = rawData
+                }
+            } else {
+                let stripped = Self.stripTrailingCutCommand(from: rawData)
+                let separator = PrintCartStore.buildContinuousSeparatorESCPOS(paperWidth: item.paperWidth)
+                for copyIndex in 0..<copies {
+                    payloadToSend.append(stripped)
+                    let isLastCopyOfBatch = isLastItem && (copyIndex == copies - 1)
+                    if !isLastCopyOfBatch {
+                        payloadToSend.append(separator)
+                    }
+                }
+                if isLastItem && settings.autoCut {
+                    let currentSettings = settings
+                    let trailingCut = ESCPOSBuilder.build(paperWidth: item.paperWidth) { builder in
+                        builder.feed(lines: max(currentSettings.extraFeedLinesBeforeCut, 2))
+                        builder.cut(mode: currentSettings.cutMode, feedMotionUnits: 0)
+                    }
+                    payloadToSend.append(trailingCut)
+                }
+            }
+
+            activeJobProgress = PrintJobProgress(jobName: item.title, bytesSent: 0, totalBytes: payloadToSend.count)
+
+            do {
+                try await connectionManager.sendPrintJob(name: item.title, data: payloadToSend) { [weak self] progress in
+                    Task { @MainActor [weak self] in
+                        self?.activeJobProgress = progress
+                    }
+                }
+                cartItemStatuses[item.id] = .done
+                completedCount += 1
+                PrintHistoryStore.recordJob(
+                    title: copies > 1 ? "\(item.title) (\(copies)×)" : item.title,
+                    modeLabel: item.modeLabel,
+                    iconName: item.iconName,
+                    paperWidth: item.paperWidth,
+                    previewSnippet: item.previewSnippet,
+                    data: payloadToSend
+                )
+                printHistory = PrintHistoryStore.loadEntries()
+            } catch {
+                cartItemStatuses[item.id] = .failed
+                cartPausedItemID = item.id
+                cartPausedErrorMessage = error.localizedDescription
+                cartCurrentItemID = nil
+                isPrintingCart = false
+                isPrinting = false
+                activeJobProgress = nil
+                HapticEngine.error()
+                return
+            }
+        }
+
+        isPrintingCart = false
+        isPrinting = false
+        activeJobProgress = nil
+        cartCurrentItemID = nil
+
+        if !cartCancelRequested && cartPausedItemID == nil {
+            showToast(L10n.pick(
+                en: "Printed \(completedCount) cart job\(completedCount == 1 ? "" : "s")",
+                de: "\(completedCount) Stapelauftrag\(completedCount == 1 ? "" : "e") gedruckt",
+                ru: "Напечатано заданий из очереди: \(completedCount)",
+                language: lang
+            ))
+            HapticEngine.success()
+        }
     }
 
     public func sendRawHardwareMacro(name: String, data: Data) async {
@@ -818,6 +1629,31 @@ public final class AppState {
             return message
 
         case .text(let text):
+            if let classified = ClipboardDetector.classify(text),
+               case .wifi(let ssid, let password, let security, let hidden) = classified {
+                qrLabelModel.kind = .wifi
+                qrLabelModel.wifiSSID = ssid
+                qrLabelModel.wifiPassword = password
+                switch security.uppercased() {
+                case "WEP":
+                    qrLabelModel.wifiSecurity = .wep
+                case "NOPASS":
+                    qrLabelModel.wifiSecurity = .none
+                default:
+                    qrLabelModel.wifiSecurity = .wpa
+                }
+                qrLabelModel.wifiHidden = hidden
+                selectedMode = .qrLabel
+                let message = L10n.pick(
+                    en: "Imported Wi-Fi \"\(ssid)\" as QR label",
+                    de: "WLAN \"\(ssid)\" als QR-Etikett übernommen",
+                    ru: "Wi-Fi «\(ssid)» импортирован как QR-метка",
+                    language: lang
+                )
+                showToast(message)
+                HapticEngine.success()
+                return message
+            }
             quickNote.title = L10n.pick(en: "Clipboard Note", de: "Notiz aus Zwischenablage", ru: "Заметка из буфера", language: lang)
             quickNote.body = text
             selectedMode = .note
@@ -1026,45 +1862,126 @@ public final class AppState {
     // MARK: - Deep Links & Share Extension Handoff
 
     public func handleIncomingURL(_ url: URL) {
-        guard url.scheme?.lowercased() == "glassprint" else { return }
-        let host = url.host?.lowercased() ?? ""
-        let path = url.path.lowercased()
+        guard let action = GlassPrintDeepLink.parse(url) else { return }
+        let lang = settings.appLanguage
 
-        if host == "share" || path == "/share" {
+        switch action {
+        case .share:
             Task { @MainActor [weak self] in
                 await self?.consumePendingSharedPayloadIfNeeded()
             }
-            return
-        }
 
-        if host == "setup" || path == "/setup" {
+        case .setup:
             openSetupFlow()
+
+        case .feed(let cutMode):
+            if settings.allowAutoPrintFromLinks {
+                Task { @MainActor [weak self] in
+                    await self?.feedAndCut(mode: cutMode)
+                }
+            } else {
+                showToast(L10n.pick(
+                    en: "Enable auto-print in Settings → Shortcuts to feed via links.",
+                    de: "Aktiviere den automatischen Druck unter Einstellungen → Kurzbefehle.",
+                    ru: "Включите автопечать в Настройках → Быстрые команды.",
+                    language: lang
+                ))
+            }
+
+        case .note(let title, let text, let includeTimestamp, let autoPrint, let enqueue):
+            if let title { quickNote.title = title }
+            quickNote.body = text
+            if let includeTimestamp { quickNote.includeTimestamp = includeTimestamp }
+            selectedMode = .note
+            handleDeepLinkExecution(
+                loadedMessage: L10n.pick(en: "Loaded shared note", de: "Geteilte Notiz geladen", ru: "Заметка загружена", language: lang),
+                autoPrint: autoPrint,
+                enqueue: enqueue
+            )
+
+        case .qr(let headline, let data, let footer, let autoPrint, let enqueue):
+            qrLabelModel.kind = .text
+            if let headline { qrLabelModel.headline = headline }
+            qrLabelModel.textOrURL = data
+            if let footer { qrLabelModel.footer = footer }
+            selectedMode = .qrLabel
+            handleDeepLinkExecution(
+                loadedMessage: L10n.pick(en: "Loaded QR label", de: "QR-Etikett geladen", ru: "QR-метка загружена", language: lang),
+                autoPrint: autoPrint,
+                enqueue: enqueue
+            )
+
+        case .banner(let text, let subtitle, let autoPrint, let enqueue):
+            bannerDocument.text = text
+            if let subtitle { bannerDocument.subtitle = subtitle }
+            selectedMode = .creative
+            selectedCreativeTool = .banner
+            handleDeepLinkExecution(
+                loadedMessage: L10n.pick(en: "Loaded banner", de: "Banner geladen", ru: "Баннер загружен", language: lang),
+                autoPrint: autoPrint,
+                enqueue: enqueue
+            )
+
+        case .fortune(let autoPrint, let enqueue):
+            calendarFunModel.kind = .fortuneSlip
+            calendarFunModel.currentFortune = ThermalCalendarEngine.randomFortune(language: lang)
+            selectedMode = .creative
+            selectedCreativeTool = .calendarFun
+            handleDeepLinkExecution(
+                loadedMessage: L10n.pick(en: "Loaded fortune slip", de: "Glückszettel geladen", ru: "Предсказание загружено", language: lang),
+                autoPrint: autoPrint,
+                enqueue: enqueue
+            )
+
+        case .puzzle(let kindRawValue, let autoPrint, let enqueue):
+            if let raw = kindRawValue?.lowercased() {
+                if let matched = PuzzleKind.allCases.first(where: { $0.rawValue.lowercased() == raw }) {
+                    puzzleModel.kind = matched
+                } else if raw == "sudoku" {
+                    puzzleModel.kind = .sudoku4x4
+                }
+            }
+            puzzleModel.currentPuzzle = ThermalPuzzleEngine.generate(
+                kind: puzzleModel.kind,
+                difficulty: puzzleModel.difficulty,
+                theme: puzzleModel.theme,
+                customWords: parseCustomWords(puzzleModel.customWordsText),
+                paperWidth: settings.paperWidth,
+                language: lang
+            )
+            selectedMode = .creative
+            selectedCreativeTool = .puzzle
+            handleDeepLinkExecution(
+                loadedMessage: L10n.pick(en: "Loaded puzzle", de: "Rätsel geladen", ru: "Головоломка загружена", language: lang),
+                autoPrint: autoPrint,
+                enqueue: enqueue
+            )
+        }
+    }
+
+    private func handleDeepLinkExecution(loadedMessage: String, autoPrint: Bool, enqueue: Bool) {
+        if enqueue {
+            Task { @MainActor [weak self] in
+                await self?.addCurrentDocumentToCart()
+            }
             return
         }
-
-        if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-           let items = components.queryItems {
-            if host == "note", let text = items.first(where: { $0.name == "text" })?.value {
-                quickNote.body = text
-                selectedMode = .note
+        if autoPrint {
+            if settings.allowAutoPrintFromLinks {
+                Task { @MainActor [weak self] in
+                    await self?.printCurrentStudioDocument()
+                }
+            } else {
                 showToast(L10n.pick(
-                    en: "Loaded shared note",
-                    de: "Geteilte Notiz geladen",
-                    ru: "Заметка загружена",
-                    language: settings.appLanguage
-                ))
-            } else if host == "qr", let data = items.first(where: { $0.name == "data" })?.value {
-                qrLabelModel.kind = .text
-                qrLabelModel.textOrURL = data
-                selectedMode = .qrLabel
-                showToast(L10n.pick(
-                    en: "Loaded QR label",
-                    de: "QR-Etikett geladen",
-                    ru: "QR-метка загружена",
+                    en: "\(loadedMessage) (auto-print disabled in Settings → Shortcuts)",
+                    de: "\(loadedMessage) (Auto-Druck in Einstellungen → Kurzbefehle aus)",
+                    ru: "\(loadedMessage) (автопечать выкл. в Настройках → Команды)",
                     language: settings.appLanguage
                 ))
             }
+            return
         }
+        showToast(loadedMessage)
     }
 
     public func consumePendingSharedPayloadIfNeeded() async {
@@ -1213,6 +2130,38 @@ public final class AppState {
     }
 
     // MARK: - Helpers
+
+    private static func cachedMediumDateFormatter(for language: AppLanguage) -> DateFormatter {
+        if let cached = mediumDateFormatters[language] {
+            return cached
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language.localeIdentifier)
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        mediumDateFormatters[language] = formatter
+        return formatter
+    }
+
+    private static func defaultCalendarTitle(for language: AppLanguage) -> String {
+        L10n.pick(en: "Monthly Calendar", de: "Monatskalender", ru: "Календарь на месяц", language: language)
+    }
+
+    private static func defaultWeekTitle(for language: AppLanguage) -> String {
+        L10n.pick(en: "This Week", de: "Diese Woche", ru: "Эта неделя", language: language)
+    }
+
+    private static func stripTrailingCutCommand(from data: Data) -> Data {
+        guard data.count >= 4 else { return data }
+        let bytes = [UInt8](data)
+        let count = bytes.count
+        if bytes[count - 4] == 0x1D,
+           bytes[count - 3] == 0x56,
+           (bytes[count - 2] == 0x41 || bytes[count - 2] == 0x42) {
+            return Data(bytes.dropLast(4))
+        }
+        return data
+    }
 
     private func parseCustomWords(_ raw: String) -> [String] {
         raw

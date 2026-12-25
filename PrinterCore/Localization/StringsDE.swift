@@ -41,6 +41,15 @@ public enum StringsDE {
         .toolPuzzles: "Rätsel",
         .toolCalendar: "Kalender",
         .toolFiles: "Dateien",
+        .toolLabels: "Etiketten",
+
+        // Print cart, presets, document scan & shortcuts
+        .cart: "Druckkorb",
+        .addToCart: "In den Druckkorb",
+        .myPresets: "Meine Presets",
+        .savePreset: "Preset speichern",
+        .docScan: "Dokumentenscan",
+        .shortcuts: "Kurzbefehle",
 
         // Language & onboarding
         .languageTitle: "Sprache",

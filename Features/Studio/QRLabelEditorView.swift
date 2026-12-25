@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct QRLabelEditorView: View {
+    @Environment(AppState.self) private var appState
     @Environment(\.appLanguage) private var lang
     @Binding private var model: QRLabelModel
     @State private var isPasswordVisible = false
@@ -35,8 +36,34 @@ public struct QRLabelEditorView: View {
 
     private var kindSelectorBar: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.pick(en: "Label Type", de: "Etikettentyp", ru: "Тип метки", language: lang))
-                .font(.subheadline.weight(.semibold))
+            HStack(spacing: 8) {
+                Text(L10n.pick(en: "Label Type", de: "Etikettentyp", ru: "Тип метки", language: lang))
+                    .font(.subheadline.weight(.semibold))
+
+                Spacer(minLength: 0)
+
+                Button {
+                    HapticEngine.impactLight()
+                    appState.saveCurrentAsPreset()
+                } label: {
+                    Label(L10n.t(.savePreset, lang), systemImage: "bookmark.badge.plus")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule()
+                                .fill(Color.accentColor.opacity(0.14))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.accentColor.opacity(0.26), lineWidth: 1)
+                        )
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {

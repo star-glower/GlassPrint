@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Printer settings and maintenance sheet using a clean native `Form`.
 /// Follows Liquid Glass hierarchy rules: no glass effects on scrolling `Form` rows.
@@ -6,6 +9,8 @@ public struct PrinterSettingsSheet: View {
     @Environment(AppState.self) private var appState
     @Environment(\.appLanguage) private var lang
     @Environment(\.dismiss) private var dismiss
+
+    @State private var copiedLinkExample: String?
 
     public init() {}
 
@@ -33,6 +38,7 @@ public struct PrinterSettingsSheet: View {
                 cutterSection(settings: $bindableState.settings)
                 imagingAndEncodingSection(settings: $bindableState.settings)
                 cashDrawerSection(settings: $bindableState.settings)
+                shortcutsSection(settings: $bindableState.settings)
                 maintenanceSection
                 aboutSection
             }
@@ -382,6 +388,101 @@ public struct PrinterSettingsSheet: View {
         }
     }
 
+    private func shortcutsSection(settings: Binding<PrinterSettings>) -> some View {
+        let noteExample = "glassprint://note?text=Hello%20TM-m30&autoprint=1"
+        let qrExample = "glassprint://qr?data=https://example.com"
+
+        return Section {
+            Toggle(
+                L10n.pick(
+                    en: "Allow Instant Auto-Print from Links",
+                    de: "Sofortdruck über Links erlauben",
+                    ru: "Мгновенная печать по ссылкам",
+                    language: lang
+                ),
+                isOn: settings.allowAutoPrintFromLinks
+            )
+            .tint(.blue)
+
+            copyableLinkRow(
+                title: L10n.pick(
+                    en: "Quick Note Link",
+                    de: "Kurznotiz-Link",
+                    ru: "Ссылка заметки",
+                    language: lang
+                ),
+                link: noteExample
+            )
+
+            copyableLinkRow(
+                title: L10n.pick(
+                    en: "QR Code Link",
+                    de: "QR-Code-Link",
+                    ru: "Ссылка QR-кода",
+                    language: lang
+                ),
+                link: qrExample
+            )
+        } header: {
+            Text(L10n.t(.shortcuts, lang))
+        } footer: {
+            Text(L10n.pick(
+                en: "Apple Shortcuts run directly. Incoming glassprint:// links open a preview first unless Instant Auto-Print is enabled. Tap an example to copy.",
+                de: "Apple-Kurzbefehle drucken direkt. Eingehende glassprint://-Links zeigen zuerst eine Vorschau, sofern Sofortdruck nicht aktiviert ist. Zum Kopieren antippen.",
+                ru: "Команды Apple выполняются напрямую. Ссылки glassprint:// сначала открывают предпросмотр, если не включена мгновенная печать. Нажмите на пример, чтобы скопировать.",
+                language: lang
+            ))
+        }
+    }
+
+    private func copyableLinkRow(title: String, link: String) -> some View {
+        let isCopied = copiedLinkExample == link
+
+        return Button {
+            #if canImport(UIKit)
+            UIPasteboard.general.string = link
+            #endif
+            HapticEngine.success()
+            copiedLinkExample = link
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.5))
+                if copiedLinkExample == link {
+                    copiedLinkExample = nil
+                }
+            }
+        } label: {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(link)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.doc")
+                    .font(.subheadline)
+                    .foregroundStyle(isCopied ? .green : .blue)
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            L10n.pick(
+                en: "Copy \(title): \(link)",
+                de: "\(title) kopieren: \(link)",
+                ru: "Скопировать \(title): \(link)",
+                language: lang
+            )
+        )
+    }
+
     private var maintenanceSection: some View {
         Section(L10n.pick(
             en: "Maintenance",
@@ -426,12 +527,7 @@ public struct PrinterSettingsSheet: View {
 
             Button {
                 HapticEngine.impactLight()
-                appState.showSettingsSheet = false
-                dismiss()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(250))
-                    appState.showMacrosSheet = true
-                }
+                appState.transitionSheet(to: .macros)
             } label: {
                 Label(
                     L10n.pick(
@@ -446,12 +542,7 @@ public struct PrinterSettingsSheet: View {
 
             Button {
                 HapticEngine.impactLight()
-                appState.showSettingsSheet = false
-                dismiss()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(250))
-                    appState.showHistorySheet = true
-                }
+                appState.transitionSheet(to: .history)
             } label: {
                 Label(
                     L10n.pick(
@@ -466,12 +557,7 @@ public struct PrinterSettingsSheet: View {
 
             Button {
                 HapticEngine.impactLight()
-                appState.showSettingsSheet = false
-                dismiss()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(250))
-                    appState.showTroubleshooterSheet = true
-                }
+                appState.transitionSheet(to: .troubleshooter)
             } label: {
                 Label(
                     L10n.pick(
@@ -486,12 +572,7 @@ public struct PrinterSettingsSheet: View {
 
             Button {
                 HapticEngine.impactLight()
-                appState.showSettingsSheet = false
-                dismiss()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(250))
-                    appState.openSetupFlow()
-                }
+                appState.transitionSheet(to: .setup)
             } label: {
                 Label(
                     L10n.pick(
@@ -593,7 +674,7 @@ public struct PrinterSettingsSheet: View {
         case let (s?, _) where !s.isEmpty:
             return s
         default:
-            return "2.1.2"
+            return "2.2.0"
         }
     }
 

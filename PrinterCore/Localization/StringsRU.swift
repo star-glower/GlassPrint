@@ -35,12 +35,13 @@ public enum StringsRU {
         .modeTemplates: "Шаблоны",
         .modeCreative: "Творчество",
 
-        // Creative tools (5)
+        // Creative tools (6)
         .toolDraw: "Рисовать",
         .toolBanner: "Баннер",
         .toolPuzzles: "Головоломки",
         .toolCalendar: "Календарь",
         .toolFiles: "Файлы",
+        .toolLabels: "Этикетки",
 
         // Language & onboarding (7)
         .languageTitle: "Язык",
@@ -64,7 +65,15 @@ public enum StringsRU {
 
         // Share extension actions (2)
         .printImmediately: "Печатать сразу",
-        .openInStudio: "Открыть в студии"
+        .openInStudio: "Открыть в студии",
+
+        // v2.2 Print Cart, Presets, Doc Scan & Shortcuts (6)
+        .cart: "Корзина",
+        .addToCart: "В корзину",
+        .myPresets: "Мои пресеты",
+        .savePreset: "Сохранить пресет",
+        .docScan: "Скан документа",
+        .shortcuts: "Команды"
     ]
 
     public static let selfTestSteps: [LocalizedTroubleshootingStep] = [

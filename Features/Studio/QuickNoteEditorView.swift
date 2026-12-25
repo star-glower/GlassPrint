@@ -4,6 +4,7 @@ import UIKit
 #endif
 
 public struct QuickNoteEditorView: View {
+    @Environment(AppState.self) private var appState
     @Environment(\.appLanguage) private var lang
     @Binding var note: QuickNoteModel
     @FocusState private var focusedField: Field?
@@ -63,10 +64,36 @@ public struct QuickNoteEditorView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.pick(en: "Title", de: "Titel", ru: "Заголовок", language: lang))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
+                HStack(spacing: 8) {
+                    Text(L10n.pick(en: "Title", de: "Titel", ru: "Заголовок", language: lang))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(.uppercase)
+
+                    Spacer(minLength: 0)
+
+                    Button {
+                        HapticEngine.impactLight()
+                        appState.saveCurrentAsPreset()
+                    } label: {
+                        Label(L10n.t(.savePreset, lang), systemImage: "bookmark.badge.plus")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                Capsule()
+                                    .fill(Color.accentColor.opacity(0.14))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.accentColor.opacity(0.26), lineWidth: 1)
+                            )
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
 
                 TextField(
                     L10n.pick(en: "Note title", de: "Notiztitel", ru: "Заголовок заметки", language: lang),

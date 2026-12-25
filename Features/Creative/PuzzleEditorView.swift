@@ -46,11 +46,20 @@ public struct PuzzleEditorView: View {
             .filter { !$0.isEmpty }
     }
 
+    private var showsAnswerKeyOption: Bool {
+        switch model.kind {
+        case .sudoku4x4, .sudoku9x9, .maze, .wordSearch, .battleship, .cryptogram:
+            return true
+        case .dotsAndBoxes, .ticTacToe:
+            return false
+        }
+    }
+
     private var puzzleStats: (maxColumns: Int, limitColumns: Int, lineCount: Int, fitsPaper: Bool) {
         let puzzle = model.currentPuzzle
         let includedLines = puzzle.puzzleLines
             + puzzle.hintLines
-            + (model.includeSolution ? puzzle.solutionLines : [])
+            + ((showsAnswerKeyOption && model.includeSolution) ? puzzle.solutionLines : [])
         let maxColumns = includedLines.map(\.count).max() ?? 0
         let limitColumns = paperWidth.charactersPerLineFontA
         return (
@@ -75,7 +84,9 @@ public struct PuzzleEditorView: View {
                 wordSearchOptionsCard
             }
 
-            outputOptionsCard
+            if showsAnswerKeyOption {
+                outputOptionsCard
+            }
             generateAndStatsCard
         }
         .task(id: regenerationKey) {
@@ -355,35 +366,72 @@ public struct PuzzleEditorView: View {
     private var outputOptionsCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: $model.includeSolution) {
-                Label(
-                    L10n.pick(
-                        en: "Include Answer Key",
-                        de: "Lösung beifügen",
-                        ru: "Добавить ответы",
-                        language: lang
-                    ),
-                    systemImage: "key"
-                )
-                .font(.subheadline.weight(.medium))
+                Label(answerKeyToggleTitle, systemImage: "key")
+                    .font(.subheadline.weight(.medium))
             }
             .tint(.accentColor)
             .onChange(of: model.includeSolution) { _, _ in
                 HapticEngine.impactLight()
             }
 
-            Text(
-                L10n.pick(
-                    en: "Prints a tear-off answer key section below the puzzle.",
-                    de: "Druckt einen abtrennbaren Lösungsteil unter dem Rätsel.",
-                    ru: "Печатает отрывной блок ответов под головоломкой.",
-                    language: lang
-                )
-            )
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            Text(answerKeyToggleCaption)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
         .padding(14)
         .background(cardSurface)
+    }
+
+    private var answerKeyToggleTitle: String {
+        switch model.kind {
+        case .battleship:
+            return L10n.pick(
+                en: "Show Fleet Key",
+                de: "Flottenlösung beifügen",
+                ru: "Показать схему флота",
+                language: lang
+            )
+        case .cryptogram:
+            return L10n.pick(
+                en: "Show Decoded Solution",
+                de: "Klartext-Lösung beifügen",
+                ru: "Показать расшифровку",
+                language: lang
+            )
+        case .sudoku4x4, .sudoku9x9, .maze, .wordSearch, .dotsAndBoxes, .ticTacToe:
+            return L10n.pick(
+                en: "Include Answer Key",
+                de: "Lösung beifügen",
+                ru: "Добавить ответы",
+                language: lang
+            )
+        }
+    }
+
+    private var answerKeyToggleCaption: String {
+        switch model.kind {
+        case .battleship:
+            return L10n.pick(
+                en: "Prints both players' ship coordinates below the tear-off sheet.",
+                de: "Druckt die Schiffskoordinaten beider Spieler unter dem Spielblatt.",
+                ru: "Печатает координаты кораблей обоих игроков под листом игры.",
+                language: lang
+            )
+        case .cryptogram:
+            return L10n.pick(
+                en: "Prints the decoded quote and cipher key below the puzzle.",
+                de: "Druckt das gelöste Zitat und den Schlüssel unter dem Rätsel.",
+                ru: "Печатает расшифрованную цитату и ключ шифра под головоломкой.",
+                language: lang
+            )
+        case .sudoku4x4, .sudoku9x9, .maze, .wordSearch, .dotsAndBoxes, .ticTacToe:
+            return L10n.pick(
+                en: "Prints a tear-off answer key section below the puzzle.",
+                de: "Druckt einen abtrennbaren Lösungsteil unter dem Rätsel.",
+                ru: "Печатает отрывной блок ответов под головоломкой.",
+                language: lang
+            )
+        }
     }
 
     // MARK: - Generate Button & Stats Card
@@ -586,6 +634,92 @@ public struct PuzzleEditorView: View {
                 en: "Words hidden in all 8 directions.",
                 de: "Wörter in allen 8 Richtungen versteckt.",
                 ru: "Слова во всех 8 направлениях.",
+                language: lang
+            )
+        case (.battleship, .easy):
+            return L10n.pick(
+                en: "6×6 fleet & radar grids for 2 players (3 ships).",
+                de: "6×6-Flotten- & Radargitter für 2 Spieler (3 Schiffe).",
+                ru: "Поля 6×6 для 2 игроков (3 корабля).",
+                language: lang
+            )
+        case (.battleship, .medium):
+            return L10n.pick(
+                en: "8×8 fleet & radar grids for 2 players (4 ships).",
+                de: "8×8-Flotten- & Radargitter für 2 Spieler (4 Schiffe).",
+                ru: "Поля 8×8 для 2 игроков (4 корабля).",
+                language: lang
+            )
+        case (.battleship, .hard):
+            return L10n.pick(
+                en: "10×10 fleet & radar grids for 2 players (5 ships).",
+                de: "10×10-Flotten- & Radargitter für 2 Spieler (5 Schiffe).",
+                ru: "Поля 10×10 для 2 игроков (5 кораблей).",
+                language: lang
+            )
+        case (.dotsAndBoxes, .easy):
+            return L10n.pick(
+                en: "Quick 4×4 box grid with 2-player scoreboard.",
+                de: "Schnelles 4×4-Kästchengitter mit Punktestand.",
+                ru: "Быстрое поле 4×4 со счётом двух игроков.",
+                language: lang
+            )
+        case (.dotsAndBoxes, .medium):
+            let size = paperWidth == .mm80 ? "6×6" : "5×5"
+            return L10n.pick(
+                en: "Balanced \(size) box grid sized for \(mm)mm paper.",
+                de: "Ausgewogenes \(size)-Gitter für \(mm)-mm-Papier.",
+                ru: "Сбалансированное поле \(size) для бумаги \(mm) мм.",
+                language: lang
+            )
+        case (.dotsAndBoxes, .hard):
+            let size = paperWidth == .mm80 ? "8×7" : "6×6"
+            return L10n.pick(
+                en: "Larger \(size) box grid for longer matches.",
+                de: "Größeres \(size)-Gitter für längere Runden.",
+                ru: "Большое поле \(size) для долгой партии.",
+                language: lang
+            )
+        case (.ticTacToe, .easy):
+            return L10n.pick(
+                en: "6-pack classic sheet with winner checkboxes.",
+                de: "6er-Blatt klassisch mit Sieger-Kästchen.",
+                ru: "Лист из 6 партий с отметками победителя.",
+                language: lang
+            )
+        case (.ticTacToe, .medium):
+            return L10n.pick(
+                en: "6-pack best-of-6 tournament sheet.",
+                de: "6er-Turnierblatt (Best of 6).",
+                ru: "Турнирный лист из 6 партий.",
+                language: lang
+            )
+        case (.ticTacToe, .hard):
+            return L10n.pick(
+                en: "6-pack speed mode sheet (10s per turn).",
+                de: "6er-Blitzblatt (10 Sek. pro Zug).",
+                ru: "Блиц-лист из 6 партий (10 сек. на ход).",
+                language: lang
+            )
+        case (.cryptogram, .easy):
+            return L10n.pick(
+                en: "Substitution cipher quote with 4 starter clues.",
+                de: "Geheimzitat mit 4 Starthinweisen.",
+                ru: "Зашифрованная цитата с 4 подсказками.",
+                language: lang
+            )
+        case (.cryptogram, .medium):
+            return L10n.pick(
+                en: "Substitution cipher quote with 2 starter clues.",
+                de: "Geheimzitat mit 2 Starthinweisen.",
+                ru: "Зашифрованная цитата с 2 подсказками.",
+                language: lang
+            )
+        case (.cryptogram, .hard):
+            return L10n.pick(
+                en: "Full substitution cipher with 0 starter clues.",
+                de: "Geheimzitat ganz ohne Starthinweise.",
+                ru: "Полный шифр без стартовых подсказок.",
                 language: lang
             )
         }

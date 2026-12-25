@@ -9,12 +9,16 @@ public struct PhotoPrintEditorView: View {
 
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var selectedPhotoboothItems: [PhotosPickerItem] = []
+    @State private var selectedDocScanPhotoItem: PhotosPickerItem?
     @State private var showCameraSheet = false
+    @State private var showDocumentScannerSheet = false
     @State private var showCameraUnavailableAlert = false
     @State private var isProcessing = false
     @State private var loadErrorMessage: String?
     @State private var cachedGrayscale: GrayscaleImage?
     @State private var cachedGrayscaleKey: GrayscaleCacheKey?
+    @State private var cachedDocScanGrayscale: GrayscaleImage?
+    @State private var cachedDocScanGrayscaleKey: GrayscaleCacheKey?
 
     private static let maxPhotoboothFrames = 4
 
@@ -35,9 +39,11 @@ public struct PhotoPrintEditorView: View {
     }
 
     private struct RecomputeKey: Equatable {
-        let isPhotoboothMode: Bool
+        let captureMode: PhotoCaptureMode
         let sourceID: ObjectIdentifier?
         let photoboothIDs: [ObjectIdentifier]
+        let docScanID: ObjectIdentifier?
+        let docScanOptions: DocumentScanOptions
         let showSprockets: Bool
         let stripTitle: String
         let paperWidth: PaperWidth
@@ -47,11 +53,13 @@ public struct PhotoPrintEditorView: View {
 
     private var recomputeKey: RecomputeKey {
         RecomputeKey(
-            isPhotoboothMode: model.isPhotoboothMode,
-            sourceID: model.isPhotoboothMode ? nil : model.sourceImage.map(ObjectIdentifier.init),
-            photoboothIDs: model.isPhotoboothMode ? model.photoboothImages.map(ObjectIdentifier.init) : [],
-            showSprockets: model.isPhotoboothMode ? model.showSprockets : false,
-            stripTitle: model.isPhotoboothMode ? model.caption.trimmingCharacters(in: .whitespacesAndNewlines) : "",
+            captureMode: model.captureMode,
+            sourceID: model.captureMode == .single ? model.sourceImage.map(ObjectIdentifier.init) : nil,
+            photoboothIDs: model.captureMode == .photobooth ? model.photoboothImages.map(ObjectIdentifier.init) : [],
+            docScanID: model.captureMode == .docScan ? model.docScanSourceImage.map(ObjectIdentifier.init) : nil,
+            docScanOptions: model.captureMode == .docScan ? model.docScanOptions : DocumentScanOptions(),
+            showSprockets: model.captureMode == .photobooth ? model.showSprockets : false,
+            stripTitle: model.captureMode == .photobooth ? model.caption.trimmingCharacters(in: .whitespacesAndNewlines) : "",
             paperWidth: paperWidth,
             algorithm: model.ditheringAlgorithm,
             adjustments: model.adjustments
@@ -59,7 +67,14 @@ public struct PhotoPrintEditorView: View {
     }
 
     private var hasActiveContent: Bool {
-        model.isPhotoboothMode ? !model.photoboothImages.isEmpty : model.sourceImage != nil
+        switch model.captureMode {
+        case .single:
+            return model.sourceImage != nil
+        case .photobooth:
+            return !model.photoboothImages.isEmpty
+        case .docScan:
+            return model.docScanSourceImage != nil
+        }
     }
 
     public var body: some View {
@@ -69,8 +84,11 @@ public struct PhotoPrintEditorView: View {
             if let loadErrorMessage {
                 inlineErrorBanner(loadErrorMessage)
             }
-            if model.isPhotoboothMode {
+            if model.captureMode == .photobooth {
                 photoboothStripCard
+            }
+            if model.captureMode == .docScan {
+                docScanControlsCard
             }
             ditherPreviewSummaryCard
             ditheringCard
@@ -92,22 +110,68 @@ public struct PhotoPrintEditorView: View {
                 await loadSelectedPhotoboothPhotos(newItems)
             }
         }
+        .onChange(of: selectedDocScanPhotoItem) { _, newItem in
+            guard let newItem else { return }
+            Task {
+                await loadSelectedDocScanPhoto(newItem)
+            }
+        }
         .onChange(of: model.sourceImage.map(ObjectIdentifier.init)) { _, newID in
             if newID == nil {
                 cachedGrayscale = nil
                 cachedGrayscaleKey = nil
             }
         }
+        .onChange(of: model.docScanSourceImage.map(ObjectIdentifier.init)) { _, newID in
+            if newID == nil {
+                cachedDocScanGrayscale = nil
+                cachedDocScanGrayscaleKey = nil
+            }
+        }
         .sheet(isPresented: $showCameraSheet) {
             CameraImagePicker { image in
                 HapticEngine.impactLight()
                 loadErrorMessage = nil
-                if model.isPhotoboothMode {
+                switch model.captureMode {
+                case .photobooth:
                     appendPhotoboothImage(image)
-                } else {
+                case .docScan:
+                    model.docScanSourceImage = image
+                case .single:
                     model.sourceImage = image
                 }
             }
+            .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showDocumentScannerSheet) {
+            DocumentScannerView(
+                onScan: { images in
+                    showDocumentScannerSheet = false
+                    guard let firstPage = images.first else { return }
+                    HapticEngine.impactLight()
+                    loadErrorMessage = images.count > 1
+                        ? L10n.pick(
+                            en: "Scanned \(images.count) pages. Using page 1 for thermal print.",
+                            de: "\(images.count) Seiten gescannt. Seite 1 wird für den Thermodruck verwendet.",
+                            ru: "Отсканировано страниц: \(images.count). Для термопечати выбрана страница 1.",
+                            language: lang
+                        )
+                        : nil
+                    model.docScanSourceImage = firstPage
+                },
+                onCancel: {
+                    showDocumentScannerSheet = false
+                },
+                onFailure: { error in
+                    showDocumentScannerSheet = false
+                    loadErrorMessage = L10n.pick(
+                        en: "Document scan failed: \(error.localizedDescription)",
+                        de: "Dokumentenscan fehlgeschlagen: \(error.localizedDescription)",
+                        ru: "Ошибка сканирования документа: \(error.localizedDescription)",
+                        language: lang
+                    )
+                }
+            )
             .ignoresSafeArea()
         }
         .alert(
@@ -159,13 +223,14 @@ public struct PhotoPrintEditorView: View {
         VStack(alignment: .leading, spacing: 8) {
             Picker(
                 L10n.pick(en: "Photo Mode", de: "Fotomodus", ru: "Режим фото", language: lang),
-                selection: $model.isPhotoboothMode
+                selection: $model.captureMode
             ) {
-                Text(L10n.pick(en: "Single Photo", de: "Einzelfoto", ru: "Одно фото", language: lang)).tag(false)
-                Text(L10n.pick(en: "Photobooth Strip", de: "Fotostreifen", ru: "Фотополоса", language: lang)).tag(true)
+                ForEach(PhotoCaptureMode.allCases) { mode in
+                    Text(mode.displayName(for: lang)).tag(mode)
+                }
             }
             .pickerStyle(.segmented)
-            .onChange(of: model.isPhotoboothMode) { _, _ in
+            .onChange(of: model.captureMode) { _, _ in
                 HapticEngine.impactLight()
                 loadErrorMessage = nil
             }
@@ -180,7 +245,8 @@ public struct PhotoPrintEditorView: View {
         AdaptiveGlassContainer(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    if model.isPhotoboothMode {
+                    switch model.captureMode {
+                    case .photobooth:
                         PhotosPicker(
                             selection: $selectedPhotoboothItems,
                             maxSelectionCount: Self.maxPhotoboothFrames,
@@ -206,7 +272,54 @@ public struct PhotoPrintEditorView: View {
                             .font(.subheadline.weight(.medium))
                         }
                         .adaptiveGlassButton(prominent: model.photoboothImages.isEmpty, tint: .blue)
-                    } else {
+
+                    case .docScan:
+                        Button {
+                            HapticEngine.impactLight()
+                            if DocumentScannerView.isSupported {
+                                loadErrorMessage = nil
+                                showDocumentScannerSheet = true
+                            } else {
+                                loadErrorMessage = L10n.pick(
+                                    en: "Document scanning is unavailable on this device or Simulator. Choose a photo from your library or paste one instead.",
+                                    de: "Dokumentenscan ist auf diesem Gerät oder im Simulator nicht verfügbar. Wähle stattdessen ein Foto oder füge eines ein.",
+                                    ru: "Сканирование документов недоступно на этом устройстве или в симуляторе. Выберите фото из медиатеки или вставьте из буфера.",
+                                    language: lang
+                                )
+                            }
+                        } label: {
+                            Label(
+                                L10n.pick(
+                                    en: "Scan Document",
+                                    de: "Dokument scannen",
+                                    ru: "Сканировать",
+                                    language: lang
+                                ),
+                                systemImage: "doc.text.viewfinder"
+                            )
+                            .font(.subheadline.weight(.medium))
+                        }
+                        .adaptiveGlassButton(prominent: model.docScanSourceImage == nil, tint: .blue)
+
+                        PhotosPicker(
+                            selection: $selectedDocScanPhotoItem,
+                            matching: .images,
+                            photoLibrary: .shared()
+                        ) {
+                            Label(
+                                L10n.pick(
+                                    en: "Choose from Photos",
+                                    de: "Aus Fotos wählen",
+                                    ru: "Из медиатеки",
+                                    language: lang
+                                ),
+                                systemImage: "photo.on.rectangle"
+                            )
+                            .font(.subheadline.weight(.medium))
+                        }
+                        .adaptiveGlassButton(prominent: false)
+
+                    case .single:
                         PhotosPicker(
                             selection: $selectedPhotoItem,
                             matching: .images,
@@ -229,48 +342,50 @@ public struct PhotoPrintEditorView: View {
                     }
                     .adaptiveGlassButton(prominent: false)
 
-                    Button {
-                        HapticEngine.impactLight()
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            showCameraSheet = true
-                        } else {
-                            showCameraUnavailableAlert = true
+                    if model.captureMode != .docScan {
+                        Button {
+                            HapticEngine.impactLight()
+                            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                showCameraSheet = true
+                            } else {
+                                showCameraUnavailableAlert = true
+                            }
+                        } label: {
+                            Label(
+                                L10n.pick(en: "Camera", de: "Kamera", ru: "Камера", language: lang),
+                                systemImage: "camera"
+                            )
+                            .font(.subheadline.weight(.medium))
                         }
-                    } label: {
-                        Label(
-                            L10n.pick(en: "Camera", de: "Kamera", ru: "Камера", language: lang),
-                            systemImage: "camera"
-                        )
-                        .font(.subheadline.weight(.medium))
-                    }
-                    .adaptiveGlassButton(prominent: false)
+                        .adaptiveGlassButton(prominent: false)
 
-                    Button {
-                        if model.isPhotoboothMode {
-                            loadSamplePhotoboothStrip()
-                        } else {
-                            loadSampleGraphic()
+                        Button {
+                            if model.isPhotoboothMode {
+                                loadSamplePhotoboothStrip()
+                            } else {
+                                loadSampleGraphic()
+                            }
+                        } label: {
+                            Label(
+                                model.isPhotoboothMode
+                                    ? L10n.pick(
+                                        en: "Sample Strip",
+                                        de: "Beispielstreifen",
+                                        ru: "Пример полосы",
+                                        language: lang
+                                    )
+                                    : L10n.pick(
+                                        en: "Sample Graphic",
+                                        de: "Beispielgrafik",
+                                        ru: "Тестовая графика",
+                                        language: lang
+                                    ),
+                                systemImage: model.isPhotoboothMode ? "film" : "doc.richtext"
+                            )
+                            .font(.subheadline.weight(.medium))
                         }
-                    } label: {
-                        Label(
-                            model.isPhotoboothMode
-                                ? L10n.pick(
-                                    en: "Sample Strip",
-                                    de: "Beispielstreifen",
-                                    ru: "Пример полосы",
-                                    language: lang
-                                )
-                                : L10n.pick(
-                                    en: "Sample Graphic",
-                                    de: "Beispielgrafik",
-                                    ru: "Тестовая графика",
-                                    language: lang
-                                ),
-                            systemImage: model.isPhotoboothMode ? "film" : "doc.richtext"
-                        )
-                        .font(.subheadline.weight(.medium))
+                        .adaptiveGlassButton(prominent: false)
                     }
-                    .adaptiveGlassButton(prominent: false)
 
                     if hasActiveContent {
                         Button(role: .destructive) {
@@ -404,10 +519,137 @@ public struct PhotoPrintEditorView: View {
         }
     }
 
+    private var docScanControlsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label(
+                    L10n.pick(
+                        en: "Document Cleanup",
+                        de: "Dokument-Aufbereitung",
+                        ru: "Очистка документа",
+                        language: lang
+                    ),
+                    systemImage: "doc.text.viewfinder"
+                )
+                .font(.subheadline.weight(.semibold))
+                Spacer()
+                Button(L10n.t(.reset, lang)) {
+                    HapticEngine.impactLight()
+                    model.docScanOptions = DocumentScanOptions()
+                }
+                .font(.caption.weight(.medium))
+                .disabled(model.docScanOptions == DocumentScanOptions())
+            }
+
+            if !DocumentScannerView.isSupported {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(.secondary)
+                    Text(
+                        L10n.pick(
+                            en: "Live camera document scanning requires a supported iPhone or iPad. Use Choose from Photos or Paste to clean up receipts here.",
+                            de: "Live-Dokumentenscan erfordert ein unterstütztes iPhone oder iPad. Nutze „Aus Fotos wählen“ oder „Einfügen“ für Belege.",
+                            ru: "Сканирование камерой доступно только на поддерживаемых iPhone и iPad. Используйте «Из медиатеки» или «Вставить».",
+                            language: lang
+                        )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color(.secondarySystemFill))
+                )
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label(
+                        L10n.pick(
+                            en: "Clean Shadows",
+                            de: "Schatten entfernen",
+                            ru: "Удалить тени",
+                            language: lang
+                        ),
+                        systemImage: "wand.and.rays"
+                    )
+                    .font(.caption.weight(.medium))
+                    Spacer()
+                    Text(String(format: "%.0f%%", model.docScanOptions.cleanStrength * 100))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.docScanOptions.cleanStrength, in: 0.0...1.0, step: 0.02)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label(
+                        L10n.pick(
+                            en: "Contrast Boost",
+                            de: "Kontrastverstärkung",
+                            ru: "Усиление контраста",
+                            language: lang
+                        ),
+                        systemImage: "circle.lefthalf.filled"
+                    )
+                    .font(.caption.weight(.medium))
+                    Spacer()
+                    Text(String(format: "%.2fx", model.docScanOptions.contrastBoost))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: $model.docScanOptions.contrastBoost, in: 0.8...2.2, step: 0.02)
+            }
+
+            Divider()
+
+            Toggle(isOn: $model.docScanOptions.sharpen) {
+                Label(
+                    L10n.pick(
+                        en: "Sharpen Text",
+                        de: "Text schärfen",
+                        ru: "Резкость текста",
+                        language: lang
+                    ),
+                    systemImage: "textformat"
+                )
+                .font(.subheadline)
+            }
+            .onChange(of: model.docScanOptions.sharpen) { _, _ in
+                HapticEngine.impactLight()
+            }
+
+            Text(
+                L10n.pick(
+                    en: "Levels uneven paper lighting before dithering so receipts, forms, and whiteboard notes print crisp.",
+                    de: "Gleicht ungleichmäßige Beleuchtung vor dem Dithering aus, damit Belege, Formulare und Notizen klar gedruckt werden.",
+                    ru: "Выравнивает освещение бумаги перед дизерингом для чёткой печати чеков, бланков и записей.",
+                    language: lang
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .background(cardSurface)
+    }
+
     private var ditherPreviewSummaryCard: some View {
-        HStack(spacing: 12) {
+        let activePreview: UIImage? = model.captureMode == .docScan ? model.docScanPreviewImage : model.previewImage
+        let placeholderSymbol: String = {
+            switch model.captureMode {
+            case .photobooth: return "photo.stack"
+            case .docScan: return "doc.text.viewfinder"
+            case .single: return "photo.badge.plus"
+            }
+        }()
+
+        return HStack(spacing: 12) {
             Group {
-                if let preview = model.previewImage {
+                if let preview = activePreview {
                     Image(uiImage: preview)
                         .interpolation(.none)
                         .resizable()
@@ -415,14 +657,14 @@ public struct PhotoPrintEditorView: View {
                         .padding(4)
                         .background(Color.white)
                 } else {
-                    Image(systemName: model.isPhotoboothMode ? "photo.stack" : "photo.badge.plus")
+                    Image(systemName: placeholderSymbol)
                         .font(.title3)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color(.tertiarySystemFill))
                 }
             }
-            .frame(width: 64, height: model.isPhotoboothMode ? 76 : 64)
+            .frame(width: 64, height: model.captureMode == .photobooth ? 76 : 64)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -724,7 +966,8 @@ public struct PhotoPrintEditorView: View {
     // MARK: - Helpers
 
     private var summaryTitle: String {
-        if model.isPhotoboothMode {
+        switch model.captureMode {
+        case .photobooth:
             return model.photoboothImages.isEmpty
                 ? L10n.pick(
                     en: "No Strip Photos",
@@ -738,41 +981,75 @@ public struct PhotoPrintEditorView: View {
                     ru: "Фотополоса (\(model.photoboothImages.count))",
                     language: lang
                 )
+        case .docScan:
+            return model.docScanSourceImage == nil
+                ? L10n.pick(
+                    en: "No Document Scanned",
+                    de: "Kein Dokument gescannt",
+                    ru: "Документ не отсканирован",
+                    language: lang
+                )
+                : L10n.pick(
+                    en: "Document Ready for Print",
+                    de: "Dokument druckbereit",
+                    ru: "Документ готов к печати",
+                    language: lang
+                )
+        case .single:
+            return model.sourceImage == nil
+                ? L10n.pick(
+                    en: "No Image Selected",
+                    de: "Kein Bild ausgewählt",
+                    ru: "Изображение не выбрано",
+                    language: lang
+                )
+                : L10n.pick(
+                    en: "Ready for Thermal Print",
+                    de: "Bereit für Thermodruck",
+                    ru: "Готово к термопечати",
+                    language: lang
+                )
         }
-        return model.sourceImage == nil
-            ? L10n.pick(
-                en: "No Image Selected",
-                de: "Kein Bild ausgewählt",
-                ru: "Изображение не выбрано",
-                language: lang
-            )
-            : L10n.pick(
-                en: "Ready for Thermal Print",
-                de: "Bereit für Thermodruck",
-                ru: "Готово к термопечати",
-                language: lang
-            )
     }
 
     private var summarySubtitle: String {
         if !hasActiveContent {
-            return model.isPhotoboothMode
-                ? L10n.pick(
+            switch model.captureMode {
+            case .photobooth:
+                return L10n.pick(
                     en: "Pick 1–4 photos, paste from clipboard, or load the sample strip for \(paperWidth.dotWidth)-dot output.",
                     de: "Wähle 1–4 Fotos, füge aus der Zwischenablage ein oder lade den Beispielstreifen für \(paperWidth.dotWidth) Punkte.",
                     ru: "Выберите 1–4 фото, вставьте из буфера или загрузите пример для ширины \(paperWidth.dotWidth) точек.",
                     language: lang
                 )
-                : L10n.pick(
+            case .docScan:
+                return L10n.pick(
+                    en: "Scan a receipt or note, pick from Photos, or paste an image for \(paperWidth.dotWidth)-dot cleanup.",
+                    de: "Scanne einen Beleg oder eine Notiz, wähle aus Fotos oder füge ein Bild für \(paperWidth.dotWidth) Punkte ein.",
+                    ru: "Отсканируйте чек или заметку, выберите из медиатеки или вставьте фото для ширины \(paperWidth.dotWidth) точек.",
+                    language: lang
+                )
+            case .single:
+                return L10n.pick(
                     en: "Pick a photo, paste from clipboard, capture one, or load the sample graphic for \(paperWidth.dotWidth)-dot dithering.",
                     de: "Wähle ein Foto, füge aus der Zwischenablage ein, nimm eines auf oder lade die Beispielgrafik für \(paperWidth.dotWidth)-Punkt-Dithering.",
                     ru: "Выберите фото, вставьте из буфера, снимите на камеру или загрузите тест для \(paperWidth.dotWidth) точек.",
                     language: lang
                 )
+            }
         }
         var parts = [paperWidth.displayName(for: lang), model.ditheringAlgorithm.displayName(for: lang)]
-        if model.isPhotoboothMode && model.showSprockets {
+        if model.captureMode == .photobooth && model.showSprockets {
             parts.append(L10n.pick(en: "Sprockets", de: "Perforation", ru: "Перфорация", language: lang))
+        } else if model.captureMode == .docScan && model.docScanOptions.cleanStrength > 0 {
+            parts.append(
+                L10n.pick(
+                    en: "Shadow Clean \(Int((model.docScanOptions.cleanStrength * 100).rounded()))%",
+                    de: "Schatten \(Int((model.docScanOptions.cleanStrength * 100).rounded()))%",
+                    ru: "Очистка \(Int((model.docScanOptions.cleanStrength * 100).rounded()))%",
+                    language: lang
+                )
+            )
         }
         return parts.joined(separator: " • ")
     }
@@ -830,11 +1107,19 @@ public struct PhotoPrintEditorView: View {
     private func clearCurrentMode() {
         HapticEngine.impactLight()
         loadErrorMessage = nil
-        model.previewImage = nil
-        if model.isPhotoboothMode {
+        switch model.captureMode {
+        case .photobooth:
+            model.previewImage = nil
             model.photoboothImages = []
             selectedPhotoboothItems = []
-        } else {
+        case .docScan:
+            model.docScanSourceImage = nil
+            model.docScanPreviewImage = nil
+            cachedDocScanGrayscale = nil
+            cachedDocScanGrayscaleKey = nil
+            selectedDocScanPhotoItem = nil
+        case .single:
+            model.previewImage = nil
             model.sourceImage = nil
             cachedGrayscale = nil
             cachedGrayscaleKey = nil
@@ -847,9 +1132,12 @@ public struct PhotoPrintEditorView: View {
         switch ClipboardPrintHelper.inspectClipboard() {
         case .image(let image):
             loadErrorMessage = nil
-            if model.isPhotoboothMode {
+            switch model.captureMode {
+            case .photobooth:
                 appendPhotoboothImage(image)
-            } else {
+            case .docScan:
+                model.docScanSourceImage = image
+            case .single:
                 model.sourceImage = image
             }
         case .url:
@@ -976,12 +1264,114 @@ public struct PhotoPrintEditorView: View {
         model.photoboothImages = loaded
     }
 
+    private func loadSelectedDocScanPhoto(_ item: PhotosPickerItem) async {
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else {
+                loadErrorMessage = L10n.pick(
+                    en: "Could not read image data from the selected photo.",
+                    de: "Bilddaten des ausgewählten Fotos konnten nicht gelesen werden.",
+                    ru: "Не удалось прочитать данные выбранного фото.",
+                    language: lang
+                )
+                return
+            }
+            guard !Task.isCancelled else { return }
+            guard let image = UIImage(data: data) else {
+                loadErrorMessage = L10n.pick(
+                    en: "The selected file could not be decoded as an image.",
+                    de: "Die ausgewählte Datei konnte nicht als Bild decodiert werden.",
+                    ru: "Не удалось декодировать выбранный файл как изображение.",
+                    language: lang
+                )
+                return
+            }
+            HapticEngine.impactLight()
+            loadErrorMessage = nil
+            selectedDocScanPhotoItem = nil
+            model.docScanSourceImage = image
+        } catch {
+            if !Task.isCancelled {
+                loadErrorMessage = L10n.pick(
+                    en: "Failed to load photo: \(error.localizedDescription)",
+                    de: "Foto konnte nicht geladen werden: \(error.localizedDescription)",
+                    ru: "Не удалось загрузить фото: \(error.localizedDescription)",
+                    language: lang
+                )
+            }
+        }
+    }
+
     private func recomputePreview(for key: RecomputeKey) async {
-        if key.isPhotoboothMode {
+        switch key.captureMode {
+        case .photobooth:
             await recomputePhotoboothPreview(for: key)
-        } else {
+        case .docScan:
+            await recomputeDocScanPreview(for: key)
+        case .single:
             await recomputeSinglePhotoPreview(for: key)
         }
+    }
+
+    private func recomputeDocScanPreview(for key: RecomputeKey) async {
+        guard let docScanImage = model.docScanSourceImage else {
+            cachedDocScanGrayscale = nil
+            cachedDocScanGrayscaleKey = nil
+            model.docScanPreviewImage = nil
+            isProcessing = false
+            return
+        }
+
+        let expectedSourceID = ObjectIdentifier(docScanImage)
+        let width = key.paperWidth
+        let algorithm = key.algorithm
+        let adjustments = key.adjustments
+        let scanOptions = key.docScanOptions
+        let cacheKey = GrayscaleCacheKey(sourceID: expectedSourceID, paperWidth: width)
+        let hitGrayscale = (cachedDocScanGrayscaleKey == cacheKey) ? cachedDocScanGrayscale : nil
+
+        isProcessing = (hitGrayscale == nil)
+
+        do {
+            try await Task.sleep(for: .milliseconds(hitGrayscale == nil ? 20 : 16))
+        } catch {
+            return
+        }
+        guard !Task.isCancelled else { return }
+
+        let result: (grayscale: GrayscaleImage?, preview: UIImage?) = await Task.detached(priority: .userInitiated) {
+            guard !Task.isCancelled else { return (nil, nil) }
+
+            let grayscale: GrayscaleImage?
+            if let hitGrayscale {
+                grayscale = hitGrayscale
+            } else {
+                grayscale = UIImageRasterBridge.makeGrayscaleImage(from: docScanImage, targetWidth: width.dotWidth)
+            }
+
+            guard let grayscale, !Task.isCancelled else {
+                return (nil, nil)
+            }
+            let enhanced = DocumentScanFilter.enhance(grayscale, options: scanOptions)
+            guard !Task.isCancelled else {
+                return (grayscale, nil)
+            }
+            let bitmap = DitheringEngine.dither(enhanced, algorithm: algorithm, options: adjustments)
+            guard !Task.isCancelled else {
+                return (grayscale, nil)
+            }
+            return (grayscale, UIImageRasterBridge.makePreviewImage(from: bitmap))
+        }.value
+
+        guard !Task.isCancelled, recomputeKey == key else {
+            return
+        }
+
+        if let grayscale = result.grayscale {
+            cachedDocScanGrayscale = grayscale
+            cachedDocScanGrayscaleKey = cacheKey
+        }
+        model.docScanPreviewImage = result.preview
+        isProcessing = false
     }
 
     private func recomputeSinglePhotoPreview(for key: RecomputeKey) async {

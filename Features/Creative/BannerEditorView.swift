@@ -6,6 +6,7 @@ public struct BannerEditorView: View {
     @Binding private var document: BannerDocument
     private let paperWidth: PaperWidth
     @Binding private var bitmapPreview: UIImage?
+    private let onSavePreset: (() -> Void)?
 
     @FocusState private var focusedField: Field?
     @State private var isRendering = false
@@ -123,11 +124,13 @@ public struct BannerEditorView: View {
     public init(
         document: Binding<BannerDocument>,
         paperWidth: PaperWidth,
-        bitmapPreview: Binding<UIImage?>
+        bitmapPreview: Binding<UIImage?>,
+        onSavePreset: (() -> Void)? = nil
     ) {
         self._document = document
         self.paperWidth = paperWidth
         self._bitmapPreview = bitmapPreview
+        self.onSavePreset = onSavePreset
     }
 
     public var body: some View {
@@ -276,7 +279,7 @@ public struct BannerEditorView: View {
 
     private var copyCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 8) {
                 Text(
                     L10n.pick(
                         en: "Banner Text",
@@ -286,7 +289,30 @@ public struct BannerEditorView: View {
                     )
                 )
                 .font(.subheadline.weight(.semibold))
-                Spacer()
+                Spacer(minLength: 0)
+                if let onSavePreset {
+                    Button {
+                        HapticEngine.impactLight()
+                        onSavePreset()
+                    } label: {
+                        Label(L10n.t(.savePreset, lang), systemImage: "bookmark.badge.plus")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                Capsule()
+                                    .fill(Color.accentColor.opacity(0.14))
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.accentColor.opacity(0.26), lineWidth: 1)
+                            )
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
                 if focusedField != nil {
                     Button(L10n.t(.done, lang)) {
                         focusedField = nil

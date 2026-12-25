@@ -53,6 +53,7 @@ public enum CreativeTool: String, CaseIterable, Identifiable, Sendable {
     case banner
     case puzzle
     case calendarFun
+    case labels
     case fileImport
 
     public var id: String { rawValue }
@@ -71,6 +72,8 @@ public enum CreativeTool: String, CaseIterable, Identifiable, Sendable {
             return L10n.t(.toolPuzzles, language)
         case .calendarFun:
             return L10n.t(.toolCalendar, language)
+        case .labels:
+            return L10n.t(.toolLabels, language)
         case .fileImport:
             return L10n.t(.toolFiles, language)
         }
@@ -86,6 +89,8 @@ public enum CreativeTool: String, CaseIterable, Identifiable, Sendable {
             return "puzzlepiece.extension"
         case .calendarFun:
             return "calendar"
+        case .labels:
+            return "tag.fill"
         case .fileImport:
             return "doc.text"
         }
@@ -169,6 +174,29 @@ public struct QuickNoteModel: Equatable, Sendable {
     }
 }
 
+public enum PhotoCaptureMode: String, CaseIterable, Identifiable, Sendable {
+    case single
+    case photobooth
+    case docScan
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        displayName(for: .english)
+    }
+
+    public func displayName(for language: AppLanguage) -> String {
+        switch self {
+        case .single:
+            return L10n.pick(en: "Single", de: "Einzelbild", ru: "Фото", language: language)
+        case .photobooth:
+            return L10n.pick(en: "Photobooth", de: "Fotostreifen", ru: "Фотобудка", language: language)
+        case .docScan:
+            return L10n.t(.docScan, language)
+        }
+    }
+}
+
 public struct PhotoPrintModel: Equatable, Sendable {
     public var sourceImage: UIImage?
     public var ditheringAlgorithm: DitheringAlgorithm
@@ -177,8 +205,18 @@ public struct PhotoPrintModel: Equatable, Sendable {
     public var showBorderFrame: Bool
     public var previewImage: UIImage?
     public var photoboothImages: [UIImage]
-    public var isPhotoboothMode: Bool
+    public var captureMode: PhotoCaptureMode
     public var showSprockets: Bool
+    public var docScanSourceImage: UIImage?
+    public var docScanPreviewImage: UIImage?
+    public var docScanOptions: DocumentScanOptions
+
+    public var isPhotoboothMode: Bool {
+        get { captureMode == .photobooth }
+        set {
+            captureMode = newValue ? .photobooth : (captureMode == .photobooth ? .single : captureMode)
+        }
+    }
 
     public init(
         sourceImage: UIImage? = nil,
@@ -189,7 +227,11 @@ public struct PhotoPrintModel: Equatable, Sendable {
         previewImage: UIImage? = nil,
         photoboothImages: [UIImage] = [],
         isPhotoboothMode: Bool = false,
-        showSprockets: Bool = true
+        showSprockets: Bool = true,
+        captureMode: PhotoCaptureMode? = nil,
+        docScanSourceImage: UIImage? = nil,
+        docScanPreviewImage: UIImage? = nil,
+        docScanOptions: DocumentScanOptions = .init()
     ) {
         self.sourceImage = sourceImage
         self.ditheringAlgorithm = ditheringAlgorithm
@@ -198,8 +240,11 @@ public struct PhotoPrintModel: Equatable, Sendable {
         self.showBorderFrame = showBorderFrame
         self.previewImage = previewImage
         self.photoboothImages = photoboothImages
-        self.isPhotoboothMode = isPhotoboothMode
+        self.captureMode = captureMode ?? (isPhotoboothMode ? .photobooth : .single)
         self.showSprockets = showSprockets
+        self.docScanSourceImage = docScanSourceImage
+        self.docScanPreviewImage = docScanPreviewImage
+        self.docScanOptions = docScanOptions
     }
 
     public static func == (lhs: PhotoPrintModel, rhs: PhotoPrintModel) -> Bool {
@@ -210,8 +255,11 @@ public struct PhotoPrintModel: Equatable, Sendable {
             && lhs.showBorderFrame == rhs.showBorderFrame
             && lhs.previewImage.map(ObjectIdentifier.init) == rhs.previewImage.map(ObjectIdentifier.init)
             && lhs.photoboothImages.map(ObjectIdentifier.init) == rhs.photoboothImages.map(ObjectIdentifier.init)
-            && lhs.isPhotoboothMode == rhs.isPhotoboothMode
+            && lhs.captureMode == rhs.captureMode
             && lhs.showSprockets == rhs.showSprockets
+            && lhs.docScanSourceImage.map(ObjectIdentifier.init) == rhs.docScanSourceImage.map(ObjectIdentifier.init)
+            && lhs.docScanPreviewImage.map(ObjectIdentifier.init) == rhs.docScanPreviewImage.map(ObjectIdentifier.init)
+            && lhs.docScanOptions == rhs.docScanOptions
     }
 }
 
@@ -462,6 +510,9 @@ public struct CalendarFunEditorModel: Equatable, Sendable {
     public var weekTitle: String
     public var billSplit: BillSplitInput
     public var currentFortune: FortuneSlip
+    public var triviaCard: TriviaCard
+    public var includeAnswerFold: Bool
+    public var wouldYouRather: ConversationPrompt
 
     public init(
         kind: CalendarFunKind = .monthCalendar,
@@ -471,7 +522,10 @@ public struct CalendarFunEditorModel: Equatable, Sendable {
         includeNotesLines: Bool = true,
         weekTitle: String = "THIS WEEK",
         billSplit: BillSplitInput = BillSplitInput(),
-        currentFortune: FortuneSlip = ThermalCalendarEngine.randomFortune(seed: 2026)
+        currentFortune: FortuneSlip = ThermalCalendarEngine.randomFortune(seed: 2026),
+        triviaCard: TriviaCard = ThermalCalendarEngine.generateTrivia(seed: 2026, language: .english),
+        includeAnswerFold: Bool = true,
+        wouldYouRather: ConversationPrompt = ThermalCalendarEngine.generateWouldYouRather(seed: 2026, language: .english)
     ) {
         let components = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
         self.kind = kind
@@ -482,6 +536,9 @@ public struct CalendarFunEditorModel: Equatable, Sendable {
         self.weekTitle = weekTitle
         self.billSplit = billSplit
         self.currentFortune = currentFortune
+        self.triviaCard = triviaCard
+        self.includeAnswerFold = includeAnswerFold
+        self.wouldYouRather = wouldYouRather
     }
 }
 

@@ -23,14 +23,16 @@ GlassPrint/
 │   │   ├── RasterEncoder.swift         # Band-sliced GS v 0 raster output
 │   │   ├── UIImageRasterBridge.swift   # UIKit / PDFKit / Photobooth / ImageRenderer bridge (#if canImport(UIKit))
 │   │   ├── QRAndBarcodeBuilder.swift   # GS ( k QR (Wi-Fi, URL, Text, vCard 3.0) & GS k barcodes
-│   │   ├── TextLayoutEngine.swift      # Wrapping, columns, Markdown-lite, CP437/WPC1252/CP858/UTF-8
+│   │   ├── TextLayoutEngine.swift      # Wrapping, columns, Markdown-lite, CP437/WPC1252/CP858/PC866/UTF-8
 │   │   ├── ESCPOSBuilder.swift         # Single & multi-copy ESC/POS builder (1...10 copies)
 │   │   ├── ESCPOSStatusParser.swift    # Real-time DLE EOT 1..4 parser (fixed-bit validation)
 │   │   ├── ReceiptTemplateEngine.swift # 10 built-in receipt templates + drawing/photobooth/test slips
-│   │   ├── ThermalPuzzleEngine.swift   # Sudoku, Word Search & Maze generator
-│   │   ├── ThermalCalendarEngine.swift # Monthly calendar, weekly planner, bill split & fortune slips
-│   │   └── ThermalBannerEngine.swift   # Rotated oversized thermal banners
+│   │   ├── ThermalPuzzleEngine.swift   # Sudoku, Word Search, Maze, Battleship, Dots & Boxes, Tic-Tac-Toe, Cryptogram
+│   │   ├── ThermalCalendarEngine.swift # Monthly calendar, weekly planner, bill split, fortunes, trivia & conversation slips
+│   │   ├── ThermalBannerEngine.swift   # Rotated oversized thermal banners
+│   │   └── ThermalLabelEngine.swift    # Storage Box, Fridge Expiry, Name Badge & Tear-Off Tickets
 │   ├── Localization/             # English, German & Russian UI + thermal strings (L10n, EN/DE/RU)
+│   ├── Storage/                  # CustomPresetStore, PrintCartStore, GlassPrintDeepLink, ClipboardDetector
 │   └── Transport/
 │       ├── PrinterModels.swift
 │       ├── PrinterTransportProtocol.swift
@@ -43,12 +45,13 @@ GlassPrint/
 ├── DesignSystem/LiquidGlass/     # Adaptive iOS 26 Liquid Glass + iOS 18 material fallbacks
 ├── Features/
 │   ├── Onboarding/               # Guided 4-step Setup Flow (auto-detects connected TM-m30)
-│   ├── Studio/                   # Print Studio, Note/Photo/QR/Template editors & Quick Hardware Macros
-│   ├── Creative/                 # Creative Suite: Draw, Banner, Puzzles, Calendar & Files import
+│   ├── Studio/                   # Print Studio, Note/Photo/QR/Template editors, DocumentScannerView & Quick Hardware Macros
+│   ├── Creative/                 # Creative Suite: Draw, Banner, Puzzles, Calendar, Label Maker & Files import
+│   ├── Cart/                     # Batch Print Cart sheet (reorder, copy count, Cut-Each / Continuous Roll)
 │   ├── History/                  # Print History sheet (last 25 jobs, search & one-tap reprint)
 │   ├── Discovery/                # Morphing Quick Connect popover, Discovery & Troubleshooter sheets
 │   └── Settings/                 # Paper width, cut mode, dithering, Print Darkness, code page, cash drawer
-├── App/                          # GlassPrintApp, AppState, PrintHistoryStore, ClipboardPrintHelper, SharedAppGroupStore, HapticEngine, Assets
+├── App/                          # GlassPrintApp, GlassPrintShortcuts, AppState, PrintHistoryStore, ClipboardPrintHelper, SharedAppGroupStore, HapticEngine, Assets
 ├── ShareExtension/               # Direct-print Share Sheet extension & SharedItemExtractor
 ├── ActionExtension/              # "Print with GlassPrint" Share Sheet Action menu (PDF & text files)
 └── Tests/                        # Deterministic XCTest suite (runs on Linux SwiftPM and Xcode)
@@ -98,6 +101,14 @@ GlassPrint supports **English**, **Deutsch (German)**, and **Русский (Rus
   - **Russian (`RU`):** automatically switches to **PC866 Cyrillic** (`ESC t 17`, unless you already selected **UTF-8**) so Cyrillic text prints accurately on the TM-m30 M335B.
   - **German (`DE`) & English (`EN`):** uses **WPC1252** (`ESC t 16`) for crisp umlauts (`ä ö ü Ä Ö Ü ß`), `€`, and Western punctuation (switching back automatically from PC866).
   - **UTF-8 (`FS ( C`):** supported anytime in **Settings → Code Page** for mixed-script receipts.
+
+### What's New in GlassPrint v2.2
+- **Custom Presets (JSON Import/Export):** Save any receipt or studio configuration as a reusable preset, pin favorites, rename, duplicate, and export/import JSON collections cleanly (with automatic UUID deduplication on import).
+- **Batch Print Cart:** Queue multiple jobs from Studio, reorder or adjust copies (`1×–10×`), and print them all in one batch using **Cut After Each** or **Continuous Roll** (dotted separators with a single trailing cut). Includes live progress plus Pause/Retry/Skip error recovery.
+- **Label Maker (`Creative → Labels`):** 4 purpose-built thermal label templates — **Storage Box** (with QR & fragile/this-side-up icons), **Fridge Expiry** (`bestByDate` + allergens), **Name Badge** (double-size + QR), and **Tear-Off Tickets** (sequential `#001..#020` serials with `8<` cut guides).
+- **VisionKit Document Scanner:** Capture paper receipts and documents straight into Studio with uneven-shadow normalization, contrast boost, and sharpen filtering before thermal dithering.
+- **6 New Games & Fun Slips:** **Battleship** (two-player grids + `8<` tear-off), **Dots & Boxes**, **Tic-Tac-Toe 6-pack**, **Cryptograms** (EN/DE/RU zero fixed points + solution key), **Trivia Cards** (fold-to-reveal answers), and **Would You Rather / Conversation Prompts**.
+- **Apple Shortcuts & `glassprint://` Automations:** Native `AppIntents` plus deep links (`share`, `setup`, `feed`, `note`, `qr`, `banner`, `fortune`, `puzzle`) with optional `autoprint`, `queue`, and `timestamp` parameters (auto-print gated safely behind Settings).
 
 ### What's New in GlassPrint v2
 - **Creative Suite (`Creative` tab):**
@@ -154,7 +165,7 @@ xcodebuild \
   test
 ```
 
-> **Signing & App Group:** Set your **Development Team** on `GlassPrint` (`com.glassprint.app`), `GlassPrintShareExtension` (`com.glassprint.app.ShareExtension`), and `GlassPrintActionExtension` (`com.glassprint.app.ActionExtension`), and confirm the App Group `group.com.glassprint.shared` is enabled for all three targets before deploying to a physical device. Add a `1024x1024` icon PNG to `App/Assets.xcassets/AppIcon.appiconset/` before archiving for release.
+> **Signing & App Group:** Set your **Development Team** on `GlassPrint` (`com.glassprint.app`), `GlassPrintShareExtension` (`com.glassprint.app.ShareExtension`), and `GlassPrintActionExtension` (`com.glassprint.app.ActionExtension`), and confirm the App Group `group.com.glassprint.shared` is enabled for all three targets before deploying to a physical device.
 
 ---
 

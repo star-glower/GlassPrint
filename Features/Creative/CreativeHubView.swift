@@ -9,7 +9,10 @@ public struct CreativeHubView: View {
     @Binding private var puzzleModel: PuzzleEditorModel
     @Binding private var calendarFunModel: CalendarFunEditorModel
     @Binding private var importedFileModel: ImportedFileModel
+    @Binding private var labelDocument: ThermalLabelDocument
     private let paperWidth: PaperWidth
+    private let onSaveBannerPreset: (() -> Void)?
+    private let onSaveLabelPreset: (() -> Void)?
 
     @Environment(\.appLanguage) private var lang
     @Namespace private var toolNamespace
@@ -22,7 +25,10 @@ public struct CreativeHubView: View {
         puzzleModel: Binding<PuzzleEditorModel>,
         calendarFunModel: Binding<CalendarFunEditorModel>,
         importedFileModel: Binding<ImportedFileModel>,
-        paperWidth: PaperWidth
+        labelDocument: Binding<ThermalLabelDocument>,
+        paperWidth: PaperWidth,
+        onSaveBannerPreset: (() -> Void)? = nil,
+        onSaveLabelPreset: (() -> Void)? = nil
     ) {
         self._selectedTool = selectedTool
         self._drawingModel = drawingModel
@@ -31,7 +37,10 @@ public struct CreativeHubView: View {
         self._puzzleModel = puzzleModel
         self._calendarFunModel = calendarFunModel
         self._importedFileModel = importedFileModel
+        self._labelDocument = labelDocument
         self.paperWidth = paperWidth
+        self.onSaveBannerPreset = onSaveBannerPreset
+        self.onSaveLabelPreset = onSaveLabelPreset
     }
 
     public var body: some View {
@@ -49,7 +58,8 @@ public struct CreativeHubView: View {
                     BannerEditorView(
                         document: $bannerDocument,
                         paperWidth: paperWidth,
-                        bitmapPreview: $bannerBitmapPreview
+                        bitmapPreview: $bannerBitmapPreview,
+                        onSavePreset: onSaveBannerPreset
                     )
                 case .puzzle:
                     PuzzleEditorView(
@@ -59,6 +69,12 @@ public struct CreativeHubView: View {
                 case .calendarFun:
                     CalendarAndFunEditorView(
                         model: $calendarFunModel
+                    )
+                case .labels:
+                    LabelMakerEditorView(
+                        document: $labelDocument,
+                        paperWidth: paperWidth,
+                        onSavePreset: onSaveLabelPreset
                     )
                 case .fileImport:
                     FileImportEditorView(
@@ -96,7 +112,7 @@ public struct CreativeHubView: View {
 
     private func toolChip(for tool: CreativeTool) -> some View {
         let isSelected = selectedTool == tool
-        let title = localizedTitle(for: tool)
+        let title = tool.title(for: lang)
 
         return Button {
             guard selectedTool != tool else { return }
@@ -147,20 +163,5 @@ public struct CreativeHubView: View {
             )
         )
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-    }
-
-    private func localizedTitle(for tool: CreativeTool) -> String {
-        switch tool {
-        case .draw:
-            L10n.t(.toolDraw, lang)
-        case .banner:
-            L10n.t(.toolBanner, lang)
-        case .puzzle:
-            L10n.t(.toolPuzzles, lang)
-        case .calendarFun:
-            L10n.t(.toolCalendar, lang)
-        case .fileImport:
-            L10n.t(.toolFiles, lang)
-        }
     }
 }

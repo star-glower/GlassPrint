@@ -26,6 +26,9 @@ public enum ThermalPreviewContent: Sendable {
         textContent: String,
         pageSummary: String
     )
+    case label(ThermalLabelDocument)
+    case trivia(TriviaCard, includeAnswerFold: Bool)
+    case wouldYouRather(ConversationPrompt)
 }
 
 public struct ThermalPaperPreview: View {
@@ -42,23 +45,7 @@ public struct ThermalPaperPreview: View {
 
     // MARK: - Cached Static Assets
 
-    @MainActor
-    private static let timestampFormatters: [AppLanguage: DateFormatter] = {
-        func makeFormatter(localeID: String, format: String) -> DateFormatter {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: localeID)
-            formatter.calendar = Calendar(identifier: .gregorian)
-            formatter.timeZone = .autoupdatingCurrent
-            formatter.dateFormat = format
-            return formatter
-        }
-
-        return [
-            .english: makeFormatter(localeID: "en_US_POSIX", format: "yyyy-MM-dd HH:mm"),
-            .german: makeFormatter(localeID: "de_DE", format: "dd.MM.yyyy HH:mm"),
-            .russian: makeFormatter(localeID: "ru_RU", format: "dd.MM.yyyy HH:mm")
-        ]
-    }()
+    // Timestamp formatting is serialized through TimestampFormatterCache (NSLock).
 
     @MainActor
     private static let paperGrainTile: UIImage = {
@@ -275,6 +262,12 @@ public struct ThermalPaperPreview: View {
                 textContent: textContent,
                 pageSummary: pageSummary
             )
+        case let .label(document):
+            labelPreview(document)
+        case let .trivia(card, includeAnswerFold):
+            triviaPreview(card, includeAnswerFold: includeAnswerFold)
+        case let .wouldYouRather(prompt):
+            wouldYouRatherPreview(prompt)
         }
     }
 
@@ -637,8 +630,9 @@ public struct ThermalPaperPreview: View {
         let gridFontSize = fittedMonospacedFontSize(
             for: puzzle.puzzleLines,
             maxSize: baseFontSize,
-            minSize: 6.2
+            minSize: 5.8
         )
+        let sections = splitOnScissorLines(puzzle.puzzleLines)
 
         VStack(alignment: .leading, spacing: 6) {
             Text(puzzle.title.uppercased())
@@ -656,19 +650,28 @@ public struct ThermalPaperPreview: View {
 
             ruleText(character: "=")
 
-            Text(puzzle.puzzleLines.joined(separator: "\n"))
-                .font(.system(size: gridFontSize, weight: .medium, design: .monospaced))
-                .lineSpacing(1.5)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(
-                    L10n.pick(
-                        en: "\(puzzle.title) puzzle grid",
-                        de: "Rätselgitter: \(puzzle.title)",
-                        ru: "Сетка головоломки: \(puzzle.title)",
-                        language: lang
-                    )
+            VStack(alignment: .center, spacing: 6) {
+                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                    switch section {
+                    case let .lines(block):
+                        Text(block.joined(separator: "\n"))
+                            .font(.system(size: gridFontSize, weight: .medium, design: .monospaced))
+                            .lineSpacing(1.5)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    case let .scissorDivider(rawLine):
+                        scissorDividerView(label: cleanedScissorLabel(from: rawLine))
+                    }
+                }
+            }
+            .accessibilityLabel(
+                L10n.pick(
+                    en: "\(puzzle.title) puzzle grid",
+                    de: "Rätselgitter: \(puzzle.title)",
+                    ru: "Сетка головоломки: \(puzzle.title)",
+                    language: lang
                 )
+            )
 
             if !puzzle.hintLines.isEmpty {
                 ruleText()
@@ -1680,12 +1683,354 @@ public struct ThermalPaperPreview: View {
         }
     }
 
+    // MARK: - Thermal Label Preview
+
+    @ViewBuilder
+    private func labelPreview(_ document: ThermalLabelDocument) -> some View {
+        let lines = ThermalLabelEngine.previewLines(
+            for: document,
+            paperWidth: paperWidth,
+            language: lang
+        )
+        let lineFontSize = fittedMonospacedFontSize(for: lines, maxSize: baseFontSize, minSize: 6.2)
+
+        VStack(alignment: .leading, spacing: 2.5) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, rawLine in
+                let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty {
+                    Spacer()
+                        .frame(height: 4)
+                } else if isRepeatedRule(trimmed, character: "=") {
+                    ruleText(character: "=")
+                } else if isRepeatedRule(trimmed, character: "-") {
+                    ruleText(character: "-")
+                } else if rawLine.contains("8<") {
+                    scissorDividerView(label: cleanedScissorLabel(from: rawLine))
+                        .padding(.vertical, 3)
+                } else if trimmed.hasPrefix("[QR"), trimmed.hasSuffix("]") {
+                    labelQRPlaceholder(tag: trimmed)
+                        .padding(.vertical, 4)
+                } else {
+                    let isHeader = isLabelHeaderLine(at: index, in: lines, trimmed: trimmed)
+                    let isWarning = trimmed.hasPrefix("!") || trimmed.hasPrefix("***")
+                    Text(rawLine)
+                        .font(.system(
+                            size: isHeader ? min(baseFontSize + 1.4, lineFontSize + 1.4) : lineFontSize,
+                            weight: (isHeader || isWarning) ? .bold : .regular,
+                            design: .monospaced
+                        ))
+                        .foregroundStyle(isWarning ? thermalInk : (isHeader ? thermalInk : thermalInk.opacity(0.95)))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .accessibilityLabel(
+            L10n.pick(
+                en: "\(document.kind.displayName(for: lang)) thermal label preview",
+                de: "\(document.kind.displayName(for: lang))-Etikett-Vorschau",
+                ru: "Предпросмотр этикетки: \(document.kind.displayName(for: lang))",
+                language: lang
+            )
+        )
+    }
+
+    @ViewBuilder
+    private func labelQRPlaceholder(tag: String) -> some View {
+        let size: CGFloat = paperWidth == .mm80 ? 78 : 66
+        VStack(spacing: 3) {
+            ZStack {
+                Rectangle()
+                    .strokeBorder(thermalInk, style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+                    .frame(width: size, height: size)
+                Image(systemName: "qrcode")
+                    .font(.system(size: size * 0.56, weight: .regular))
+                    .foregroundStyle(thermalInk)
+            }
+            Text(tag.trimmingCharacters(in: CharacterSet(charactersIn: "[]")))
+                .font(.system(size: baseFontSize - 1.6, weight: .medium, design: .monospaced))
+                .foregroundStyle(secondaryInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Trivia Card Preview
+
+    @ViewBuilder
+    private func triviaPreview(_ card: TriviaCard, includeAnswerFold: Bool) -> some View {
+        let title = L10n.pick(en: "TRIVIA CARD", de: "QUIZKARTE", ru: "ВИКТОРИНА", language: lang)
+        let category = card.category.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: baseFontSize + 4.5, weight: .bold, design: .monospaced))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+
+            if !category.isEmpty {
+                Text(category.uppercased(with: Locale(identifier: lang.localeIdentifier)))
+                    .font(.system(size: baseFontSize - 0.8, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+
+            ruleText(character: "=")
+
+            Text(card.question.trimmingCharacters(in: .whitespacesAndNewlines))
+                .font(.system(size: baseFontSize + 0.4, weight: .bold, design: .monospaced))
+                .lineSpacing(1.5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(card.options.enumerated()), id: \.offset) { index, option in
+                    let letter = triviaOptionLetter(for: index)
+                    HStack(alignment: .top, spacing: 5) {
+                        Text("[ ] \(letter))")
+                            .font(.system(size: baseFontSize, weight: .semibold, design: .monospaced))
+                        Text(option)
+                            .font(.system(size: baseFontSize, design: .monospaced))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.top, 2)
+
+            if includeAnswerFold, card.options.indices.contains(card.correctIndex) {
+                let foldLabel = L10n.pick(en: "FOLD HERE", de: "HIER FALTEN", ru: "СОГНУТЬ ЗДЕСЬ", language: lang)
+                let answerPrefix = L10n.pick(en: "ANSWER", de: "ANTWORT", ru: "ОТВЕТ", language: lang)
+                let letter = triviaOptionLetter(for: card.correctIndex)
+
+                scissorDividerView(label: foldLabel, symbolName: "arrow.down.to.line")
+                    .padding(.top, 8)
+                    .padding(.bottom, 2)
+
+                Text("\(answerPrefix): \(letter)) \(card.options[card.correctIndex])")
+                    .font(.system(size: baseFontSize, weight: .bold, design: .monospaced))
+                    .foregroundStyle(paperLightInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 6)
+                    .background(thermalInk)
+                    .accessibilityLabel(
+                        L10n.pick(
+                            en: "Fold-to-reveal answer: \(letter), \(card.options[card.correctIndex])",
+                            de: "Falt-Antwort: \(letter), \(card.options[card.correctIndex])",
+                            ru: "Ответ при сгибе: \(letter), \(card.options[card.correctIndex])",
+                            language: lang
+                        )
+                    )
+            }
+
+            Text("#\(card.seed % 100_000)")
+                .font(.system(size: baseFontSize - 1.6, design: .monospaced))
+                .foregroundStyle(secondaryInk)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 4)
+        }
+    }
+
+    // MARK: - Would You Rather Preview
+
+    @ViewBuilder
+    private func wouldYouRatherPreview(_ prompt: ConversationPrompt) -> some View {
+        let title = L10n.pick(
+            en: "WOULD YOU RATHER?",
+            de: "ENTWEDER / ODER?",
+            ru: "ЧТО ВЫБЕРЕШЬ?",
+            language: lang
+        )
+        let category = prompt.category.trimmingCharacters(in: .whitespacesAndNewlines)
+        let orText = L10n.pick(en: "-- OR --", de: "-- ODER --", ru: "-- ИЛИ --", language: lang)
+        let tallyHeader = L10n.pick(en: "VOTE TALLY", de: "ABSTIMMUNG", ru: "ГОЛОСОВАНИЕ", language: lang)
+        let whyLabel = L10n.pick(en: "Why?", de: "Warum?", ru: "Почему?", language: lang)
+
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title)
+                .font(.system(size: baseFontSize + 4, weight: .bold, design: .monospaced))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+
+            if !category.isEmpty {
+                Text(category.uppercased(with: Locale(identifier: lang.localeIdentifier)))
+                    .font(.system(size: baseFontSize - 0.8, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+
+            ruleText(character: "=")
+
+            HStack(alignment: .top, spacing: 5) {
+                Text("[ ] A)")
+                    .font(.system(size: baseFontSize + 0.2, weight: .bold, design: .monospaced))
+                Text(prompt.optionA.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .font(.system(size: baseFontSize + 0.2, weight: .bold, design: .monospaced))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(orText)
+                .font(.system(size: baseFontSize - 0.6, weight: .semibold, design: .monospaced))
+                .foregroundStyle(secondaryInk)
+                .frame(maxWidth: .infinity, alignment: .center)
+
+            HStack(alignment: .top, spacing: 5) {
+                Text("[ ] B)")
+                    .font(.system(size: baseFontSize + 0.2, weight: .bold, design: .monospaced))
+                Text(prompt.optionB.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .font(.system(size: baseFontSize + 0.2, weight: .bold, design: .monospaced))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(spacing: 5) {
+                Text(tallyHeader)
+                    .font(.system(size: baseFontSize - 1.2, weight: .bold, design: .monospaced))
+                    .foregroundStyle(secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                HStack(spacing: 8) {
+                    VStack(spacing: 3) {
+                        Text("A")
+                            .font(.system(size: baseFontSize, weight: .black, design: .monospaced))
+                        Rectangle()
+                            .fill(thermalInk.opacity(0.6))
+                            .frame(height: 1)
+                            .padding(.top, 12)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    Rectangle()
+                        .fill(thermalInk.opacity(0.45))
+                        .frame(width: 1, height: 32)
+
+                    VStack(spacing: 3) {
+                        Text("B")
+                            .font(.system(size: baseFontSize, weight: .black, design: .monospaced))
+                        Rectangle()
+                            .fill(thermalInk.opacity(0.6))
+                            .frame(height: 1)
+                            .padding(.top, 12)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(8)
+            .overlay {
+                Rectangle()
+                    .strokeBorder(thermalInk, lineWidth: 1.2)
+            }
+            .padding(.top, 2)
+
+            HStack(spacing: 6) {
+                Text(whyLabel)
+                    .font(.system(size: baseFontSize - 0.5, weight: .semibold, design: .monospaced))
+                Rectangle()
+                    .fill(thermalInk.opacity(0.5))
+                    .frame(height: 0.8)
+                    .padding(.top, 6)
+            }
+            .padding(.top, 2)
+        }
+    }
+
     // MARK: - Shared Fragments
 
+    private enum PuzzlePreviewSection {
+        case lines([String])
+        case scissorDivider(String)
+    }
+
+    private func splitOnScissorLines(_ lines: [String]) -> [PuzzlePreviewSection] {
+        var result: [PuzzlePreviewSection] = []
+        var buffer: [String] = []
+
+        for line in lines {
+            if line.contains("8<") {
+                if !buffer.isEmpty {
+                    result.append(.lines(buffer))
+                    buffer.removeAll(keepingCapacity: true)
+                }
+                result.append(.scissorDivider(line))
+            } else {
+                buffer.append(line)
+            }
+        }
+        if !buffer.isEmpty {
+            result.append(.lines(buffer))
+        }
+        return result
+    }
+
+    private func cleanedScissorLabel(from rawLine: String) -> String {
+        let stripped = rawLine
+            .replacingOccurrences(of: "8<", with: "")
+            .replacingOccurrences(of: "- ", with: "")
+            .replacingOccurrences(of: " -", with: "")
+            .trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "-")))
+        return stripped
+    }
+
+    private func scissorDividerView(label: String, symbolName: String = "scissors") -> some View {
+        HStack(spacing: 4) {
+            HorizontalDashedLine()
+                .stroke(thermalInk.opacity(0.55), style: StrokeStyle(lineWidth: 0.9, dash: [4, 3]))
+                .frame(height: 1)
+
+            HStack(spacing: 3) {
+                Image(systemName: symbolName)
+                    .font(.system(size: max(8, baseFontSize - 1), weight: .semibold))
+                if !label.isEmpty {
+                    Text(label.uppercased())
+                        .font(.system(size: max(6.8, baseFontSize - 2), weight: .bold, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .foregroundStyle(secondaryInk)
+            .fixedSize(horizontal: true, vertical: false)
+
+            HorizontalDashedLine()
+                .stroke(thermalInk.opacity(0.55), style: StrokeStyle(lineWidth: 0.9, dash: [4, 3]))
+                .frame(height: 1)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func isRepeatedRule(_ trimmed: String, character: Character) -> Bool {
+        trimmed.count >= 6 && trimmed.allSatisfy { $0 == character }
+    }
+
+    private func isLabelHeaderLine(at index: Int, in lines: [String], trimmed: String) -> Bool {
+        if index > 0 {
+            let prev = lines[index - 1].trimmingCharacters(in: .whitespaces)
+            if isRepeatedRule(prev, character: "=") {
+                return true
+            }
+        }
+        if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
+            return true
+        }
+        return false
+    }
+
+    private func triviaOptionLetter(for index: Int) -> String {
+        let letters = ["A", "B", "C", "D", "E", "F"]
+        if letters.indices.contains(index) {
+            return letters[index]
+        }
+        return "\(index + 1)"
+    }
+
     private var timestampLine: some View {
-        let formatter = Self.timestampFormatters[lang] ?? Self.timestampFormatters[.english]
-        let text = formatter?.string(from: Date()) ?? ""
-        return Text(text)
+        Text(TimestampFormatterCache.shared.format(Date(), for: lang))
             .font(.system(size: baseFontSize - 0.5, design: .monospaced))
             .foregroundStyle(secondaryInk)
             .frame(maxWidth: .infinity)
@@ -1887,6 +2232,50 @@ public struct ThermalPaperPreview: View {
         !value.isEmpty
             && value.count <= maxLength
             && value.utf8.allSatisfy { $0 >= 0x20 && $0 <= 0x7E }
+    }
+}
+
+private final class TimestampFormatterCache: @unchecked Sendable {
+    static let shared = TimestampFormatterCache()
+
+    private let lock = NSLock()
+    private var formatters: [AppLanguage: DateFormatter] = [:]
+
+    func format(_ date: Date, for language: AppLanguage) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let formatter: DateFormatter
+        if let cached = formatters[language] {
+            formatter = cached
+        } else {
+            let created = DateFormatter()
+            created.calendar = Calendar(identifier: .gregorian)
+            created.timeZone = .autoupdatingCurrent
+            switch language {
+            case .english:
+                created.locale = Locale(identifier: "en_US_POSIX")
+                created.dateFormat = "yyyy-MM-dd HH:mm"
+            case .german:
+                created.locale = Locale(identifier: "de_DE")
+                created.dateFormat = "dd.MM.yyyy HH:mm"
+            case .russian:
+                created.locale = Locale(identifier: "ru_RU")
+                created.dateFormat = "dd.MM.yyyy HH:mm"
+            }
+            formatters[language] = created
+            formatter = created
+        }
+        return formatter.string(from: date)
+    }
+}
+
+private struct HorizontalDashedLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }
 

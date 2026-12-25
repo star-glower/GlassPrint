@@ -5,6 +5,32 @@ import PDFKit
 
 /// Bridges UIKit images, PDF documents, and SwiftUI views into thermal-ready grayscale/bitmap data.
 public enum UIImageRasterBridge {
+    private final class CachedDateFormatter: @unchecked Sendable {
+        private let lock = NSLock()
+        private let formatter: DateFormatter
+        private var lastLocaleIdentifier: String?
+
+        init() {
+            let formatter = DateFormatter()
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .none
+            self.formatter = formatter
+            self.lastLocaleIdentifier = nil
+        }
+
+        func string(from date: Date, locale: Locale = .current) -> String {
+            lock.lock()
+            defer { lock.unlock() }
+            if lastLocaleIdentifier != locale.identifier {
+                formatter.locale = locale
+                lastLocaleIdentifier = locale.identifier
+            }
+            return formatter.string(from: date)
+        }
+    }
+
+    private static let mediumDateFormatter = CachedDateFormatter()
+
     /// Renders `image` upright onto a white background at `targetWidth` and converts to grayscale.
     public static func makeGrayscaleImage(from image: UIImage, targetWidth: Int) -> GrayscaleImage? {
         guard targetWidth > 0, image.size.width > 0, image.size.height > 0 else {
@@ -204,11 +230,7 @@ public enum UIImageRasterBridge {
         let trimmedDate = dateText.trimmingCharacters(in: .whitespacesAndNewlines)
         let effectiveDate: String
         if trimmedDate.isEmpty {
-            let formatter = DateFormatter()
-            formatter.locale = Locale.current
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .none
-            effectiveDate = formatter.string(from: Date())
+            effectiveDate = mediumDateFormatter.string(from: Date())
         } else {
             effectiveDate = trimmedDate
         }

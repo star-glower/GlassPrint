@@ -253,7 +253,7 @@ final class PuzzleEngineTests: XCTestCase {
     // MARK: - Enum Metadata
 
     func testEnumMetadataIsPopulated() {
-        XCTAssertEqual(PuzzleKind.allCases.count, 4)
+        XCTAssertEqual(PuzzleKind.allCases.count, 8)
         for kind in PuzzleKind.allCases {
             XCTAssertEqual(kind.id, kind.rawValue)
             XCTAssertFalse(kind.displayName.isEmpty)

@@ -456,9 +456,9 @@ public struct TemplatesGalleryView: View {
     private func importedPresetsMessage(count: Int) -> String {
         switch lang {
         case .english:
-            "Imported \(count) \(count == 1 ? "preset" : "presets")."
+            return "Imported \(count) \(count == 1 ? "preset" : "presets")."
         case .german:
-            "\(count) \(count == 1 ? "Preset" : "Presets") importiert."
+            return "\(count) \(count == 1 ? "Preset" : "Presets") importiert."
         case .russian:
             let mod100 = count % 100
             let mod10 = count % 10

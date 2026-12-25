@@ -999,7 +999,9 @@ private struct StudioActionTrayView: View {
 
             Button {
                 HapticEngine.impactLight()
-                appState.addCurrentDocumentToCart()
+                Task {
+                    await appState.addCurrentDocumentToCart()
+                }
             } label: {
                 Image(systemName: "cart.badge.plus")
                     .font(.subheadline.weight(.semibold))

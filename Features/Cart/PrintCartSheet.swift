@@ -15,14 +15,12 @@ public struct PrintCartSheet: View {
     public init() {}
 
     public var body: some View {
-        @Bindable var bindableState = appState
-
         NavigationStack {
             Group {
                 if appState.cartItems.isEmpty {
                     emptyStateView
                 } else {
-                    cartList(bindableState: bindableState)
+                    cartList(bindableState: Bindable(appState))
                 }
             }
             .navigationTitle(L10n.t(.cart, lang))

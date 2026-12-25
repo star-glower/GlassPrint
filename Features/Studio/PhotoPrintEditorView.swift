@@ -242,7 +242,28 @@ public struct PhotoPrintEditorView: View {
     // MARK: - Floating Source Controls
 
     private var sourceToolbar: some View {
-        AdaptiveGlassContainer(spacing: 8) {
+        let photoboothLabel = model.photoboothImages.isEmpty
+            ? L10n.pick(
+                en: "Pick 1–4 Photos",
+                de: "1–4 Fotos wählen",
+                ru: "Выбрать 1–4 фото",
+                language: lang
+            )
+            : L10n.pick(
+                en: "Replace (1–4)",
+                de: "Ersetzen (1–4)",
+                ru: "Заменить (1–4)",
+                language: lang
+            )
+        let choosePhotosLabel = L10n.pick(
+            en: "Choose from Photos",
+            de: "Aus Fotos wählen",
+            ru: "Из медиатеки",
+            language: lang
+        )
+        let singlePhotosLabel = L10n.pick(en: "Photos", de: "Fotos", ru: "Фото", language: lang)
+
+        return AdaptiveGlassContainer(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     switch model.captureMode {
@@ -253,23 +274,8 @@ public struct PhotoPrintEditorView: View {
                             matching: .images,
                             photoLibrary: .shared()
                         ) {
-                            Label(
-                                model.photoboothImages.isEmpty
-                                    ? L10n.pick(
-                                        en: "Pick 1–4 Photos",
-                                        de: "1–4 Fotos wählen",
-                                        ru: "Выбрать 1–4 фото",
-                                        language: lang
-                                    )
-                                    : L10n.pick(
-                                        en: "Replace (1–4)",
-                                        de: "Ersetzen (1–4)",
-                                        ru: "Заменить (1–4)",
-                                        language: lang
-                                    ),
-                                systemImage: "photo.stack"
-                            )
-                            .font(.subheadline.weight(.medium))
+                            Label(photoboothLabel, systemImage: "photo.stack")
+                                .font(.subheadline.weight(.medium))
                         }
                         .adaptiveGlassButton(prominent: model.photoboothImages.isEmpty, tint: .blue)
 
@@ -306,16 +312,8 @@ public struct PhotoPrintEditorView: View {
                             matching: .images,
                             photoLibrary: .shared()
                         ) {
-                            Label(
-                                L10n.pick(
-                                    en: "Choose from Photos",
-                                    de: "Aus Fotos wählen",
-                                    ru: "Из медиатеки",
-                                    language: lang
-                                ),
-                                systemImage: "photo.on.rectangle"
-                            )
-                            .font(.subheadline.weight(.medium))
+                            Label(choosePhotosLabel, systemImage: "photo.on.rectangle")
+                                .font(.subheadline.weight(.medium))
                         }
                         .adaptiveGlassButton(prominent: false)
 
@@ -325,11 +323,8 @@ public struct PhotoPrintEditorView: View {
                             matching: .images,
                             photoLibrary: .shared()
                         ) {
-                            Label(
-                                L10n.pick(en: "Photos", de: "Fotos", ru: "Фото", language: lang),
-                                systemImage: "photo.on.rectangle"
-                            )
-                            .font(.subheadline.weight(.medium))
+                            Label(singlePhotosLabel, systemImage: "photo.on.rectangle")
+                                .font(.subheadline.weight(.medium))
                         }
                         .adaptiveGlassButton(prominent: model.sourceImage == nil, tint: .blue)
                     }

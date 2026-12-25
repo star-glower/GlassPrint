@@ -40,7 +40,7 @@ public struct DocumentScannerView: UIViewControllerRepresentable {
     public func updateUIViewController(_ uiViewController: VNDocumentCameraViewController, context: Context) {}
 
     @MainActor
-    public final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
+    public final class Coordinator: NSObject, @MainActor VNDocumentCameraViewControllerDelegate {
         private let onScan: ([UIImage]) -> Void
         private let onCancel: () -> Void
         private let onFailure: (Error) -> Void
